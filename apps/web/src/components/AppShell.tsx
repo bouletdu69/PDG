@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { getCatalogCounts } from '@cdi/shared/catalog';
+import {
+  CATALOG_GAMES,
+  CATALOG_RECIPES,
+  getCatalogCounts,
+  type CatalogFilter,
+  type GameEntry,
+} from '@cdi/shared/catalog';
+import { BarDrawer } from '../features/bar/BarDrawer.js';
+import { CatalogDrawer } from '../features/catalog/CatalogDrawer.js';
+import { GameDetailView } from '../features/catalog/GameDetailView.js';
+import { findGameById } from '../features/catalog/catalogViewState.js';
+import { TavernScene } from '../features/tavern/TavernScene.js';
 import type { AppRoute } from '../lib/routeParser.js';
 import type { TavernZoneId } from '../lib/sceneProjection.js';
-import { TavernScene } from '../features/tavern/TavernScene.js';
+import { recordGameLaunch, recordSessionStart } from '../lib/telemetry.js';
 import {
   ArrowLeftIcon,
   BeerIcon,
@@ -13,56 +24,60 @@ import {
   UserIcon,
 } from './Icons.js';
 
-export type ActiveDrawer = null | 'bar' | 'table' | 'canape' | 'games' | 'profile';
+export type ActiveDrawer = null | 'bar' | 'games' | 'profile';
 
 interface AppShellProps {
   route: AppRoute;
   onNavigateHome: () => void;
+  onNavigateRoom: (roomCode: string) => void;
 }
 
-const DRAWER_COPY: Record<
-  Exclude<ActiveDrawer, null>,
-  { title: string; subtitle: string; body: string; note: string }
-> = {
-  bar: {
-    title: 'Le Bar',
-    subtitle: 'Ardoise maison',
-    body: "L'ardoise du Bar arrive bientôt.",
-    note: 'Les recettes de cocktails maison seront importées à la prochaine étape sans aucune recette fictive.',
-  },
-  table: {
-    title: 'Table de jeu',
-    subtitle: 'Jeux de cartes et dés',
-    body: 'Catalogue en préparation.',
-    note: 'Les fiches de règles de la Table arrivent très vite.',
-  },
-  canape: {
-    title: 'Coin canapé',
-    subtitle: 'Jeux oraux et ambiance',
-    body: 'Catalogue en préparation.',
-    note: 'Les fiches de règles du Canapé arrivent très vite.',
-  },
-  games: {
-    title: 'Catalogue des jeux',
-    subtitle: 'Accès rapide 1 tap',
-    body: 'Catalogue en préparation.',
-    note: "La recherche normalisée et les fiches détaillées seront branchées à l'étape suivante.",
-  },
-  profile: {
-    title: 'Invité · Tout est ouvert',
-    subtitle: 'Connexion optionnelle',
-    body: 'Connecte-toi bientôt pour garder ton perso et tes favoris.',
-    note: "Aucun compte n'est requis pour parcourir La Taverne, les règles ou rejoindre un salon QR.",
-  },
-};
-
-export function AppShell({ route, onNavigateHome }: AppShellProps) {
+export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProps) {
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
+  const [restoreFocusGameId, setRestoreFocusGameId] = useState<string | null>(null);
+  const [viewportMetrics, setViewportMetrics] = useState<{
+    maxHeight: number;
+    bottomOffset: number;
+  } | null>(null);
+
   const drawerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const wasDrawerOpenRef = useRef(false);
-  const { totalCount } = getCatalogCounts();
+  const sessionLoggedRef = useRef(false);
+
+  const { totalCount } = getCatalogCounts(CATALOG_GAMES);
+  const selectedGame = findGameById(selectedGameId);
+
+  // OKR-1: record session_start once when the shell mounts after 18+ verification.
+  useEffect(() => {
+    if (sessionLoggedRef.current) return;
+    sessionLoggedRef.current = true;
+    recordSessionStart();
+  }, []);
+
+  // Track mobile virtual keyboard height and offset so drawer stays above the keyboard on iOS Safari.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const syncViewport = () => {
+      const bottomOffset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      setViewportMetrics({
+        maxHeight: Math.max(260, Math.floor(vv.height - 28)),
+        bottomOffset,
+      });
+    };
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+    };
+  }, []);
 
   useEffect(() => {
     const isOpen = activeDrawer !== null;
@@ -86,6 +101,7 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
       if (event.key === 'Escape') {
         event.preventDefault();
         setActiveDrawer(null);
+        setSelectedGameId(null);
         return;
       }
       if (event.key === 'Tab' && drawerRef.current) {
@@ -112,12 +128,75 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeDrawer]);
 
-  const handleOpenZone = (zone: TavernZoneId) => {
-    setActiveDrawer(zone);
+  const closeDrawer = () => {
+    setActiveDrawer(null);
+    setSelectedGameId(null);
+    setRestoreFocusGameId(null);
   };
 
-  const drawerContent = activeDrawer ? DRAWER_COPY[activeDrawer] : null;
+  const openCatalog = (filter: CatalogFilter) => {
+    setSelectedGameId(null);
+    setRestoreFocusGameId(null);
+    setCatalogFilter(filter);
+    setActiveDrawer('games');
+  };
+
+  const handleOpenZone = (zone: TavernZoneId) => {
+    if (zone === 'bar') {
+      setSelectedGameId(null);
+      setActiveDrawer('bar');
+      return;
+    }
+    openCatalog(zone === 'table' ? 'table_de_jeu' : 'scene_canape');
+  };
+
+  const handleSelectGame = (game: GameEntry) => {
+    recordGameLaunch({
+      gameSlug: game.slug,
+      zone: game.zone,
+      mode: game.mode,
+    });
+    setSelectedGameId(game.id);
+  };
+
+  const handleNavigateRoomFromDetail = (roomCode: string) => {
+    closeDrawer();
+    onNavigateRoom(roomCode);
+  };
+
+  const drawerMeta = (() => {
+    if (activeDrawer === 'bar') {
+      return { title: 'Le Bar', subtitle: 'Ardoise maison' };
+    }
+    if (activeDrawer === 'profile') {
+      return { title: 'Invité · Tout est ouvert', subtitle: 'Connexion optionnelle' };
+    }
+    if (activeDrawer === 'games') {
+      if (selectedGame) {
+        return { title: selectedGame.name, subtitle: 'Fiche jeu et variantes' };
+      }
+      return {
+        title: `${totalCount} Jeux`,
+        subtitle:
+          catalogFilter === 'table_de_jeu'
+            ? 'Table de jeu · cartes et dés'
+            : catalogFilter === 'scene_canape'
+              ? 'Coin canapé · oral et ambiance'
+              : catalogFilter === 'playable'
+                ? 'Jouables sur téléphone'
+                : 'Accès rapide 1 tap',
+      };
+    }
+    return null;
+  })();
+
   const isRoomRoute = route.kind === 'room';
+  const maxDrawerHeightStyle = viewportMetrics
+    ? `min(84dvh, ${viewportMetrics.maxHeight}px)`
+    : '84dvh';
+  const drawerBottomStyle = viewportMetrics && viewportMetrics.bottomOffset > 0
+    ? `calc(max(14px, env(safe-area-inset-bottom)) + ${viewportMetrics.bottomOffset}px)`
+    : 'max(14px, env(safe-area-inset-bottom))';
 
   return (
     <div className="flex min-h-[100dvh] w-full justify-center bg-surface-night">
@@ -143,7 +222,10 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
 
           <button
             type="button"
-            onClick={() => setActiveDrawer('profile')}
+            onClick={() => {
+              setSelectedGameId(null);
+              setActiveDrawer('profile');
+            }}
             aria-label="Ouvrir le tiroir Invité et Profil"
             className="cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[13px] font-black tracking-[0.03em] text-ink-on-amber uppercase"
           >
@@ -172,36 +254,36 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
                 aria-labelledby="room-route-title"
                 className="cel-outline-drawer pointer-events-auto my-auto flex flex-col gap-4 rounded-[22px] bg-surface-slate p-5 text-ink-light"
               >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-ink-outline bg-diff-souka px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-white uppercase">
-                  <QrCodeIcon size={15} />
-                  Salon QR
-                </span>
-                <span className="rounded-[8px] border-2 border-ink-outline bg-surface-night px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber tabular-nums">
-                  {route.roomCode}
-                </span>
-              </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-ink-outline bg-diff-souka px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-white uppercase">
+                    <QrCodeIcon size={15} />
+                    Salon QR
+                  </span>
+                  <span className="rounded-[8px] border-2 border-ink-outline bg-surface-night px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber tabular-nums">
+                    {route.roomCode}
+                  </span>
+                </div>
 
-              <h1
-                id="room-route-title"
-                className="font-display text-[22px] font-black leading-[1.18] tracking-[-0.2px] text-ink-light uppercase"
-              >
-                Salon {route.roomCode} prêt
-              </h1>
+                <h1
+                  id="room-route-title"
+                  className="font-display text-[22px] font-black leading-[1.18] tracking-[-0.2px] text-ink-light uppercase"
+                >
+                  Salon {route.roomCode} prêt
+                </h1>
 
-              <p className="text-[15px] font-medium leading-[1.46] text-ink-muted">
-                Ton lien profond a été conservé après la vérification 18+. Le module multijoueur
-                temps réel du 99 sera connecté dans l&apos;épique dédié.
-              </p>
+                <p className="text-[15px] font-medium leading-[1.46] text-ink-muted">
+                  Ton lien profond a été conservé après la vérification 18+. Le module multijoueur
+                  temps réel du 99 sera connecté dans l&apos;épique dédié.
+                </p>
 
-              <button
-                type="button"
-                onClick={onNavigateHome}
-                className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
-              >
-                <ArrowLeftIcon size={18} />
-                <span>Retour à la Taverne</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={onNavigateHome}
+                  className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
+                >
+                  <ArrowLeftIcon size={18} />
+                  <span>Retour à la Taverne</span>
+                </button>
               </section>
             </main>
           </>
@@ -218,7 +300,7 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
           <button
             type="button"
             onClick={() => {
-              setActiveDrawer(null);
+              closeDrawer();
               if (isRoomRoute) onNavigateHome();
             }}
             className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
@@ -229,7 +311,7 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
 
           <button
             type="button"
-            onClick={() => setActiveDrawer('games')}
+            onClick={() => openCatalog('all')}
             className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase tabular-nums"
           >
             <GridIcon size={18} />
@@ -238,7 +320,10 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
 
           <button
             type="button"
-            onClick={() => setActiveDrawer('bar')}
+            onClick={() => {
+              setSelectedGameId(null);
+              setActiveDrawer('bar');
+            }}
             className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
           >
             <BeerIcon size={17} />
@@ -246,13 +331,13 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
           </button>
         </nav>
 
-        {/* Single-level Modal Drawer */}
-        {activeDrawer && drawerContent ? (
+        {/* Single-level Modal Drawer (never stacked) */}
+        {activeDrawer && drawerMeta ? (
           <>
             <button
               type="button"
               aria-label="Fermer le tiroir"
-              onClick={() => setActiveDrawer(null)}
+              onClick={closeDrawer}
               className="absolute inset-0 z-30 cursor-pointer border-0 bg-ink-outline/55"
             />
             <section
@@ -260,26 +345,29 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
               role="dialog"
               aria-modal="true"
               aria-labelledby="drawer-title"
-              className="cel-outline-drawer cel-drawer-enter absolute right-2.5 left-2.5 z-40 flex max-h-[80dvh] flex-col overflow-hidden rounded-[22px] bg-surface-slate text-ink-light"
-              style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}
+              className="cel-outline-drawer cel-drawer-enter absolute right-2.5 left-2.5 z-40 flex flex-col overflow-hidden rounded-[22px] bg-surface-slate text-ink-light"
+              style={{
+                bottom: drawerBottomStyle,
+                maxHeight: maxDrawerHeightStyle,
+              }}
             >
-              <div className="flex items-center justify-between gap-2 border-b-[3px] border-ink-outline bg-surface-slate-hi px-4 py-3">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b-[3px] border-ink-outline bg-surface-slate-hi px-4 py-3">
                 <div className="min-w-0">
                   <h2
                     id="drawer-title"
                     className="truncate font-display text-[18px] font-black tracking-[0.02em] text-ink-light uppercase"
                   >
-                    {drawerContent.title}
+                    {drawerMeta.title}
                   </h2>
                   <p className="text-[14px] font-medium leading-[1.3] text-ink-muted">
-                    {drawerContent.subtitle}
+                    {drawerMeta.subtitle}
                   </p>
                 </div>
 
                 <button
                   ref={closeBtnRef}
                   type="button"
-                  onClick={() => setActiveDrawer(null)}
+                  onClick={closeDrawer}
                   aria-label="Fermer"
                   className="cel-outline-sm cel-press grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[12px] bg-diff-nico text-white"
                 >
@@ -287,35 +375,57 @@ export function AppShell({ route, onNavigateHome }: AppShellProps) {
                 </button>
               </div>
 
-              <div className="flex flex-col gap-3 overflow-y-auto p-4">
-                <div className="cel-outline-sm rounded-[14px] bg-surface-night p-4">
-                  <p className="font-display text-[16px] font-extrabold text-primary-amber">
-                    {drawerContent.body}
-                  </p>
-                  <p className="mt-1.5 text-[14px] font-medium leading-[1.42] text-ink-muted">
-                    {drawerContent.note}
-                  </p>
-                </div>
-
-                {activeDrawer === 'profile' ? (
-                  <button
-                    type="button"
-                    onClick={() => setActiveDrawer(null)}
-                    className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
-                  >
-                    Continuer en Invité
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDrawer(null);
+              <div className="flex-1 overflow-y-auto overscroll-contain p-4">
+                {activeDrawer === 'games' ? (
+                  selectedGame ? (
+                    <GameDetailView
+                      game={selectedGame}
+                      totalCount={totalCount}
+                      onBack={() => {
+                        setRestoreFocusGameId(selectedGame.id);
+                        setSelectedGameId(null);
+                      }}
+                      onNavigateRoom={handleNavigateRoomFromDetail}
+                    />
+                  ) : (
+                    <CatalogDrawer
+                      games={CATALOG_GAMES}
+                      query={catalogQuery}
+                      filter={catalogFilter}
+                      restoreFocusGameId={restoreFocusGameId}
+                      onFocusRestored={() => setRestoreFocusGameId(null)}
+                      onQueryChange={setCatalogQuery}
+                      onFilterChange={setCatalogFilter}
+                      onSelectGame={handleSelectGame}
+                    />
+                  )
+                ) : activeDrawer === 'bar' ? (
+                  <BarDrawer
+                    recipes={CATALOG_RECIPES}
+                    onReturnHome={() => {
+                      closeDrawer();
                       if (isRoomRoute) onNavigateHome();
                     }}
-                    className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-surface-slate-hi px-4 font-display text-[15px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
-                  >
-                    Retour à la Taverne
-                  </button>
+                  />
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <div className="cel-outline-sm rounded-[14px] bg-surface-night p-4">
+                      <p className="font-display text-[16px] font-extrabold text-primary-amber">
+                        Connecte-toi bientôt pour garder ton perso et tes favoris.
+                      </p>
+                      <p className="mt-1.5 text-[14px] font-medium leading-[1.42] text-ink-muted">
+                        Aucun compte n&apos;est requis pour parcourir La Taverne, les règles ou
+                        rejoindre un salon QR.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={closeDrawer}
+                      className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
+                    >
+                      Continuer en Invité
+                    </button>
+                  </div>
                 )}
               </div>
             </section>

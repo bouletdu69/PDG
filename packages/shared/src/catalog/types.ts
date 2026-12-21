@@ -1,8 +1,10 @@
-export type GameZone = 'table' | 'canape';
+export type GameZone = 'table_de_jeu' | 'scene_canape';
 
-export type DifficultyLevel = 'souka' | 'india' | 'nico';
+export type DifficultyLevel = 'souka' | 'india' | 'nico' | 'unique';
 
-export type GameMode = 'multi_qr' | 'local_phone' | 'rules_only';
+export type GameMode = 'regles' | 'jouable_local' | 'jouable_multi';
+
+export type CatalogFilter = 'all' | 'playable' | GameZone;
 
 export interface GameVariant {
   readonly level: DifficultyLevel;
@@ -18,6 +20,7 @@ export interface GameEntry {
   readonly mode: GameMode;
   readonly playable: boolean;
   readonly shortDescription: string;
+  readonly material: string;
   readonly minPlayers: number;
   readonly maxPlayers: number;
   readonly variants: readonly GameVariant[];
@@ -28,7 +31,7 @@ export interface RecipeEntry {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
-  readonly intensity: DifficultyLevel;
+  readonly intensity: Exclude<DifficultyLevel, 'unique'>;
   readonly ingredients: readonly string[];
   readonly instructions: string;
   readonly publicSafe: boolean;

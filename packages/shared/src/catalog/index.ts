@@ -1,7 +1,9 @@
+import { CATALOG_GAMES } from './games.js';
 import type { CatalogCounts, GameEntry, RecipeEntry } from './types.js';
 
 export type {
   CatalogCounts,
+  CatalogFilter,
   DifficultyLevel,
   GameEntry,
   GameMode,
@@ -10,14 +12,25 @@ export type {
   RecipeEntry,
 } from './types.js';
 
-/**
- * Catalogue initial volontairement vide avant l'import des 30 jeux Discord en S2.
- * Aucun jeu fictif n'est inventé ici.
- */
-export const CATALOG_GAMES: readonly GameEntry[] = [];
+export { CATALOG_GAMES } from './games.js';
+
+export {
+  filterCatalogGames,
+  getDefaultVariantLevel,
+  getGameModeBadge,
+  getGameZoneLabel,
+  getVariantLabel,
+  getVariantShortLabel,
+  isValidJoinCode,
+  matchesCatalogFilter,
+  normalizeJoinCodeInput,
+  normalizeSearchText,
+  type CatalogFilterResult,
+} from './search.js';
 
 /**
- * Ardoise Le Bar initialement vide avant import des recettes maison en S2.
+ * Ardoise Le Bar volontairement vide en attendant les vraies recettes maison (`OQ-1`).
+ * Aucune recette fictive n'est copiée ici.
  */
 export const CATALOG_RECIPES: readonly RecipeEntry[] = [];
 

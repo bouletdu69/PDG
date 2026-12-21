@@ -82,6 +82,17 @@ export function UserIcon(props: IconProps) {
   );
 }
 
+export function UsersIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M18.5 14.5a4.5 4.5 0 0 1 3 4.5" />
+    </SvgBase>
+  );
+}
+
 export function CloseIcon(props: IconProps) {
   return (
     <SvgBase {...props}>
@@ -110,12 +121,30 @@ export function ArrowLeftIcon(props: IconProps) {
   );
 }
 
+export function SearchIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </SvgBase>
+  );
+}
+
 export function ShieldIcon(props: IconProps) {
   return (
     <SvgBase {...props}>
       <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3Z" />
       <path d="M12 8v5" />
       <path d="M12 16.5h.01" />
+    </SvgBase>
+  );
+}
+
+export function DiceIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01" />
     </SvgBase>
   );
 }

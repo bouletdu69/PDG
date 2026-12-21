@@ -48,6 +48,12 @@ export function App() {
     setRoute(nextRoute);
   };
 
+  const handleNavigateRoom = (roomCode: string) => {
+    const nextRoute: AppRoute = { kind: 'room', roomCode };
+    window.history.pushState({}, '', formatAppRoute(nextRoute));
+    setRoute(nextRoute);
+  };
+
   if (gateState !== 'verified') {
     return (
       <AgeGate
@@ -60,5 +66,11 @@ export function App() {
     );
   }
 
-  return <AppShell route={route} onNavigateHome={handleNavigateHome} />;
+  return (
+    <AppShell
+      route={route}
+      onNavigateHome={handleNavigateHome}
+      onNavigateRoom={handleNavigateRoom}
+    />
+  );
 }
