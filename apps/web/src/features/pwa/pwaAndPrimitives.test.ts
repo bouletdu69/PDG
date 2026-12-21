@@ -282,4 +282,51 @@ describe('holdToRevealController (E01-REQ-16.1 / ST-5 / INV-4)', () => {
     controller.destroy();
     expect(controller.isRevealed()).toBe(false);
   });
+
+  it('releases the first captured pointer before capturing a second concurrent pointer', () => {
+    const fakeWin = createFakeEventTarget();
+    const fakeDoc = createFakeDocument(false);
+    const controller = createHoldToRevealController({
+      windowTarget: fakeWin,
+      documentTarget: fakeDoc,
+      onChange: vi.fn(),
+    });
+
+    const releaseFirst = vi.fn();
+    const setFirst = vi.fn();
+    const firstTarget = {
+      setPointerCapture: setFirst,
+      releasePointerCapture: releaseFirst,
+      hasPointerCapture: (id: number) => id === 11,
+    };
+
+    const releaseSecond = vi.fn();
+    const setSecond = vi.fn();
+    const secondTarget = {
+      setPointerCapture: setSecond,
+      releasePointerCapture: releaseSecond,
+      hasPointerCapture: (id: number) => id === 22,
+    };
+
+    controller.handlePointerDown({ pointerId: 11, currentTarget: firstTarget });
+    expect(setFirst).toHaveBeenCalledWith(11);
+    expect(releaseFirst).not.toHaveBeenCalled();
+
+    // Second pointerdown releases pointer 11 before capturing pointer 22.
+    controller.handlePointerDown({ pointerId: 22, currentTarget: secondTarget });
+    expect(releaseFirst).toHaveBeenCalledWith(11);
+    expect(setSecond).toHaveBeenCalledWith(22);
+
+    // If a third pointer fails setPointerCapture, pointer 22 was already cleanly released.
+    const failingTarget = {
+      setPointerCapture: vi.fn(() => {
+        throw new Error('InvalidPointerId');
+      }),
+      releasePointerCapture: vi.fn(),
+    };
+    controller.handlePointerDown({ pointerId: 33, currentTarget: failingTarget });
+    expect(releaseSecond).toHaveBeenCalledWith(22);
+
+    controller.destroy();
+  });
 });

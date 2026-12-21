@@ -23,7 +23,7 @@ import {
 } from '../features/pwa/OfflineNotice.js';
 import { UpdateBanner } from '../features/pwa/UpdateBanner.js';
 import { useOnlineStatus } from '../features/pwa/useOnlineStatus.js';
-import { usePwaUpdate } from '../features/pwa/usePwaUpdate.js';
+import type { PwaUpdateController } from '../features/pwa/usePwaUpdate.js';
 import type { AppRoute } from '../lib/routeParser.js';
 import type { TavernZoneId } from '../lib/sceneProjection.js';
 import { flushTelemetryBuffer, recordGameLaunch } from '../lib/telemetry.js';
@@ -41,11 +41,12 @@ export type ActiveDrawer = null | 'bar' | 'games' | 'profile';
 
 interface AppShellProps {
   route: AppRoute;
+  pwaUpdate: PwaUpdateController;
   onNavigateHome: () => void;
   onNavigateRoom: (roomCode: string) => void;
 }
 
-export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProps) {
+export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: AppShellProps) {
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
@@ -68,7 +69,6 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
     void flushTelemetryBuffer({ isOnline: true });
   }, []);
   const { isOnline, justReconnected, recheck: recheckOnline } = useOnlineStatus(handleReconnect);
-  const pwaUpdate = usePwaUpdate(isGameActive);
 
   const closeDrawer = useCallback(() => {
     setActiveDrawer(null);
@@ -113,7 +113,7 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
   }, [activeDrawer]);
 
   useEffect(() => {
-    if (!activeDrawer) return;
+    if (!activeDrawer || isGameActive) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -142,7 +142,7 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDrawer, closeDrawer]);
+  }, [activeDrawer, isGameActive, closeDrawer]);
 
   const openCatalog = (filter: CatalogFilter) => {
     setSelectedGameId(null);
@@ -208,6 +208,44 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
     isGameActive,
   });
   const showReconnectedPill = !isRoomRoute && !isGameActive && isOnline && justReconnected;
+  const hasStatusBanners =
+    !isGameActive && (showLocalOfflinePill || showReconnectedPill || pwaUpdate.needRefresh);
+  const statusBanners = hasStatusBanners ? (
+    <>
+      {showLocalOfflinePill ? (
+        <OfflineStatusPill totalCount={totalCount} />
+      ) : showReconnectedPill ? (
+        <ReconnectedStatusPill />
+      ) : null}
+      <UpdateBanner
+        needRefresh={pwaUpdate.needRefresh}
+        isGameActive={isGameActive}
+        isUpdating={pwaUpdate.isUpdating}
+        onRefresh={() => {
+          void pwaUpdate.applyUpdate();
+        }}
+      />
+    </>
+  ) : null;
+  const hasDrawerStatusBanners =
+    !isGameActive && (!isOnline || showReconnectedPill || pwaUpdate.needRefresh);
+  const drawerStatusBanners = hasDrawerStatusBanners ? (
+    <div className="mb-3 flex flex-col gap-2">
+      {!isOnline ? (
+        <OfflineStatusPill totalCount={totalCount} />
+      ) : showReconnectedPill ? (
+        <ReconnectedStatusPill />
+      ) : null}
+      <UpdateBanner
+        needRefresh={pwaUpdate.needRefresh}
+        isGameActive={isGameActive}
+        isUpdating={pwaUpdate.isUpdating}
+        onRefresh={() => {
+          void pwaUpdate.applyUpdate();
+        }}
+      />
+    </div>
+  ) : null;
   const maxDrawerHeightStyle = viewportMetrics
     ? viewportMetrics.bottomOffset > 0
       ? `${Math.max(120, viewportMetrics.vvHeight - 24)}px`
@@ -262,27 +300,15 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
           ) : null}
         </header>
 
-        {/* Discreet offline / reconnected / deferred SW update pills (never during active game) */}
-        {!isGameActive && (showLocalOfflinePill || showReconnectedPill || pwaUpdate.needRefresh) ? (
+        {/* Discreet offline / reconnected / deferred SW update pills on home view (never during active game) */}
+        {!isRoomRoute && statusBanners ? (
           <div
             inert={Boolean(activeDrawer)}
             aria-hidden={activeDrawer ? true : undefined}
             className="pointer-events-none absolute right-3.5 left-3.5 z-[25] flex flex-col gap-2"
             style={{ top: 'calc(max(12px, env(safe-area-inset-top)) + 54px)' }}
           >
-            {showLocalOfflinePill ? (
-              <OfflineStatusPill totalCount={totalCount} />
-            ) : showReconnectedPill ? (
-              <ReconnectedStatusPill />
-            ) : null}
-            <UpdateBanner
-              needRefresh={pwaUpdate.needRefresh}
-              isGameActive={isGameActive}
-              isUpdating={pwaUpdate.isUpdating}
-              onRefresh={() => {
-                void pwaUpdate.applyUpdate();
-              }}
-            />
+            {statusBanners}
           </div>
         ) : null}
 
@@ -296,12 +322,13 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
             <main
               inert={Boolean(activeDrawer) || isGameActive}
               aria-hidden={activeDrawer || isGameActive ? true : undefined}
-              className="pointer-events-none absolute inset-x-3.5 z-20 flex flex-col overflow-y-auto py-2"
+              className="pointer-events-none absolute inset-x-3.5 z-20 flex flex-col gap-2 overflow-y-auto py-2"
               style={{
                 top: 'calc(max(12px, env(safe-area-inset-top)) + 56px)',
                 bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 60px)',
               }}
             >
+              {statusBanners ? <div className="flex shrink-0 flex-col gap-2">{statusBanners}</div> : null}
               {showRoomOffline ? (
                 <RoomOfflineScreen
                   roomCode={route.roomCode}
@@ -395,7 +422,10 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
 
         {/* Single-level Modal Drawer (never stacked) */}
         {activeDrawer && drawerMeta ? (
-          <>
+          <div
+            inert={isGameActive}
+            aria-hidden={isGameActive ? true : undefined}
+          >
             <button
               type="button"
               aria-label="Fermer le tiroir"
@@ -438,11 +468,7 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
               </div>
 
               <div className="flex-1 overflow-y-auto overscroll-contain p-4">
-                {!isOnline && !isGameActive ? (
-                  <div className="mb-3">
-                    <OfflineStatusPill totalCount={totalCount} />
-                  </div>
-                ) : null}
+                {drawerStatusBanners}
                 {activeDrawer === 'games' ? (
                   selectedGame ? (
                     <GameDetailView
@@ -497,7 +523,7 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
                 )}
               </div>
             </section>
-          </>
+          </div>
         ) : null}
       </div>
     </div>

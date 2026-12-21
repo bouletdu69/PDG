@@ -159,6 +159,9 @@ export function createHoldToRevealController(
     const target = event?.currentTarget ?? null;
     const pointerId = event?.pointerId;
     if (target && typeof pointerId === 'number' && typeof target.setPointerCapture === 'function') {
+      if (capturedPointerId !== null && (capturedPointerId !== pointerId || capturedTarget !== target)) {
+        releaseCapture();
+      }
       try {
         target.setPointerCapture(pointerId);
         capturedTarget = target;

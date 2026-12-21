@@ -75,10 +75,15 @@ describe('client telemetry buffer OKR-1 / OKR-2 (E01-REQ-13 / E01-REQ-18)', () =
     expect(readTelemetryBuffer(storage)).toHaveLength(2);
   });
 
-  it('caps the buffer FIFO at TELEMETRY_BUFFER_MAX entries and recovers from corrupted JSON', () => {
+  it('caps the buffer FIFO at TELEMETRY_BUFFER_MAX entries and purges corrupted JSON', () => {
     const storage = createMemoryBackedStorage();
     storage.setItem(TELEMETRY_BUFFER_KEY, '{not-json');
     expect(readTelemetryBuffer(storage)).toEqual([]);
+    expect(storage.getItem(TELEMETRY_BUFFER_KEY)).toBeNull();
+
+    storage.setItem(TELEMETRY_BUFFER_KEY, JSON.stringify({ not: 'an-array' }));
+    expect(readTelemetryBuffer(storage)).toEqual([]);
+    expect(storage.getItem(TELEMETRY_BUFFER_KEY)).toBeNull();
 
     for (let i = 0; i < TELEMETRY_BUFFER_MAX + 5; i += 1) {
       recordSessionStart(storage, new Date(Date.UTC(2026, 11, 22, 0, 0, i)));
@@ -115,7 +120,38 @@ describe('client telemetry buffer OKR-1 / OKR-2 (E01-REQ-13 / E01-REQ-18)', () =
     expect(readTelemetryBuffer(storage)).toHaveLength(1);
   });
 
-  it('flushes via sendBeacon Blob application/json and clears buffer on success', async () => {
+  it('prefers fetch keepalive during active sessions and preserves buffer on HTTP 429/500 even if sendBeacon is available', async () => {
+    const storage = createMemoryBackedStorage();
+    recordGameLaunch(
+      { gameSlug: 'kinito', zone: 'table_de_jeu', mode: 'jouable_local' },
+      storage,
+      new Date('2026-12-22T22:01:00.000Z'),
+    );
+
+    const sendBeacon = vi.fn(() => true);
+    const rateLimitedFetch = vi.fn(async () => ({ ok: false, status: 429 }) as Response);
+
+    const rateLimitedResult = await flushTelemetryBuffer({
+      storage,
+      isOnline: true,
+      sendBeacon,
+      fetchImpl: rateLimitedFetch as unknown as typeof fetch,
+    });
+
+    expect(rateLimitedResult).toBe(false);
+    expect(sendBeacon).not.toHaveBeenCalled();
+    expect(rateLimitedFetch).toHaveBeenCalledWith(
+      TELEMETRY_ENDPOINT,
+      expect.objectContaining({
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    expect(readTelemetryBuffer(storage)).toHaveLength(1);
+  });
+
+  it('uses sendBeacon Blob application/json when preferBeacon is true (pagehide/hidden)', async () => {
     const storage = createMemoryBackedStorage();
     recordGameLaunch(
       { gameSlug: 'kinito', zone: 'table_de_jeu', mode: 'jouable_local' },
@@ -135,6 +171,7 @@ describe('client telemetry buffer OKR-1 / OKR-2 (E01-REQ-13 / E01-REQ-18)', () =
     const flushed = await flushTelemetryBuffer({
       storage,
       isOnline: true,
+      preferBeacon: true,
       sendBeacon,
       fetchImpl: fetchImpl as unknown as typeof fetch,
     });
@@ -158,7 +195,7 @@ describe('client telemetry buffer OKR-1 / OKR-2 (E01-REQ-13 / E01-REQ-18)', () =
     expect(readTelemetryBuffer(storage)).toEqual([]);
   });
 
-  it('falls back to fetch keepalive when sendBeacon fails and preserves buffer on HTTP failure', async () => {
+  it('falls back to fetch keepalive when preferBeacon sendBeacon fails and preserves buffer on HTTP failure', async () => {
     const storage = createMemoryBackedStorage();
     recordSessionStart(storage, new Date('2026-12-22T22:02:00.000Z'));
 
@@ -168,6 +205,7 @@ describe('client telemetry buffer OKR-1 / OKR-2 (E01-REQ-13 / E01-REQ-18)', () =
     const failResult = await flushTelemetryBuffer({
       storage,
       isOnline: true,
+      preferBeacon: true,
       sendBeacon,
       fetchImpl: failingFetch as unknown as typeof fetch,
     });
@@ -306,6 +344,7 @@ describe('client telemetry buffer OKR-1 / OKR-2 (E01-REQ-13 / E01-REQ-18)', () =
     });
 
     expect(readTelemetryBuffer(storage)).toEqual([validEvent]);
+    expect(JSON.parse(storage.getItem(TELEMETRY_BUFFER_KEY) ?? '[]')).toEqual([validEvent]);
 
     const flushed = await flushTelemetryBuffer({
       storage,

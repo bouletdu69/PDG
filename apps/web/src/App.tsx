@@ -8,6 +8,8 @@ import {
   returnToAgeGate,
   type AgeGateState,
 } from './features/gate/ageGateState.js';
+import { useIsGameActive } from './features/pwa/activeGameRegistry.js';
+import { usePwaUpdate } from './features/pwa/usePwaUpdate.js';
 import { formatAppRoute, parseAppRoute, type AppRoute } from './lib/routeParser.js';
 import { safeStorage } from './lib/storage.js';
 import {
@@ -22,6 +24,9 @@ export function App() {
     getInitialAgeGateState(safeStorage),
   );
   const sessionLoggedRef = useRef(false);
+  const isGameActive = useIsGameActive();
+  // E01-REQ-14 / INV-6: register SW immediately on cold visit (even before 18+ confirmation).
+  const pwaUpdate = usePwaUpdate(isGameActive);
 
   // OKR-1: record session_start once on initial app open (including AgeGate on cold visits).
   useEffect(() => {
@@ -85,6 +90,7 @@ export function App() {
   return (
     <AppShell
       route={route}
+      pwaUpdate={pwaUpdate}
       onNavigateHome={handleNavigateHome}
       onNavigateRoom={handleNavigateRoom}
     />

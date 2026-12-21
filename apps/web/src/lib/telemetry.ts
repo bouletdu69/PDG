@@ -159,10 +159,16 @@ export function readTelemetryBuffer(
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
+      storage.removeItem(TELEMETRY_BUFFER_KEY);
       return [];
     }
-    return parsed.filter(isValidEvent);
+    const valid = parsed.filter(isValidEvent);
+    if (valid.length < parsed.length) {
+      writeTelemetryBuffer(valid, storage);
+    }
+    return valid;
   } catch {
+    storage.removeItem(TELEMETRY_BUFFER_KEY);
     return [];
   }
 }
@@ -258,6 +264,7 @@ export interface FlushTelemetryOptions {
   readonly storage?: KeyValueStorage;
   readonly endpoint?: string;
   readonly isOnline?: boolean;
+  readonly preferBeacon?: boolean;
   readonly sendBeacon?: ((url: string, data: BodyInit) => boolean) | null;
   readonly fetchImpl?: typeof fetch | null;
 }
@@ -300,7 +307,10 @@ export async function flushTelemetryBuffer(
         ? navigator.sendBeacon.bind(navigator)
         : null;
 
-  if (beaconFn) {
+  const trySendBeacon = (): boolean => {
+    if (!beaconFn) {
+      return false;
+    }
     try {
       const blob = new Blob([payload], { type: 'application/json' });
       const queued = beaconFn(endpoint, blob);
@@ -309,8 +319,13 @@ export async function flushTelemetryBuffer(
         return true;
       }
     } catch {
-      // Fallback to fetch keepalive below.
+      // Fallback to fetch keepalive or keep buffer intact.
     }
+    return false;
+  };
+
+  if (options.preferBeacon && trySendBeacon()) {
+    return true;
   }
 
   const fetchFn =
@@ -321,7 +336,7 @@ export async function flushTelemetryBuffer(
         : null;
 
   if (!fetchFn) {
-    return false;
+    return options.preferBeacon ? false : trySendBeacon();
   }
 
   if (isDefaultCall) {
@@ -359,11 +374,11 @@ export function installTelemetryAutoFlush(): () => void {
     void flushTelemetryBuffer();
   };
   const handlePageHide = () => {
-    void flushTelemetryBuffer();
+    void flushTelemetryBuffer({ preferBeacon: true });
   };
   const handleVisibilityChange = () => {
     if (document.hidden) {
-      void flushTelemetryBuffer();
+      void flushTelemetryBuffer({ preferBeacon: true });
     }
   };
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { acquireActiveGameLock } from '../features/pwa/activeGameRegistry.js';
 import {
   cancelGameShellExit,
@@ -25,6 +26,22 @@ export interface GameShellProps {
   children: ReactNode;
 }
 
+function mergeGuardState(base: unknown): Record<string, unknown> {
+  if (base && typeof base === 'object' && !Array.isArray(base)) {
+    return { ...(base as Record<string, unknown>), [GAME_SHELL_GUARD_KEY]: true };
+  }
+  return { [GAME_SHELL_GUARD_KEY]: true };
+}
+
+function stripGuardState(base: unknown): unknown {
+  if (!base || typeof base !== 'object' || Array.isArray(base)) {
+    return base;
+  }
+  const copy = { ...(base as Record<string, unknown>) };
+  delete copy[GAME_SHELL_GUARD_KEY];
+  return Object.keys(copy).length > 0 ? copy : null;
+}
+
 export function GameShell({
   title,
   subtitle,
@@ -39,6 +56,7 @@ export function GameShell({
   const exitingRef = useRef(false);
   const exitFallbackTimerRef = useRef<number | null>(null);
   const exitPopStateHandlerRef = useRef<(() => void) | null>(null);
+  const pendingCleanupTimerRef = useRef<number | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
@@ -53,16 +71,21 @@ export function GameShell({
 
   // Intercept browser/OS back gesture until the user confirms exit, and clean up guard/timers on unmount.
   useEffect(() => {
+    if (pendingCleanupTimerRef.current !== null) {
+      window.clearTimeout(pendingCleanupTimerRef.current);
+      pendingCleanupTimerRef.current = null;
+    }
+
     const targetUrl = window.location.href;
     const handlePopState = () => {
       if (exitingRef.current) return;
-      window.history.pushState({ [GAME_SHELL_GUARD_KEY]: true }, '', targetUrl);
+      window.history.pushState(mergeGuardState(window.history.state), '', targetUrl);
       pushedByMountRef.current = true;
       setShellState((prev) => requestGameShellExit(prev));
     };
 
     if (!isGameShellGuardState(window.history.state)) {
-      window.history.pushState({ [GAME_SHELL_GUARD_KEY]: true }, '', targetUrl);
+      window.history.pushState(mergeGuardState(window.history.state), '', targetUrl);
       pushedByMountRef.current = true;
     }
 
@@ -77,8 +100,13 @@ export function GameShell({
         window.removeEventListener('popstate', exitPopStateHandlerRef.current);
         exitPopStateHandlerRef.current = null;
       }
-      if (!exitingRef.current && isGameShellGuardState(window.history.state)) {
-        window.history.replaceState(null, '', window.location.href);
+      if (!exitingRef.current && pushedByMountRef.current && isGameShellGuardState(window.history.state)) {
+        pendingCleanupTimerRef.current = window.setTimeout(() => {
+          pendingCleanupTimerRef.current = null;
+          if (!exitingRef.current && isGameShellGuardState(window.history.state)) {
+            window.history.back();
+          }
+        }, 0);
       }
     };
   }, []);
@@ -169,13 +197,13 @@ export function GameShell({
     }
 
     if (isGameShellGuardState(window.history.state)) {
-      window.history.replaceState(null, '', window.location.href);
+      window.history.replaceState(stripGuardState(window.history.state), '', window.location.href);
     }
     onExit();
   }, [onExit]);
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-center bg-surface-night text-ink-light">
+  const shellContent = (
+    <div className="fixed inset-0 z-50 flex justify-center bg-surface-night text-ink-light">
       <div
         className="relative flex h-[100dvh] w-full max-w-[480px] flex-col overflow-hidden bg-surface-night"
         style={{
@@ -269,4 +297,9 @@ export function GameShell({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(shellContent, document.body);
+  }
+  return shellContent;
 }
