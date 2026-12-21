@@ -68,6 +68,6 @@ Verify: Sur l'app dev locale, ouvrir `/` et `/room/ABCD` affiche le portail `18+
 
 ## Notes
 
-- Vérification supplémentaire (risque `high` / `plan_checkpoint = true`) : avant de lever le checkpoint du plan d'exécution, valider un smoke-build complet (`pnpm build` + démarrage serveur en mode production local) et consigner dans le tableau `Stack` de `arch-spine` tout repli de version LTS rendu nécessaire par des `peerDependencies`.
+- Vérification supplémentaire (risque `high`) : avant de clore `S1`, valider un smoke-build complet (`pnpm build` + démarrage serveur en mode production local) et consigner dans le tableau `Stack` de `arch-spine` tout repli de version LTS rendu nécessaire par des `peerDependencies`.
 - Asset provisoire : convertir localement `taverne-cel-shading-scene.jpg` en WebP léger embarqué pour la scène Taverne (réutilisé et pré-caché par `S3`), en attendant la charte finale (`OQ-4`).
 - Wrapper `storage` tolérant aux pannes (`localStorage` → `sessionStorage` → mémoire) : posé ici pour `ST-1` et réutilisé par `S2`, `S3`, `E02`, `E03` et `E04`.

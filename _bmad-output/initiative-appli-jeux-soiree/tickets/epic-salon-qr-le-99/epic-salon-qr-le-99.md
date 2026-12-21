@@ -67,6 +67,7 @@ Un hôte crée un salon **Le 99**, au moins 3 amis rejoignent en scannant le QR 
 
 ## Notes
 
-- Open question: **OQ-3 — Calcul du score dans Le 99** : décider d'afficher ou masquer le total cumulé à l'écran et valider les règles canoniques du *99* (comportement de la `Dame` à 2 joueurs, plancher à `0`, règle de dépassement de `99`) avant implémentation (propriétaire : créateur, au cadrage de `E04`).
+- Decision: [2026-12-21] **OQ-3 — Score cumulé masqué dans Le 99** — le total cumulé reste masqué aux joueurs (annonce à voix haute pour préserver l'erreur de calcul) ; le serveur conserve l'état canonique caché pour arbitrer `99` précis, dépassement `> 99`, recyclage de la défausse et vérification sur contestation.
+- Assumption: Règles canoniques complémentaires de *Le 99* à confirmer au raffinage d'`E04` : `minPlayers = 2`, `maxPlayers = 10`, plancher à `0`, `Dame` à 2 joueurs (rejoue / inverse le sens selon convention standard à 2 joueurs), dépassement `> 99` = cul sec et retour à `0`.
 - Decision: [2026-12-21] Choix 1-A — `E04` dépend d'`E02` pour consommer l'interface interne `auth-profiles` et le contrat `packages/shared/src/contracts/session.ts`.
 - Decision: [2026-12-21] Choix 3-Oui — `E04` réutilise le socle partagé d'`E01` (wrapper `storage`, slot CTA Fiche Jeu, coquille partie plein écran et primitive *hold-to-reveal* `ST-5`) afin de pouvoir avancer en parallèle d'`E03`.

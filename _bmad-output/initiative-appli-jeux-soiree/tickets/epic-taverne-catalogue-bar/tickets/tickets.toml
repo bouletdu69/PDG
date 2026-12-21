@@ -22,7 +22,6 @@ after = []
 hitl = false
 risk = "high"
 refine = true
-plan_checkpoint = true
 references = [
   "design — _bmad-output/ux-system-appli-jeux-soiree/DESIGN.md, sections Couleurs, Typographie, Mise en page, Élévation et profondeur et Composants",
   "design — _bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md#architecture-de-linformation",
