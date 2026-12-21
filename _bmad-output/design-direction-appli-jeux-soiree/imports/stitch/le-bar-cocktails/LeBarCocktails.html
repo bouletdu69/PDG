@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Le Bar — Ardoise des Cocktails Maison</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#181423', 'on-background': '#FDF7EC', 'surface': '#241E35', 'on-surface': '#FDF7EC',
+        'on-surface-muted': '#C8BFDC', 'surface-header': '#32294A', 'on-surface-header': '#FDF7EC',
+        'ink': '#0E0B14', 'paper': '#F6EDE0', 'on-paper': '#171320', 'primary': '#FFB800', 'on-primary': '#161002',
+        'felt': '#1B5C3E', 'on-felt': '#FDF7EC', 'copper': '#C87624', 'on-copper': '#161002',
+        'souka': '#1B7A48', 'on-souka': '#FFFFFF', 'india': '#E08E1B', 'on-india': '#161002', 'nico': '#C92434', 'on-nico': '#FFFFFF',
+      },
+      borderRadius: { 'sm': '8px', 'DEFAULT': '12px', 'md': '16px', 'lg': '22px', 'full': '9999px' },
+      fontFamily: { 'headline': ['"Nunito"', 'sans-serif'], 'title': ['"Nunito"', 'sans-serif'], 'body': ['"DM Sans"', 'sans-serif'], 'label': ['"JetBrains Mono"', 'sans-serif'] },
+      fontSize: {
+        'headline-sm': ['18px', { lineHeight: '22px', fontWeight: '800' }],
+        'title-md': ['16px', { lineHeight: '20px', fontWeight: '800' }],
+        'body-sm': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '900' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '700' }],
+      },
+    },
+  },
+};
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .cel-box { border: 3px solid #0E0B14; box-shadow: 0 4px 0 #0E0B14; }
+    .cel-btn { border: 3px solid #0E0B14; box-shadow: 0 4px 0 #0E0B14; transition: transform 80ms ease-out, box-shadow 80ms ease-out; }
+    .cel-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #0E0B14; }
+    .cel-card { border: 3px solid #0E0B14; box-shadow: 0 4px 0 #0E0B14; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="relative w-full max-w-[390px] mx-auto min-h-[884px] bg-background flex flex-col justify-between gap-3 px-4 pt-4 pb-5">
+    <section aria-label="Ardoise des Cocktails Maison" class="cel-box bg-surface rounded-lg p-4 flex-1 flex flex-col gap-3.5">
+      <header class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-11 h-11 rounded-md bg-copper text-on-copper border-2 border-ink flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 11h1a3 3 0 0 1 0 6h-1"></path><path d="M9 12v6"></path><path d="M13 12v6"></path><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 3 11 3s2 .5 3 .5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"></path><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"></path></svg>
+          </div>
+          <div>
+            <span class="font-label text-label-sm text-copper uppercase">LE BAR · RECETTES</span>
+            <h1 class="font-headline text-headline-sm text-on-surface uppercase">ARDOISE MAISON</h1>
+          </div>
+        </div>
+        <a href="../home-hub/LaTaverneHub.html" aria-label="Fermer l'ardoise du bar" class="cel-btn w-12 h-12 rounded-md bg-nico text-on-nico inline-flex items-center justify-center shrink-0 cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </a>
+      </header>
+      <main class="flex flex-col gap-3">
+        <article class="cel-card rounded-md bg-background text-on-background p-3.5 flex items-start gap-3"><div class="w-11 h-11 rounded-md bg-surface-header text-primary border-2 border-ink flex items-center justify-center shrink-0"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8"></path><path d="M7 10h10"></path><path d="M12 15v7"></path><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"></path></svg></div><div class="flex-1 flex flex-col gap-1"><div class="flex items-center justify-between gap-2"><h2 class="font-headline text-title-md text-primary">Taverne Mule</h2><span class="px-2 py-0.5 rounded-sm bg-nico text-on-nico font-label text-label-sm uppercase border border-ink">HARD</span></div><p class="font-body text-body-sm text-on-surface-muted text-balance">5 cl Vodka · 2 cl Citron vert · Ginger Beer</p></div></article>
+        <article class="cel-card rounded-md bg-background text-on-background p-3.5 flex items-start gap-3"><div class="w-11 h-11 rounded-md bg-surface-header text-primary border-2 border-ink flex items-center justify-center shrink-0"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8"></path><path d="M12 11v11"></path><path d="m19 3-7 8-7-8Z"></path></svg></div><div class="flex-1 flex flex-col gap-1"><div class="flex items-center justify-between gap-2"><h2 class="font-headline text-title-md text-primary">Nuit d'Ambre</h2><span class="px-2 py-0.5 rounded-sm bg-nico text-on-nico font-label text-label-sm uppercase border border-ink">HARD</span></div><p class="font-body text-body-sm text-on-surface-muted text-balance">4 cl Rhum ambré · 3 cl Passion · Citron pressé</p></div></article>
+        <article class="cel-card rounded-md bg-background text-on-background p-3.5 flex items-start gap-3"><div class="w-11 h-11 rounded-md bg-surface-header text-primary border-2 border-ink flex items-center justify-center shrink-0"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12l-1.5 16h-9L6 4Z"></path><path d="M7.5 10h9"></path></svg></div><div class="flex-1 flex flex-col gap-1"><div class="flex items-center justify-between gap-2"><h2 class="font-headline text-title-md text-primary">Menthe Fraîche</h2><span class="px-2 py-0.5 rounded-sm bg-souka text-on-souka font-label text-label-sm uppercase border border-ink">NORMAL</span></div><p class="font-body text-body-sm text-on-surface-muted text-balance">4 cl Gin · 1 cl Sirop menthe · Tonic glacé</p></div></article>
+        <article class="cel-card rounded-md bg-background text-on-background p-3.5 flex items-start gap-3"><div class="w-11 h-11 rounded-md bg-surface-header text-primary border-2 border-ink flex items-center justify-center shrink-0"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"></path><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"></path></svg></div><div class="flex-1 flex flex-col gap-1"><div class="flex items-center justify-between gap-2"><h2 class="font-headline text-title-md text-primary">Grog du Patron</h2><span class="px-2 py-0.5 rounded-sm bg-nico text-on-nico font-label text-label-sm uppercase border border-ink">HARD</span></div><p class="font-body text-body-sm text-on-surface-muted text-balance">4 cl Whisky · 1 cl Miel · Citron &amp; eau chaude</p></div></article>
+        <article class="cel-card rounded-md bg-background text-on-background p-3.5 flex items-start gap-3"><div class="w-11 h-11 rounded-md bg-surface-header text-primary border-2 border-ink flex items-center justify-center shrink-0"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8"></path><path d="M12 15v7"></path><path d="M6 3h12l-1 7a5 5 0 0 1-10 0L6 3Z"></path></svg></div><div class="flex-1 flex flex-col gap-1"><div class="flex items-center justify-between gap-2"><h2 class="font-headline text-title-md text-primary">Spritz Maison</h2><span class="px-2 py-0.5 rounded-sm bg-souka text-on-souka font-label text-label-sm uppercase border border-ink">NORMAL</span></div><p class="font-body text-body-sm text-on-surface-muted text-balance">6 cl Prosecco · 4 cl Bitter · Eau pétillante</p></div></article>
+      </main>
+    </section>
+    <nav aria-label="Navigation principale" class="relative z-20">
+      <div class="cel-box bg-surface rounded-lg p-2.5 grid grid-cols-[1fr_1.45fr_1fr] items-center gap-2">
+        <a href="../home-hub/LaTaverneHub.html" class="cel-btn min-h-[52px] rounded-md bg-surface-header text-on-surface-header flex flex-col items-center justify-center gap-1 px-2 py-1.5 font-headline uppercase"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect></svg><span class="text-label-md">QG</span></a>
+        <a href="../catalog-drawer/Les30Jeux.html" class="cel-btn min-h-[56px] rounded-md bg-primary text-on-primary flex items-center justify-center gap-2 px-3 py-2 font-headline uppercase"><svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="3"></rect><path d="M9.5 9.5h.01"></path><path d="M14.5 9.5h.01"></path><path d="M12 12h.01"></path><path d="M9.5 14.5h.01"></path><path d="M14.5 14.5h.01"></path></svg><span class="text-label-lg">30 JEUX</span></a>
+        <a href="LeBarCocktails.html" aria-current="page" class="cel-btn min-h-[52px] rounded-md bg-surface-header text-on-surface-header border-primary flex flex-col items-center justify-center gap-1 px-2 py-1.5 font-headline uppercase"><svg class="w-5 h-5 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 11h1a3 3 0 0 1 0 6h-1"></path><path d="M9 12v6"></path><path d="M13 12v6"></path><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 3 11 3s2 .5 3 .5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"></path><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"></path></svg><span class="text-label-md text-primary">BAR</span></a>
+      </div>
+    </nav>
+  </div>
+</body></html>

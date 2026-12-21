@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>La Taverne — QG</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#181423',
+        'on-background': '#FDF7EC',
+        'surface': '#241E35',
+        'on-surface': '#FDF7EC',
+        'on-surface-muted': '#C8BFDC',
+        'surface-header': '#32294A',
+        'on-surface-header': '#FDF7EC',
+        'ink': '#0E0B14',
+        'paper': '#F6EDE0',
+        'on-paper': '#171320',
+        'primary': '#FFB800',
+        'on-primary': '#161002',
+        'felt': '#1B5C3E',
+        'on-felt': '#FDF7EC',
+        'copper': '#C87624',
+        'on-copper': '#161002',
+        'souka': '#1B7A48',
+        'on-souka': '#FFFFFF',
+        'india': '#E08E1B',
+        'on-india': '#161002',
+        'nico': '#C92434',
+        'on-nico': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '22px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+      },
+      fontFamily: {
+        'headline': ['"Nunito"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '900' }],
+        'headline-md': ['22px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '800' }],
+        'headline-sm': ['18px', { lineHeight: '22px', fontWeight: '800' }],
+        'title-md': ['16px', { lineHeight: '20px', fontWeight: '800' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '900' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'press': '80ms',
+        'drawer-enter': '220ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'drawer-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'ease-out',
+        'drawer-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .cel-box {
+      border: 3px solid #0E0B14;
+      box-shadow: 0 4px 0 #0E0B14;
+    }
+    .cel-btn {
+      border: 3px solid #0E0B14;
+      box-shadow: 0 4px 0 #0E0B14;
+      transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+    }
+    .cel-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0E0B14;
+    }
+    .cel-pin {
+      border: 2.5px solid #0E0B14;
+      box-shadow: 0 4px 0 #0E0B14;
+      transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+    }
+    .cel-pin:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0E0B14;
+    }
+    @keyframes lanternFlicker {
+      0%, 100% { opacity: 0.28; }
+      50% { opacity: 0.42; }
+    }
+    .ambient-glow {
+      animation: lanternFlicker 3.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="relative w-full max-w-[390px] mx-auto min-h-[884px] overflow-hidden bg-background flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="absolute inset-0 z-0">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrDDHgou9m6SP1_tXDm_00asChz0oFQhAScdf497lvRUvkWyeDotu83_IpAiumqfrfN0w5_faCVFIjVCDPX2GingiLH-JNv7oS7dRBBoDbKZ_qBWPa5dA4CHjhJuYD6fX1ofUjyuARTrRC7tJYNbDg7-TlFA22w4QaqchpSgyyUgwyLwNAO9Rh0VD_nqgfb-40cRIknFVPDXlnHnDmj1o_9ewgz-tgzQhjGYO0CSf0L5qF7s-CbF5BHA" alt="Intérieur isométrique cel-shadé de La Taverne la nuit" class="w-full h-full object-cover object-center">
+      <div class="ambient-glow absolute top-[34%] right-[24%] w-16 h-16 rounded-full bg-primary pointer-events-none"></div>
+      <div class="ambient-glow absolute bottom-[26%] left-[8%] w-14 h-14 rounded-full bg-copper pointer-events-none"></div>
+      <div class="absolute inset-x-0 top-0 h-28 bg-background opacity-55 pointer-events-none"></div>
+      <div class="absolute inset-x-0 bottom-0 h-32 bg-background opacity-75 pointer-events-none"></div>
+    </div>
+    <header class="relative z-20 px-4 pt-4 flex items-center justify-between gap-2">
+      <div class="cel-box bg-surface-header text-on-surface-header rounded-md px-3 py-2 min-h-[48px] flex items-center gap-2.5">
+        <span class="px-2 py-0.5 rounded-sm bg-nico text-on-nico font-label text-label-sm border-2 border-ink" data-design-text-token="label-sm">18+</span>
+        <h1 class="font-headline text-title-md text-on-surface-header uppercase tracking-tight" data-design-text-token="title-md">LA TAVERNE</h1>
+      </div>
+      <button type="button" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="cel-btn bg-primary text-on-primary rounded-md px-3.5 py-2 min-h-[48px] inline-flex items-center gap-2 font-headline uppercase cursor-pointer" aria-label="Profil invité sans connexion">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span class="text-label-lg" data-design-text-token="label-lg">INVITÉ</span>
+      </button>
+    </header>
+    <main class="relative z-10 flex-1 w-full">
+      <a href="../le-bar-cocktails/LeBarCocktails.html" class="cel-pin absolute top-[26%] left-[14%] min-h-[48px] px-3.5 py-2 rounded-full bg-copper text-on-copper inline-flex items-center gap-2 font-headline uppercase cursor-pointer">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M17 11h1a3 3 0 0 1 0 6h-1"></path><path d="M9 12v6"></path><path d="M13 12v6"></path><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 3 11 3s2 .5 3 .5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"></path><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"></path>
+        </svg>
+        <span class="text-label-lg" data-design-text-token="label-lg">Le Bar</span>
+      </a>
+      <a href="../game-sheet-le-99/Le99GameSheet.html" class="cel-pin absolute top-[46%] right-[8%] min-h-[48px] px-3.5 py-2 rounded-full bg-souka text-on-souka inline-flex items-center gap-2 font-headline uppercase cursor-pointer">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="12" height="16" x="4" y="4" rx="2"></rect><path d="m16 6 4 2-3.5 13-3.5-1"></path>
+        </svg>
+        <span class="text-label-lg" data-design-text-token="label-lg">Table</span>
+      </a>
+      <a href="../catalog-drawer/Les30Jeux.html" class="cel-pin absolute bottom-[16%] left-[12%] min-h-[48px] px-3.5 py-2 rounded-full bg-nico text-on-nico inline-flex items-center gap-2 font-headline uppercase cursor-pointer">
+        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
+        </svg>
+        <span class="text-label-lg" data-design-text-token="label-lg">Canapé</span>
+      </a>
+    </main>
+    <nav aria-label="Navigation principale" class="relative z-20 px-4 pb-5 pt-2">
+      <div class="cel-box bg-surface rounded-lg p-2.5 grid grid-cols-[1fr_1.45fr_1fr] items-center gap-2">
+        <a href="LaTaverneHub.html" aria-current="page" class="cel-btn min-h-[52px] rounded-md bg-surface-header text-on-surface-header border-primary flex flex-col items-center justify-center gap-1 px-2 py-1.5 font-headline uppercase">
+          <svg class="w-5 h-5 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="7" height="7" x="3" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="3" rx="1"></rect><rect width="7" height="7" x="14" y="14" rx="1"></rect><rect width="7" height="7" x="3" y="14" rx="1"></rect>
+          </svg>
+          <span class="text-label-md text-primary" data-design-text-token="label-md">QG</span>
+        </a>
+        <a href="../catalog-drawer/Les30Jeux.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="cel-btn min-h-[56px] rounded-md bg-primary text-on-primary flex items-center justify-center gap-2 px-3 py-2 font-headline uppercase">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="14" height="14" x="5" y="5" rx="3"></rect><path d="M9.5 9.5h.01"></path><path d="M14.5 9.5h.01"></path><path d="M12 12h.01"></path><path d="M9.5 14.5h.01"></path><path d="M14.5 14.5h.01"></path>
+          </svg>
+          <span class="text-label-lg" data-design-text-token="label-lg">30 JEUX</span>
+        </a>
+        <a href="../le-bar-cocktails/LeBarCocktails.html" class="cel-btn min-h-[52px] rounded-md bg-surface-header text-on-surface-header flex flex-col items-center justify-center gap-1 px-2 py-1.5 font-headline uppercase">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 11h1a3 3 0 0 1 0 6h-1"></path><path d="M9 12v6"></path><path d="M13 12v6"></path><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 3 11 3s2 .5 3 .5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"></path><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"></path>
+          </svg>
+          <span class="text-label-md" data-design-text-token="label-md">BAR</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+</body></html>

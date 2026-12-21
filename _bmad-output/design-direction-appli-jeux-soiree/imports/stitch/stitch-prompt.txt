@@ -1,0 +1,46 @@
+Design a mobile-first French party drinking games & homemade cocktails PWA called "La Taverne" (390x844 portrait, dark-mode only, 18+ friends' secret night HQ).
+
+ART DIRECTION & VISUAL STYLE (STRICT):
+- Authentic 2D cel-shaded indie mobile game aesthetic inspired by Ankama/Dofus, Good Pizza Great Pizza, and Brawl Stars.
+- Crisp dark ink outlines (2.5px–3px #0E0B14), flat 2-tone cel-shaded color fills, hard offset drop shadows (0 4px 0 #0E0B14) with mechanical press depth — ZERO soft blurry SaaS shadows, ZERO Midjourney glossy/waxy medieval brass/gold textures, ZERO generic dark-mode Tailwind dashboard cards.
+- ZERO system emojis anywhere in the UI. Use custom crisp 2.4px stroke rounded SVG icons only (beer mug, playing cards, flame, dice, grid, QR code, user silhouette, eye).
+
+COLOR TOKENS (EXACT HEX):
+- Deep night slate background: #181423
+- HUD & drawer slate surfaces: #241E35 (header #32294A)
+- Ink outlines & hard offset shadows: #0E0B14
+- Warm cream light text: #FDF7EC (secondary #C8BFDC)
+- Warm paper game cards (list items & playing cards only, never full-screen white): #F6EDE0 with dark ink text #171320
+- Primary CTA amber gold: #FFB800 with dark ink text #161002
+- Card table woven green felt: #1B5C3E
+- Bar copper accent: #C87624
+- Official difficulty buttons: "SOUKA" green #1B7A48 (#FFFFFF text), "INDIA" amber #E08E1B (#161002 text), "NICO" crimson #C92434 (#FFFFFF text).
+
+TYPOGRAPHY:
+- Headings, game titles & mechanical buttons: Nunito ExtraBold/Black (800–900), uppercase on buttons and tags.
+- Rules & readable body copy: DM Sans Medium/Bold (500–700), minimum 14px for night legibility.
+- Counters & mode badges ("Multi QR", "1 tel", "Règles"): JetBrains Mono Bold.
+
+SCREENS TO GENERATE (4 cohesive mobile screens, French UI copy):
+1. HOME — "La Taverne" Living 2.5D Isometric Hub:
+   - Full-bleed illustrated 2D cel-shaded night tavern scene with 3 clearly tappable areas and subtle ambient life cues (warm fireplace glow, hanging lanterns, friendly cartoon friends at table & bartender at taps): "Le Bar" (#C87624 pin), "Table" (#1B7A48 pin), "Canapé" (#C92434 pin).
+   - Minimal cel-shaded top HUD: left wooden/slate plate with crimson "18+" stamp + "LA TAVERNE"; right chunky amber avatar button "INVITÉ" (no forced login).
+   - Bottom thumb-zone mechanical 3-button dock: "QG", prominent amber center CTA "30 JEUX" (1-tap quick access), and "BAR".
+
+2. CATALOG DRAWER — "Les 30 Jeux" (1-Tap Quick Access):
+   - Cel-shaded bottom sheet (#241E35, 3px #0E0B14 outline, 22px radius) sliding over dimmed tavern.
+   - Instant search input ("Chercher un jeu...") + horizontal filter chips ("TOUS (30)", "SUR TEL (7)", "TABLE", "CANAPÉ").
+   - Warm paper tactile game cards (#F6EDE0) with dark mode pills ("MULTI QR", "1 TEL", "RÈGLES"): Le 99, Kinito, Précho, Finito, Jeu des duels, Wizz Wazz Wouzz, La fleure.
+
+3. GAME SHEET — "Le 99" (Multiplayer QR Game):
+   - Header "LE 99 · MULTI QR" + red mechanical close button (X).
+   - 3 chunky difficulty push-buttons side-by-side: "SOUKA", "INDIA", "NICO" (active state highlighted with crisp cream outline).
+   - Textured green felt inset (#1B5C3E) displaying 4 fanned hand-painted playing cards with a hold-to-reveal button ("MAINTENIR POUR VOIR LA MAIN") and concise French rules for the selected difficulty.
+   - Full-width mechanical amber CTA button (52px height): "CRÉER UN SALON QR" with custom SVG QR icon.
+
+4. LE BAR — "Ardoise des Cocktails Maison":
+   - Dark-slate chalkboard cards (#181423) inside the cel-shaded drawer with amber cocktail titles, custom SVG glass icons, concise doses/ingredients, and intensity pills ("HARD", "NORMAL").
+
+ERGONOMICS & ANTI-PATTERNS:
+- All touch targets >= 48px with >= 8px gap, comfortable bottom thumb-zone reach, WCAG AA contrast >= 4.5:1 for dark room readability.
+- Strictly NO emojis, NO login wall, NO paywall badges, NO generic SaaS gradients, NO cluttered ornate fantasy frames.

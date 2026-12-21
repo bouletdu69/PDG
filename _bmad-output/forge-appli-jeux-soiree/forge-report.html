@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rapport de Forge — QG Jeux de Soirée (HARDENED)</title>
+  <style>
+    :root {
+      --bg: #0f0d11;
+      --bg-elev: #19151d;
+      --card: #211b26;
+      --border: #362c3f;
+      --text: #f3ece2;
+      --muted: #b3a7b9;
+      --amber: #e6a23c;
+      --amber-soft: rgba(230, 162, 60, 0.14);
+      --green: #4ecdc4;
+      --green-soft: rgba(78, 205, 196, 0.12);
+      --red: #e05a5a;
+      --red-soft: rgba(224, 90, 90, 0.13);
+      --gold: #d4af37;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #24192a 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 36px 20px 64px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      position: relative;
+      background: linear-gradient(135deg, #241c2b 0%, #17121b 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 32px 28px;
+      margin-bottom: 28px;
+      display: grid;
+      grid-template-columns: 1fr 164px;
+      gap: 24px;
+      align-items: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    header::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 85% 25%, rgba(212, 175, 55, 0.12), transparent 55%);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-size: 0.75rem;
+      color: var(--amber);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      line-height: 1.2;
+      margin-bottom: 12px;
+      color: #fff8ee;
+    }
+
+    .lead {
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 62ch;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+    }
+
+    .pill.status {
+      border-color: rgba(212, 175, 55, 0.5);
+      background: rgba(212, 175, 55, 0.14);
+      color: #f7d978;
+    }
+
+    .seal-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1;
+    }
+
+    .seal-svg {
+      width: 156px;
+      height: 156px;
+      filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.6));
+      transform: rotate(-8deg);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    @media (min-width: 780px) {
+      .grid.two-col {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      header {
+        grid-template-columns: 1fr;
+        text-align: left;
+      }
+      .seal-wrap {
+        justify-content: flex-start;
+      }
+    }
+
+    section.card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    section.card h2 {
+      font-size: 1.08rem;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .locked h2 { color: var(--green); }
+    .locked .badge { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+    .rejected h2 { color: var(--red); }
+    .rejected .badge { background: var(--red); box-shadow: 0 0 10px var(--red); }
+
+    .weak h2 { color: var(--amber); }
+    .weak .badge { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+
+    .credits h2 { color: #f7d978; }
+    .credits .badge { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+
+    ul.items {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    ul.items li {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--bg-elev);
+      border-left: 3px solid var(--border);
+      font-size: 0.94rem;
+    }
+
+    .locked ul.items li { border-left-color: var(--green); background: linear-gradient(90deg, var(--green-soft), var(--bg-elev) 45%); }
+    .rejected ul.items li { border-left-color: var(--red); background: linear-gradient(90deg, var(--red-soft), var(--bg-elev) 45%); }
+    .weak ul.items li { border-left-color: var(--amber); background: linear-gradient(90deg, var(--amber-soft), var(--bg-elev) 45%); }
+
+    ul.items li strong {
+      color: #fff8ee;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86em;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #ffd89b;
+    }
+
+    .persona-groups {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 780px) {
+      .persona-groups {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .group-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .persona-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .persona {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 10px;
+      align-items: start;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-elev);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.88rem;
+    }
+
+    .persona .icon {
+      font-size: 1.25rem;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    .persona .name {
+      font-weight: 700;
+      color: #fff8ee;
+    }
+
+    .persona .role {
+      color: var(--amber);
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-left: 4px;
+    }
+
+    .persona .voice {
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin-top: 2px;
+    }
+
+    footer {
+      margin-top: 28px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="eyebrow">BMad Forge Idea · Rapport de session</div>
+        <h1>QG / Taverne Clandestine — Jeux de Soirée &amp; Cocktails</h1>
+        <p class="lead">
+          Web app mobile (PWA) gratuite et ouverte au public de jeux d'alcool « hard » et recettes de cocktails maison,
+          navigable dans un QG nocturne en 2.5D illustrée habité par les caricatures de la bande.
+        </p>
+        <div class="meta">
+          <span class="pill status">Verdict : HARDENED (Idée durcie)</span>
+          <span class="pill">Objectif : Clarifier &amp; remettre en question</span>
+          <span class="pill">20 décembre 2026</span>
+        </div>
+      </div>
+
+      <div class="seal-wrap" aria-label="Sceau HARDENED">
+        <svg class="seal-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img">
+          <defs>
+            <radialGradient id="wax" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#d94848" />
+              <stop offset="55%" stop-color="#9e1f24" />
+              <stop offset="100%" stop-color="#5e0d12" />
+            </radialGradient>
+            <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f9e29c" />
+              <stop offset="50%" stop-color="#d4af37" />
+              <stop offset="100%" stop-color="#8f6b18" />
+            </linearGradient>
+          </defs>
+          <!-- Scalloped wax edge -->
+          <path fill="url(#wax)" stroke="#47090d" stroke-width="3"
+            d="M100,8 C111,8 118,16 128,18 C139,20 148,15 157,22 C166,29 166,40 174,48 C182,56 192,60 193,71 C194,82 187,90 189,100 C191,111 196,120 191,130 C186,140 175,143 170,153 C165,163 164,174 154,180 C144,186 135,180 125,185 C115,190 110,196 100,195 C90,194 84,186 74,184 C64,182 54,187 45,180 C36,173 37,162 29,154 C21,146 11,142 9,131 C7,120 15,112 13,101 C11,90 6,81 11,71 C16,61 27,58 32,48 C37,38 38,27 48,21 C58,15 67,21 77,16 C87,11 90,8 100,8 Z" />
+          <!-- Inner embossed rings -->
+          <circle cx="100" cy="100" r="72" fill="none" stroke="url(#goldRim)" stroke-width="3" opacity="0.9" />
+          <circle cx="100" cy="100" r="64" fill="none" stroke="#f7d978" stroke-width="1" stroke-dasharray="4 4" opacity="0.7" />
+          <!-- Top arc stars -->
+          <text x="100" y="57" text-anchor="middle" fill="#f9e29c" font-size="11" font-weight="700" letter-spacing="3">★ FORGED ★</text>
+          <!-- Stamp banner -->
+          <rect x="24" y="79" width="152" height="42" rx="6" fill="#3a070a" stroke="url(#goldRim)" stroke-width="2" />
+          <text x="100" y="106" text-anchor="middle" fill="#fff4d2" font-size="22" font-weight="900" letter-spacing="2.5">HARDENED</text>
+          <!-- Subtitle -->
+          <text x="100" y="146" text-anchor="middle" fill="#f9e29c" font-size="10.5" font-weight="700" letter-spacing="2">IDÉE DURCIE</text>
+        </svg>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card locked">
+        <h2><span class="badge"></span>Décisions verrouillées (Locked)</h2>
+        <ul class="items">
+          <li><strong>Support &amp; accès sans friction :</strong> Appli web mobile (PWA) accessible par lien ou QR code, sans compte obligatoire ni passage par les stores.</li>
+          <li><strong>Positionnement public &amp; gratuit :</strong> Ouvert gratuitement à tous (coût serveur assumé par le créateur) pour proposer des jeux d'alcool plus « hard » que les applis payantes existantes.</li>
+          <li><strong>Décor &amp; identité visuelle :</strong> <strong>QG / Taverne clandestine de nuit (Speakeasy / Pub de bande)</strong> en « fausse 3D » (2.5D illustrée fluide, ambiance sombre), habité par les caricatures de la bande (avec leur accord) dans un style illustré unifié — doublé d'un <strong>accès rapide permanent en 1 tap</strong> vers la liste des jeux.</li>
+          <li><strong>3 zones claires :</strong> (1) <em>Table de jeu</em> (cartes &amp; dés), (2) <em>Coin scène / canapé</em> (jeux d'ambiance, oral, sans matériel), (3) <em>Comptoir à tireuse / Le Bar</em> (recettes de cocktails maison).</li>
+          <li><strong>Double mode par jeu :</strong> Consultation rapide des règles/variantes seules (quand vous avez cartes et dés physiques) <strong>ou</strong> mode « tout sur le téléphone » arbitré par l'appli, au format 1 téléphone partagé ou multijoueur synchronisé selon le jeu.</li>
+          <li><strong>Échelle de difficulté signature :</strong> Noms internes conservés avec un libellé universel entre parenthèses — <code>India (Facile)</code>, <code>Tsuka (Normal)</code>, <code>Nico (Hard)</code>.</li>
+          <li><strong>Maintenance centralisée :</strong> Ajout/codage des nouveaux jeux assuré manuellement par le créateur (~1h/jeu avec l'IA à partir du Discord de son ami), sans éditeur dans l'appli.</li>
+          <li><strong>Stratégie V1 progressive :</strong> 100 % des jeux Discord importés dès le jour 1 en mode « règles + variantes » + recettes de cocktails au Bar ; mode « tout sur le téléphone » codé en V1 sur 3 à 5 jeux phares (dont 1 seul jeu multijoueur synchronisé pour éprouver les salons QR code), puis ajout progressif.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="grid two-col">
+      <section class="card rejected">
+        <h2><span class="badge"></span>Rejeté &amp; pourquoi (Rejected)</h2>
+        <ul class="items">
+          <li><strong>App native iOS/Android &amp; vraie 3D lourde :</strong> Recrée la friction d'installation reprochée à Discord, expose aux refus des stores (alcool/privé) et ralentit le chargement sur mobile en 4G.</li>
+          <li><strong>Modèle payant / paywall :</strong> Contraire à la volonté d'offrir gratuitement ce que les autres applis font payer.</li>
+          <li><strong>Restriction à 1 seul téléphone partagé :</strong> Rejetée car certains jeux exigent du multijoueur synchronisé (cartes/mains cachées).</li>
+          <li><strong>Éditeur de jeux in-app pour la bande :</strong> Inutile puisque le créateur assume l'intégration manuelle depuis Discord.</li>
+          <li><strong>Classement de joueurs en V1 :</strong> Sans intérêt en mondial (triche, risque légal) et incompatible avec le mode « règles seules » sur vraies cartes.</li>
+          <li><strong>Décor « ferme de jour » :</strong> Trop sage face au ton « hard » et moins adapté à un usage nocturne.</li>
+          <li><strong>Lancement tout-ou-rien :</strong> Trop risqué de coder 100 % des jeux avant une première vraie soirée test.</li>
+        </ul>
+      </section>
+
+      <section class="card weak">
+        <h2><span class="badge"></span>Points faibles toujours debout (Weak points)</h2>
+        <ul class="items">
+          <li><strong>Complexité du multijoueur temps réel en soirée :</strong> La synchro, les salons et les reconnexions sur mauvais réseau risquent de faire exploser l'estimation « ~1h par jeu avec l'IA » sur les jeux multi.</li>
+          <li><strong>Facture serveur à charge :</strong> Si le site gratuit et public attire du trafic le samedi soir, les coûts d'hébergement temps réel pèsent directement sur le créateur.</li>
+          <li><strong>Goulot de maintenance unique :</strong> Comme seul le créateur intègre les nouveaux jeux, un décalage peut s'installer entre les inventions sur Discord et l'appli.</li>
+          <li><strong>Cadre public, vie privée &amp; alcool :</strong> Nécessité d'exclure tout nom/prénom civil issu du Discord, de garder le consentement clair pour les caricatures et d'afficher un avertissement majeur / consommation responsable.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="card credits">
+      <h2><span class="badge"></span>Personas ayant mis l'idée à l'épreuve</h2>
+      <div class="persona-groups">
+        <div>
+          <div class="group-title">Agents &amp; personas BMad</div>
+          <div class="persona-list">
+            <div class="persona"><div class="icon">📊</div><div><span class="name">Mary</span><span class="role">Business Analyst</span><div class="voice">A confronté la rapidité d'invention sur Discord face au coût de coder chaque jeu.</div></div></div>
+            <div class="persona"><div class="icon">🏗️</div><div><span class="name">Winston</span><span class="role">System Architect</span><div class="voice">A posé le saut d'architecture entre 1 téléphone partagé et multijoueur temps réel.</div></div></div>
+            <div class="persona"><div class="icon">📋</div><div><span class="name">John</span><span class="role">Product Manager</span><div class="voice">A démasqué la friction stores/téléchargement contradictoire avec le départ de Discord.</div></div></div>
+            <div class="persona"><div class="icon">🎨</div><div><span class="name">Sally</span><span class="role">UX Designer</span><div class="voice">A défendu la fluidité d'une PWA 2D/2.5D illustrée face à une app native.</div></div></div>
+            <div class="persona"><div class="icon">🎯</div><div><span class="name">Yui</span><span class="role">The Craftsman</span><div class="voice">A imposé le critère du test réel en 4G mobile sur les temps de chargement.</div></div></div>
+            <div class="persona"><div class="icon">🪵</div><div><span class="name">Splinter</span><span class="role">Consensus Challenger</span><div class="voice">A pointé la contradiction entre gratuité publique et coûts serveur multijoueurs.</div></div></div>
+            <div class="persona"><div class="icon">🎯</div><div><span class="name">Sofia</span><span class="role">Product Owner</span><div class="voice">A clarifié les 3 zones et disséqué l'ambiguïté du « classement ».</div></div></div>
+            <div class="persona"><div class="icon">🚢</div><div><span class="name">Dana</span><span class="role">The Pragmatist</span><div class="voice">A imposé l'accès rapide en 1 tap pour ne pas subir le décor à la 10e soirée.</div></div></div>
+            <div class="persona"><div class="icon">🃏</div><div><span class="name">Wildcard</span><span class="role">Option Generator</span><div class="voice">A fait émerger le QG / Taverne clandestine de nuit au-delà de la ferme initiale.</div></div></div>
+            <div class="persona"><div class="icon">💻</div><div><span class="name">Amelia</span><span class="role">Builder</span><div class="voice">A cadré le périmètre technique réaliste d'une V1 livrable.</div></div></div>
+            <div class="persona"><div class="icon">📏</div><div><span class="name">Level</span><span class="role">Claim Checker</span><div class="voice">A maintenu visibles les 4 risques non résolus avant la clôture.</div></div></div>
+            <div class="persona"><div class="icon">🛑</div><div><span class="name">Killjoy</span><span class="role">Loop Stopper</span><div class="voice">A arrêté la boucle dès que toutes les branches ouvertes étaient tranchées.</div></div></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="group-title">Voix externes générées</div>
+          <div class="persona-list">
+            <div class="persona"><div class="icon">🍺</div><div><span class="name">Enzo</span><span class="role">Le pote à 1h du mat'</span><div class="voice">A rappelé qu'une simple règle texte ne suffit pas quand il n'y a ni cartes ni dés.</div></div></div>
+            <div class="persona"><div class="icon">🃏</div><div><span class="name">Lucas</span><span class="role">Le pote du Discord</span><div class="voice">A posé la limite du téléphone unique pour les jeux à cartes cachées.</div></div></div>
+            <div class="persona"><div class="icon">📲</div><div><span class="name">Chloé</span><span class="role">L'invitée +1 de la soirée</span><div class="voice">A validé le parcours QR code en 5 secondes sans compte ni installation.</div></div></div>
+            <div class="persona"><div class="icon">📱</div><div><span class="name">Yanis</span><span class="role">Le pote à 9 % de batterie en 4G</span><div class="voice">A écarté la vraie 3D lourde pour privilégier la légèreté en soirée.</div></div></div>
+            <div class="persona"><div class="icon">🖌️</div><div><span class="name">Théo</span><span class="role">Illustrateur 2.5D</span><div class="voice">A montré l'avantage de la fausse 3D en couches pour intégrer les caricatures.</div></div></div>
+            <div class="persona"><div class="icon">🍻</div><div><span class="name">Kévin</span><span class="role">L'inconnu de 22 ans en soirée</span><div class="voice">A forcé la lisibilité des difficultés pour les externes via les parenthèses.</div></div></div>
+            <div class="persona"><div class="icon">🏆</div><div><span class="name">Samir</span><span class="role">Le pote compétitif</span><div class="voice">A écarté le classement mondial au profit d'une V1 focalisée sur les jeux.</div></div></div>
+            <div class="persona"><div class="icon">🎬</div><div><span class="name">Nora</span><span class="role">Directrice artistique jeux indés</span><div class="voice">A exigé une charte graphique unifiée entre le décor et les caricatures.</div></div></div>
+            <div class="persona"><div class="icon">🍺</div><div><span class="name">Max</span><span class="role">Patron de bar de nuit</span><div class="voice">A aligné l'ambiance sombre nocturne avec le positionnement « hard ».</div></div></div>
+            <div class="persona"><div class="icon">⏱️</div><div><span class="name">Romain</span><span class="role">Dev solo aux 12 projets jamais sortis</span><div class="voice">A fait adopter le lancement progressif pour tuer Discord dès le jour 1.</div></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Généré par BMad Forge Idea · Fichier source : <code>forge-appli-jeux-soiree.md</code>
+    </footer>
+  </div>
+</body>
+</html>

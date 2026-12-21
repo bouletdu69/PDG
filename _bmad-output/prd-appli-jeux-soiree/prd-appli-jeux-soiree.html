@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRD d'initiative — Appli de jeux de soirée : Taverne clandestine (PWA)</title>
+<style>
+  :root {
+    --bg: #0e0b0a;
+    --bg-elev: #171210;
+    --bg-card: #1e1714;
+    --bg-card-2: #261d19;
+    --border: #3a2c24;
+    --border-bright: #6b4e38;
+    --text: #f4ebe1;
+    --text-muted: #b8a696;
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --gold: #fbbf24;
+    --crimson: #ef4444;
+    --crimson-soft: rgba(239, 68, 68, 0.14);
+    --emerald: #10b981;
+    --emerald-soft: rgba(16, 185, 129, 0.14);
+    --sky: #38bdf8;
+    --sky-soft: rgba(56, 189, 248, 0.14);
+    --violet: #a78bfa;
+    --violet-soft: rgba(167, 139, 250, 0.14);
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #241711 0%, var(--bg) 45%, #090706 100%);
+    color: var(--text);
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  a { color: var(--gold); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Sticky Top Nav */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(14, 11, 10, 0.88);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+  }
+  .badge-final {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 700;
+  }
+  .nav-links {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .nav-links a {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    padding: 5px 10px;
+    border-radius: 999px;
+    transition: all 0.15s ease;
+  }
+  .nav-links a:hover {
+    color: var(--text);
+    background: var(--bg-card-2);
+    text-decoration: none;
+  }
+
+  /* Layout */
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 20px 80px;
+  }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, #271a14 0%, #17110e 65%, #1d1212 100%);
+    border: 1px solid var(--border-bright);
+    border-radius: 20px;
+    padding: 32px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: -60px;
+    top: -60px;
+    width: 240px;
+    height: 240px;
+    background: radial-gradient(circle, rgba(245,158,11,0.18), transparent 70%);
+    pointer-events: none;
+  }
+  .hero-kicker {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--amber);
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .hero h1 {
+    margin: 0 0 12px;
+    font-size: clamp(1.6rem, 3vw, 2.3rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .hero-sub {
+    color: var(--text-muted);
+    max-width: 780px;
+    margin: 0 0 22px;
+    font-size: 1rem;
+  }
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    gap: 12px;
+  }
+  .stat-box {
+    background: rgba(14, 11, 10, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .stat-val {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--gold);
+  }
+  .stat-lbl {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .meta-strip {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+
+  /* Sections */
+  section {
+    margin-top: 40px;
+    scroll-margin-top: 72px;
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-tag {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  /* Cards & Grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .card h3 {
+    margin: 0 0 10px;
+    font-size: 1.02rem;
+    color: var(--text);
+  }
+  .card p { margin: 0 0 10px; font-size: 0.92rem; color: var(--text-muted); }
+  .card ul { margin: 0; padding-left: 18px; font-size: 0.91rem; color: var(--text-muted); }
+  .card li { margin-bottom: 6px; }
+  .card li strong { color: var(--text); }
+
+  /* ID Pills */
+  .pill {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    vertical-align: middle;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.12s ease;
+  }
+  .pill:hover { transform: translateY(-1px); text-decoration: none; }
+  .pill-okr { background: var(--emerald-soft); color: var(--emerald); border-color: rgba(16,185,129,0.35); }
+  .pill-inv { background: var(--crimson-soft); color: #fca5a5; border-color: rgba(239,68,68,0.35); }
+  .pill-epic { background: var(--amber-soft); color: var(--gold); border-color: rgba(245,158,11,0.4); }
+  .pill-cap { background: var(--sky-soft); color: var(--sky); border-color: rgba(56,189,248,0.35); }
+  .pill-oq { background: var(--violet-soft); color: var(--violet); border-color: rgba(167,139,250,0.35); }
+  .pill-uj { background: rgba(251,191,36,0.12); color: #fde68a; border-color: rgba(251,191,36,0.3); }
+
+  @keyframes pulseRing {
+    0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); }
+    70% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+  }
+  .highlight-pulse {
+    animation: pulseRing 1.1s ease-out 1;
+    border-color: var(--gold) !important;
+  }
+
+  /* OKR Cards */
+  .okr-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .okr-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .okr-title { font-weight: 700; font-size: 1rem; }
+  .okr-measure { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 12px; }
+  .bands {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .band {
+    border-radius: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+  }
+  .band-k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; margin-bottom: 3px; }
+  .band-pass .band-k { color: #fb923c; }
+  .band-good .band-k { color: var(--emerald); }
+  .band-exc .band-k { color: var(--sky); }
+  .band-cur .band-k { color: var(--text-muted); }
+  .band-v { font-size: 0.88rem; color: var(--text); font-weight: 600; }
+  .okr-foot { font-size: 0.8rem; color: var(--text-muted); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  /* Scope tabs */
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tab-btn {
+    background: var(--bg-card);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tab-btn.active {
+    background: var(--amber-soft);
+    color: var(--gold);
+    border-color: var(--amber);
+  }
+  .scope-panel { display: none; }
+  .scope-panel.active { display: block; }
+
+  /* Difficulty badges */
+  .diff-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .diff-chip {
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .diff-souka { background: var(--emerald-soft); color: var(--emerald); border: 1px solid rgba(16,185,129,0.35); }
+  .diff-india { background: var(--amber-soft); color: var(--gold); border: 1px solid rgba(245,158,11,0.4); }
+  .diff-nico { background: var(--crimson-soft); color: #f87171; border: 1px solid rgba(239,68,68,0.4); }
+
+  /* Invariants */
+  .inv-list { display: grid; gap: 10px; }
+  .inv-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--crimson);
+    border-radius: 10px;
+    padding: 13px 16px;
+    font-size: 0.93rem;
+  }
+  .inv-item strong { color: var(--text); }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--bg-card-2); color: var(--gold); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr:last-child td { border-bottom: none; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: rgba(255,255,255,0.06);
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 0.83em;
+    color: #fde68a;
+  }
+
+  /* Diagram box */
+  .diagram-box {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin: 16px 0;
+    overflow-x: auto;
+  }
+  .diagram-caption {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+    text-align: center;
+  }
+  svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+
+  /* Epic Explorer */
+  .epic-filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  .epic-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+  }
+  .epic-card.epic-first {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 1px rgba(245,158,11,0.25);
+  }
+  .epic-card.dimmed { opacity: 0.35; }
+  .epic-saved {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: var(--bg-elev);
+    border: 1px dashed var(--border-bright);
+    border-radius: 10px;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+  }
+  .epic-saved strong { color: var(--gold); display: block; margin-bottom: 4px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .callout {
+    background: var(--amber-soft);
+    border: 1px solid rgba(245,158,11,0.4);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 0.9rem;
+    margin-bottom: 16px;
+  }
+  .footer-note {
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+</style>
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span>🍺 Taverne clandestine — PRD d'initiative</span>
+      <span class="badge-final">Final</span>
+    </div>
+    <div class="nav-links">
+      <a href="#probleme">Problème</a>
+      <a href="#okrs">OKRs</a>
+      <a href="#perimetre">Périmètre</a>
+      <a href="#invariants">Invariants</a>
+      <a href="#noms">Noms &amp; Coutures</a>
+      <a href="#parcours">Parcours</a>
+      <a href="#capacites">Capacités</a>
+      <a href="#epiques">Épiques</a>
+      <a href="#risques">OQ &amp; Risques</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container">
+  <header class="hero">
+    <div class="hero-kicker">Initiative PRD · v1.5.0 · Contrat produit pour les bâtisseurs</div>
+    <h1>Appli de jeux de soirée — Taverne clandestine (PWA)</h1>
+    <p class="hero-sub">
+      Web app mobile (PWA) gratuite de jeux d'alcool au ton assumé « hard » et de recettes de cocktails maison, habillée en QG / Taverne clandestine de nuit en 2.5D illustrée avec les caricatures de la bande — testée d'abord entre amis, bâtie pour pouvoir s'ouvrir au public ensuite.
+    </p>
+    <div class="hero-stats">
+      <div class="stat-box"><div class="stat-val">30 jeux</div><div class="stat-lbl">100 % du Discord importés dès J1 en règles + variantes</div></div>
+      <div class="stat-box"><div class="stat-val">6 locaux + 1 multi</div><div class="stat-lbl">6 jeux phares 1 téléphone + <strong>Le 99</strong> en salon QR code</div></div>
+      <div class="stat-box"><div class="stat-val">3 zones</div><div class="stat-lbl">Table de jeu · Scène / canapé · Comptoir / Le Bar</div></div>
+      <div class="stat-box"><div class="stat-val">4 épiques</div><div class="stat-lbl">Premier jalon choisi : <a class="pill pill-epic" href="#E01">E01</a></div></div>
+    </div>
+    <div class="meta-strip">
+      <span><strong>Statut :</strong> Final (2026-12-20)</span>
+      <span><strong>Difficultés :</strong> Souka (Facile) · India (Normal) · Nico (Hard)</span>
+      <span><strong>Sources :</strong> forge-appli-jeux-soiree.md · backup-discord-jeux.md (30 jeux)</span>
+    </div>
+  </header>
+
+  <!-- 1. PROBLEME -->
+  <section id="probleme">
+    <div class="section-head">
+      <h2>1. Problème et utilisateurs</h2>
+      <span class="section-tag">Pourquoi ce produit existe &amp; pour qui</span>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Le constat en soirée</h3>
+        <p>Les <strong>30 jeux maison</strong> de la bande dorment sur Discord. En soirée, tout le monde n'a pas Discord, les règles prennent trop de temps à retrouver et les applis existantes sont payantes, trop sages ou imposent un passage par les stores.</p>
+        <p><strong>Enjeu V1 :</strong> Usage entre amis en vraies soirées test (« entre nous pour le moment »), avec un socle prêt pour une ouverture publique gratuite ultérieure.</p>
+      </div>
+      <div class="card">
+        <h3>Utilisateurs &amp; frontière</h3>
+        <ul>
+          <li><strong>L'hôte de soirée</strong> (créateur ou ami) : ouvre un jeu ou crée un salon QR code en quelques secondes sans friction.</li>
+          <li><strong>Les joueurs autour de la table</strong> : lisent une règle, jouent sur 1 téléphone partagé ou scannent un QR code en <em>guest</em> (ou avec leur compte) pour une partie multi-téléphones.</li>
+          <li><strong>Le barman de la soirée</strong> : consulte une recette de cocktail maison au Comptoir à tireuse.</li>
+          <li><strong>Non-utilisateurs :</strong> mineurs, joueurs cherchant un classement mondial compétitif, ou créateurs voulant éditer des règles dans l'appli.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. OKRs -->
+  <section id="okrs">
+    <div class="section-head">
+      <h2>2. OKRs — Objectif 1 : Remplacer Discord et les applis payantes dès la première vraie soirée test</h2>
+      <span class="section-tag">Jugé par le créateur et la bande sur le terrain</span>
+    </div>
+
+    <div class="okr-card" id="OKR-1">
+      <div class="okr-top">
+        <div class="okr-title"><span class="pill pill-okr">OKR-1</span> Vitesse d'accès au jeu</div>
+        <div><a class="pill pill-epic" href="#E01">E01</a> <a class="pill pill-epic" href="#E03">E03</a></div>
+      </div>
+      <div class="okr-measure">Temps entre l'ouverture du lien ou QR code et le lancement d'une règle ou partie locale.</div>
+      <div class="bands">
+        <div class="band band-cur"><div class="band-k">Actuel</div><div class="band-v">&gt; 60 s (Discord / store)</div></div>
+        <div class="band band-pass"><div class="band-k">Passable (seuil sortie)</div><div class="band-v">≤ 30 s</div></div>
+        <div class="band band-good"><div class="band-k">Bon (cible V1)</div><div class="band-v">≤ 15 s</div></div>
+        <div class="band band-exc"><div class="band-k">Excellent (horizon)</div><div class="band-v">≤ 8 s (PWA en cache)</div></div>
+      </div>
+      <div class="okr-foot"><span>Mesure : chronométrage terrain + événement <code>session_start -&gt; game_launch</code>, lu après soirée test.</span></div>
+    </div>
+
+    <div class="okr-card" id="OKR-2">
+      <div class="okr-top">
+        <div class="okr-title"><span class="pill pill-okr">OKR-2</span> Adoption sur une vraie soirée</div>
+        <div><a class="pill pill-epic" href="#E01">E01</a> <a class="pill pill-epic" href="#E03">E03</a> <a class="pill pill-epic" href="#E04">E04</a></div>
+      </div>
+      <div class="okr-measure">Part des jeux lancés pendant la soirée via la PWA plutôt que Discord ou une autre app.</div>
+      <div class="bands">
+        <div class="band band-cur"><div class="band-k">Actuel</div><div class="band-v">0 %</div></div>
+        <div class="band band-pass"><div class="band-k">Passable (seuil sortie)</div><div class="band-v">≥ 50 % des parties</div></div>
+        <div class="band band-good"><div class="band-k">Bon (cible V1)</div><div class="band-v">≥ 80 % (dont ≥ 1 partie complète du 99 en multi QR)</div></div>
+        <div class="band band-exc"><div class="band-k">Excellent (horizon)</div><div class="band-v">100 % sur 3 soirées d'affilée sans Discord</div></div>
+      </div>
+      <div class="okr-foot"><span>Mesure : débrief terrain + compteur de parties lancées et terminées après soirée test.</span></div>
+    </div>
+
+    <div class="okr-card" id="OKR-3">
+      <div class="okr-top">
+        <div class="okr-title"><span class="pill pill-okr">OKR-3</span> Fiabilité du salon QR code</div>
+        <div><a class="pill pill-epic" href="#E04">E04</a></div>
+      </div>
+      <div class="okr-measure">Part des parties multijoueurs (<strong>Le 99</strong>) lancées qui arrivent au bout sans crash ni blocage réseau.</div>
+      <div class="bands">
+        <div class="band band-cur"><div class="band-k">Actuel</div><div class="band-v">N/A</div></div>
+        <div class="band band-pass"><div class="band-k">Passable (seuil sortie)</div><div class="band-v">≥ 80 % avec reconnexion auto</div></div>
+        <div class="band band-good"><div class="band-k">Bon (cible V1)</div><div class="band-v">≥ 95 % (reconnexion &lt; 5 s, 0 désynchro de tour)</div></div>
+        <div class="band band-exc"><div class="band-k">Excellent (horizon)</div><div class="band-v">≥ 99 % même en 4G instable</div></div>
+      </div>
+      <div class="okr-foot"><span>Mesure : journal d'erreurs du serveur de salon + débrief fin de soirée.</span></div>
+    </div>
+
+    <div class="okr-card" id="OKR-4">
+      <div class="okr-top">
+        <div class="okr-title"><span class="pill pill-okr">OKR-4</span> Utilité du compte optionnel</div>
+        <div><a class="pill pill-epic" href="#E02">E02</a></div>
+      </div>
+      <div class="okr-measure">Part des joueurs de la bande qui reviennent connectés (personnage, favoris, historique) à la 2e soirée.</div>
+      <div class="bands">
+        <div class="band band-cur"><div class="band-k">Actuel</div><div class="band-v">0 %</div></div>
+        <div class="band band-pass"><div class="band-k">Passable (seuil sortie)</div><div class="band-v">≥ 30 % sans bloquer aucun guest</div></div>
+        <div class="band band-good"><div class="band-k">Bon (cible V1)</div><div class="band-v">≥ 60 %</div></div>
+        <div class="band band-exc"><div class="band-k">Excellent (horizon)</div><div class="band-v">≥ 80 %</div></div>
+      </div>
+      <div class="okr-foot"><span>Mesure : comptage comptes actifs vs <em>guests</em> à la 2e soirée.</span></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Contre-métrique · Zéro abandon sur l'écran de connexion</h3>
+        <p>Protège <a class="pill pill-okr" href="#OKR-1">OKR-1</a> et <a class="pill pill-okr" href="#OKR-4">OKR-4</a> : aucun joueur <em>guest</em> ne quitte l'application à cause d'une demande de connexion bloquante.</p>
+      </div>
+      <div class="card">
+        <h3>Contre-métrique · Légèreté de la Taverne 2.5D</h3>
+        <p>Protège <a class="pill pill-okr" href="#OKR-1">OKR-1</a> : le décor illustré ne ralentit ni le chargement sur mobile 4G ni l'accès rapide en 1 tap.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. PERIMETRE -->
+  <section id="perimetre">
+    <div class="section-head">
+      <h2>3. Périmètre et non-objectifs</h2>
+      <span class="section-tag">Ce qui entre en V1, ce qui attend, ce qui n'entrera jamais</span>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="scope-now">✅ Inclus en V1</button>
+      <button class="tab-btn" data-tab="scope-later">⏳ Plus tard</button>
+      <button class="tab-btn" data-tab="scope-never">🚫 Jamais (hors périmètre)</button>
+    </div>
+
+    <div class="card scope-panel active" id="scope-now">
+      <ul>
+        <li><strong>PWA mobile sans store</strong> accessible par lien ou QR code.</li>
+        <li><strong>Accès <em>guest</em> complet + compte optionnel</strong> (compte du jeu ou Google) : tout joueur navigue, lance un jeu local ou rejoint un salon QR code en <em>guest</em> ; le compte conserve un <strong>petit personnage personnalisé</strong>, les <strong>jeux favoris</strong> et l'<strong>historique de parties</strong>.</li>
+        <li><strong>Décor QG / Taverne clandestine de nuit en 2.5D illustrée</strong> avec caricatures de la bande (charte IA fixe) + <strong>accès rapide permanent en 1 tap</strong> vers la liste des jeux.</li>
+        <li><strong>3 zones :</strong> <em>Table de jeu</em> (cartes &amp; dés), <em>Coin scène / canapé</em> (ambiance, oral, sans matériel), <em>Comptoir à tireuse / Le Bar</em> (recettes de cocktails maison).</li>
+        <li><strong>100 % des 30 jeux du Discord</strong> importés dès J1 en mode « règles + variantes » + recettes de cocktails au Bar (fournies avant démarrage de <a class="pill pill-epic" href="#E01">E01</a>).</li>
+        <li><strong>Échelle de difficulté officielle :</strong>
+          <div class="diff-row">
+            <span class="diff-chip diff-souka">Souka (Facile)</span>
+            <span class="diff-chip diff-india">India (Normal)</span>
+            <span class="diff-chip diff-nico">Nico (Hard)</span>
+          </div>
+        </li>
+        <li><strong>Mode « tout sur le téléphone » codé en V1 :</strong>
+          <ul>
+            <li><strong>6 jeux phares locaux (1 téléphone partagé / aide de table) :</strong> Kinito, Wizz Wazz Wouzz, Jeu des duels, Précho, Chiffou-doigts (et v2), Finito.</li>
+            <li><strong>1 jeu phare en multijoueur synchronisé (salon QR code) :</strong> <strong>Le 99</strong>.</li>
+          </ul>
+        </li>
+        <li><strong>Cadre responsable minimal :</strong> avertissement majeur / consommation responsable dès la V1.</li>
+      </ul>
+    </div>
+
+    <div class="card scope-panel" id="scope-later">
+      <ul>
+        <li><strong>Ouverture au grand public :</strong> après validation sur au moins une vraie soirée test entre amis, purge complète des noms/prénoms civils du Discord (<a class="pill pill-inv" href="#INV-7">INV-7</a>) et mise en place d'un plafond de coût serveur temps réel (<a class="pill pill-oq" href="#OQ-5">OQ-5</a>).</li>
+        <li><strong>Extension du mode « tout sur le téléphone » aux 23 autres jeux</strong> (dont <em>Pyramide de l'ivresse</em>, <em>Le podeck</em>, <em>Dutch</em>, <em>L'autobus</em>…) : ajout manuel progressif par le créateur (~1 h/jeu avec l'IA) selon les jeux les plus joués en soirée.</li>
+      </ul>
+    </div>
+
+    <div class="card scope-panel" id="scope-never">
+      <ul>
+        <li>Application native iOS / Android ou vraie 3D lourde.</li>
+        <li>Modèle payant, abonnement ou paywall.</li>
+        <li>Restriction exclusive à 1 seul téléphone partagé.</li>
+        <li>Éditeur de jeux in-app.</li>
+        <li>Classement mondial de joueurs.</li>
+        <li>Décor « ferme de jour ».</li>
+        <li>Lancement tout-ou-rien codant 100 % des jeux avant une première soirée test.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 4. INVARIANTS -->
+  <section id="invariants">
+    <div class="section-head">
+      <h2>4. Invariants</h2>
+      <span class="section-tag">7 règles binaires non négociables héritées par tous les épiques</span>
+    </div>
+    <div class="inv-list">
+      <div class="inv-item" id="INV-1"><span class="pill pill-inv">INV-1</span> <strong>Gratuité totale :</strong> La PWA doit ouvrir tous les jeux, modes et recettes de cocktails sans paiement ni mur payant.</div>
+      <div class="inv-item" id="INV-2"><span class="pill pill-inv">INV-2</span> <strong>Accès invité sans friction :</strong> La PWA doit permettre de lire les règles, jouer en local ou rejoindre un salon QR sans compte.</div>
+      <div class="inv-item" id="INV-3"><span class="pill pill-inv">INV-3</span> <strong>Accès rapide 1 tap :</strong> La PWA doit afficher un accès en 1 tap vers les jeux et respecter le seuil Passable de <strong>vitesse d'accès au jeu</strong> (<a class="pill pill-okr" href="#OKR-1">OKR-1</a>).</div>
+      <div class="inv-item" id="INV-4"><span class="pill pill-inv">INV-4</span> <strong>Confidentialité des mains cachées :</strong> SI un jeu distribue des cartes privées, ALORS le serveur de salon ne doit jamais les envoyer aux autres joueurs avant révélation.</div>
+      <div class="inv-item" id="INV-5"><span class="pill pill-inv">INV-5</span> <strong>Résilience réseau en salon :</strong> SI un joueur perd sa connexion en multijoueur, ALORS le serveur de salon doit garder sa main et son tour jusqu'à sa reconnexion.</div>
+      <div class="inv-item" id="INV-6"><span class="pill pill-inv">INV-6</span> <strong>Avertissement majeur :</strong> La PWA doit afficher un avertissement majeur et consommation responsable avant la première session.</div>
+      <div class="inv-item" id="INV-7"><span class="pill pill-inv">INV-7</span> <strong>Anonymisation avant ouverture publique :</strong> SI le contenu Discord passe en accès public, ALORS la PWA doit exclure tout nom ou prénom civil.</div>
+    </div>
+  </section>
+
+  <!-- 5. NOMS PARTAGES ET COUTURES -->
+  <section id="noms">
+    <div class="section-head">
+      <h2>5. Noms partagés et coutures externes</h2>
+      <span class="section-tag">Langage commun entre épiques &amp; frontières systèmes</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Nom partagé</th><th>Définition</th><th>États majeurs</th><th>Système source</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Jeu</strong></td><td>Une des 30 entrées du catalogue (métadonnées, zone, variantes, mode numérique disponible).</td><td><code>regles_seules</code>, <code>jouable_local</code>, <code>jouable_multi</code></td><td>Catalogue statique PWA (<a class="pill pill-epic" href="#E01">E01</a>, lu par E02–E04)</td></tr>
+          <tr><td><strong>Difficulté</strong></td><td>Niveau d'intensité d'une partie ou d'une variante de règles.</td><td><code>souka</code>, <code>india</code>, <code>nico</code>, <code>unique</code></td><td>Catalogue statique PWA (<a class="pill pill-epic" href="#E01">E01</a>, utilisé par E03–E04)</td></tr>
+          <tr><td><strong>Zone</strong></td><td>Espace cliquable de la Taverne 2.5D qui regroupe les contenus.</td><td><code>table_de_jeu</code>, <code>scene_canape</code>, <code>le_bar</code></td><td>Catalogue statique PWA (<a class="pill pill-epic" href="#E01">E01</a>)</td></tr>
+          <tr><td><strong>Joueur</strong></td><td>Participant actif d'une session, authentifié ou invité.</td><td><code>guest</code> (éphémère), <code>connecte</code> (compte jeu / Google)</td><td>Service Auth / Profil (<a class="pill pill-epic" href="#E02">E02</a>, consommé par E03–E04)</td></tr>
+          <tr><td><strong>Profil</strong></td><td>Identité persistante d'un joueur connecté (pseudo, personnage personnalisé, favoris).</td><td><code>incomplet</code>, <code>actif</code></td><td>Base Profils (<a class="pill pill-epic" href="#E02">E02</a>, lu par E01, E04)</td></tr>
+          <tr><td><strong>Session de partie</strong></td><td>Partie jouée (locale ou multijoueur) pour un jeu et une difficulté donnés.</td><td><code>en_attente</code>, <code>en_cours</code>, <code>terminee</code>, <code>abandonnee</code></td><td>Moteur local (<a class="pill pill-epic" href="#E03">E03</a>) / Serveur salon (<a class="pill pill-epic" href="#E04">E04</a>), archivée (<a class="pill pill-epic" href="#E02">E02</a>)</td></tr>
+          <tr><td><strong>Salon QR</strong></td><td>Instance multijoueur temps réel identifiable par code / QR code.</td><td><code>ouvert</code>, <code>en_cours</code>, <code>termine</code>, <code>expire</code></td><td>Serveur temps réel (<a class="pill pill-epic" href="#E04">E04</a>, relié aux Profils E02)</td></tr>
+          <tr><td><strong>Recette</strong></td><td>Fiche cocktail maison affichée au Comptoir à tireuse (Le Bar).</td><td><code>publiee</code></td><td>Catalogue statique PWA (<a class="pill pill-epic" href="#E01">E01</a>)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="diagram-box">
+      <svg viewBox="0 0 920 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Coutures externes et flux systèmes">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+          </marker>
+        </defs>
+        <!-- Discord -->
+        <rect x="20" y="95" width="165" height="66" rx="12" fill="#261d19" stroke="#6b4e38" stroke-dasharray="6 4" stroke-width="1.8"/>
+        <text x="102" y="123" fill="#f4ebe1" font-size="13" font-weight="700" text-anchor="middle">Discord de la bande</text>
+        <text x="102" y="143" fill="#b8a696" font-size="11" text-anchor="middle">30 jeux + recettes</text>
+
+        <!-- PWA -->
+        <rect x="265" y="88" width="190" height="80" rx="14" fill="#2b1b12" stroke="#f59e0b" stroke-width="2.2"/>
+        <text x="360" y="120" fill="#fbbf24" font-size="14" font-weight="800" text-anchor="middle">PWA Taverne 2.5D</text>
+        <text x="360" y="140" fill="#f4ebe1" font-size="11" text-anchor="middle">Catalogue · 6 jeux locaux</text>
+        <text x="360" y="155" fill="#b8a696" font-size="10.5" text-anchor="middle">Accès Guest ou Connecté</text>
+
+        <!-- Auth -->
+        <rect x="530" y="20" width="175" height="62" rx="12" fill="#1e1714" stroke="#38bdf8" stroke-width="1.8"/>
+        <text x="617" y="47" fill="#38bdf8" font-size="13" font-weight="700" text-anchor="middle">Service Auth &amp; Profils</text>
+        <text x="617" y="65" fill="#b8a696" font-size="11" text-anchor="middle">Perso · Favoris (E02)</text>
+
+        <!-- Google OAuth -->
+        <rect x="755" y="20" width="145" height="62" rx="12" fill="#171210" stroke="#6b4e38" stroke-width="1.6"/>
+        <text x="827" y="47" fill="#f4ebe1" font-size="13" font-weight="700" text-anchor="middle">Google OAuth</text>
+        <text x="827" y="65" fill="#b8a696" font-size="11" text-anchor="middle">Jeton identité</text>
+
+        <!-- Temps reel -->
+        <rect x="530" y="102" width="175" height="62" rx="12" fill="#1e1714" stroke="#ef4444" stroke-width="1.8"/>
+        <text x="617" y="129" fill="#fca5a5" font-size="13" font-weight="700" text-anchor="middle">Serveur Temps Réel</text>
+        <text x="617" y="147" fill="#b8a696" font-size="11" text-anchor="middle">Salons QR · Le 99 (E04)</text>
+
+        <!-- Historique -->
+        <rect x="530" y="184" width="175" height="58" rx="12" fill="#1e1714" stroke="#10b981" stroke-width="1.8"/>
+        <text x="617" y="210" fill="#10b981" font-size="13" font-weight="700" text-anchor="middle">Historique Parties</text>
+        <text x="617" y="227" fill="#b8a696" font-size="11" text-anchor="middle">Sessions connectées (E02)</text>
+
+        <!-- Arrows -->
+        <line x1="185" y1="128" x2="262" y2="128" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+        <text x="224" y="118" fill="#b8a696" font-size="10" text-anchor="middle">Export manuel</text>
+
+        <path d="M 455 106 L 527 54" stroke="#38bdf8" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>
+        <line x1="705" y1="51" x2="752" y2="51" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arr)"/>
+        <line x1="455" y1="133" x2="527" y2="133" stroke="#ef4444" stroke-width="1.8" marker-end="url(#arr)"/>
+        <path d="M 455 154 L 527 208" stroke="#10b981" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>
+        <line x1="617" y1="164" x2="617" y2="181" stroke="#10b981" stroke-width="1.8" marker-end="url(#arr)"/>
+      </svg>
+      <div class="diagram-caption">Coutures externes : Export manuel Discord (Créateur / ami), Google OAuth (Google) et Hébergement PWA / Temps réel (Créateur).</div>
+    </div>
+  </section>
+
+  <!-- 6. PARCOURS -->
+  <section id="parcours">
+    <div class="section-head">
+      <h2>6. Parcours utilisateurs</h2>
+      <span class="section-tag">De l'ouverture du lien jusqu'à la fin de partie</span>
+    </div>
+    <div class="diagram-box">
+      <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Parcours utilisateurs de bout en bout">
+        <defs>
+          <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+          </marker>
+        </defs>
+        <rect x="16" y="106" width="128" height="56" rx="12" fill="#261d19" stroke="#fbbf24" stroke-width="1.8"/>
+        <text x="80" y="131" fill="#f4ebe1" font-size="12.5" font-weight="700" text-anchor="middle">Lien / QR code</text>
+        <text x="80" y="148" fill="#b8a696" font-size="10.5" text-anchor="middle">Guest ou Compte</text>
+
+        <rect x="184" y="98" width="164" height="72" rx="12" fill="#2b1b12" stroke="#f59e0b" stroke-width="2"/>
+        <text x="266" y="127" fill="#fbbf24" font-size="13" font-weight="800" text-anchor="middle">Taverne 2.5D</text>
+        <text x="266" y="145" fill="#f4ebe1" font-size="11" text-anchor="middle">3 zones ou Liste 1 tap</text>
+        <text x="266" y="160" fill="#b8a696" font-size="10" text-anchor="middle">E01 · Accès &lt; 15 s</text>
+
+        <!-- 4 branches -->
+        <rect x="408" y="14" width="206" height="46" rx="10" fill="#1e1714" stroke="#6b4e38"/>
+        <text x="511" y="34" fill="#f4ebe1" font-size="12" font-weight="700" text-anchor="middle">Le Bar — Recettes cocktails</text>
+        <text x="511" y="50" fill="#b8a696" font-size="10.5" text-anchor="middle">UJ-3 · E01</text>
+
+        <rect x="408" y="76" width="206" height="46" rx="10" fill="#1e1714" stroke="#6b4e38"/>
+        <text x="511" y="96" fill="#f4ebe1" font-size="12" font-weight="700" text-anchor="middle">30 fiches règles &amp; variantes</text>
+        <text x="511" y="112" fill="#b8a696" font-size="10.5" text-anchor="middle">UJ-1 · Souka / India / Nico · E01</text>
+
+        <rect x="408" y="138" width="206" height="46" rx="10" fill="#1e1714" stroke="#f59e0b"/>
+        <text x="511" y="158" fill="#fbbf24" font-size="12" font-weight="700" text-anchor="middle">6 jeux locaux (1 téléphone)</text>
+        <text x="511" y="174" fill="#b8a696" font-size="10.5" text-anchor="middle">UJ-1 · E03</text>
+
+        <rect x="408" y="200" width="206" height="52" rx="10" fill="#231414" stroke="#ef4444"/>
+        <text x="511" y="221" fill="#fca5a5" font-size="12" font-weight="700" text-anchor="middle">Salon QR code — Le 99</text>
+        <text x="511" y="238" fill="#b8a696" font-size="10.5" text-anchor="middle">UJ-2 · Scan multi Guest/Compte · E04</text>
+
+        <!-- End -->
+        <rect x="688" y="152" width="214" height="68" rx="12" fill="#13221c" stroke="#10b981" stroke-width="1.8"/>
+        <text x="795" y="180" fill="#10b981" font-size="12.5" font-weight="700" text-anchor="middle">Fin de partie &amp; Continuité</text>
+        <text x="795" y="198" fill="#f4ebe1" font-size="11" text-anchor="middle">Historique · Perso · Favoris</text>
+        <text x="795" y="212" fill="#b8a696" font-size="10" text-anchor="middle">UJ-4 · si connecté (E02)</text>
+
+        <!-- Connectors -->
+        <line x1="144" y1="134" x2="181" y2="134" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arr2)"/>
+        <path d="M 348 118 L 405 37" stroke="#fbbf24" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
+        <path d="M 348 128 L 405 99" stroke="#fbbf24" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
+        <path d="M 348 140 L 405 161" stroke="#fbbf24" stroke-width="1.5" fill="none" marker-end="url(#arr2)"/>
+        <path d="M 348 152 L 405 224" stroke="#ef4444" stroke-width="1.6" fill="none" marker-end="url(#arr2)"/>
+        <path d="M 614 161 L 685 178" stroke="#10b981" stroke-width="1.6" fill="none" marker-end="url(#arr2)"/>
+        <path d="M 614 226 L 685 196" stroke="#10b981" stroke-width="1.6" fill="none" marker-end="url(#arr2)"/>
+      </svg>
+      <div class="diagram-caption">Parcours de bout en bout — tous accessibles en mode <em>guest</em> sans blocage (<a class="pill pill-inv" href="#INV-2">INV-2</a>).</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" id="UJ-1"><h3><span class="pill pill-uj">UJ-1</span> Lancer un jeu ou lire des règles vite fait</h3><p>Un joueur ouvre la PWA (<em>guest</em> ou connecté), passe par la Taverne 3 zones ou l'accès rapide 1 tap, choisit un des 30 jeux et sa difficulté (<code>Souka / India / Nico</code>), puis lit les règles (<a class="pill pill-epic" href="#E01">E01</a>) ou lance l'un des 6 jeux locaux (<a class="pill pill-epic" href="#E03">E03</a>).</p></div>
+      <div class="card" id="UJ-2"><h3><span class="pill pill-uj">UJ-2</span> Lancer Le 99 en multijoueur QR code</h3><p>L'hôte choisit <strong>Le 99</strong>, crée un salon et affiche le QR code ; chaque joueur scanne, rejoint en <em>guest</em> ou avec son compte (<a class="pill pill-epic" href="#E02">E02</a>), reçoit ses 4 cartes privées et joue la partie synchronisée jusqu'au bout (<a class="pill pill-epic" href="#E04">E04</a>).</p></div>
+      <div class="card" id="UJ-3"><h3><span class="pill pill-uj">UJ-3</span> Consulter Le Bar</h3><p>Un joueur tape sur le Comptoir à tireuse pour lire une recette de cocktail maison (<a class="pill pill-epic" href="#E01">E01</a>).</p></div>
+      <div class="card" id="UJ-4"><h3><span class="pill pill-uj">UJ-4</span> Revenir avec son profil de bande</h3><p>Un joueur se connecte (compte du jeu ou Google) pour retrouver son petit personnage personnalisé, ses jeux favoris et son historique de parties (<a class="pill pill-epic" href="#E02">E02</a>).</p></div>
+    </div>
+  </section>
+
+  <!-- 7. MATRICE DES CAPACITES -->
+  <section id="capacites">
+    <div class="section-head">
+      <h2>7. Matrice des capacités</h2>
+      <span class="section-tag">Traçabilité capacités durables → épiques → OKRs</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Capacité</th><th>Épiques propriétaires</th><th>OKRs ciblés</th></tr>
+        </thead>
+        <tbody>
+          <tr id="CAP-1"><td><span class="pill pill-cap">CAP-1</span></td><td><strong>Taverne 2.5D &amp; accès rapide 1 tap</strong> (décor 3 zones, caricatures, avertissement majeur)</td><td><a class="pill pill-epic" href="#E01">E01</a></td><td><a class="pill pill-okr" href="#OKR-1">OKR-1</a> <a class="pill pill-okr" href="#OKR-2">OKR-2</a></td></tr>
+          <tr id="CAP-2"><td><span class="pill pill-cap">CAP-2</span></td><td><strong>Catalogue complet des 30 règles &amp; Le Bar</strong> (variantes <code>Souka / India / Nico</code> et recettes cocktails)</td><td><a class="pill pill-epic" href="#E01">E01</a></td><td><a class="pill pill-okr" href="#OKR-1">OKR-1</a> <a class="pill pill-okr" href="#OKR-2">OKR-2</a></td></tr>
+          <tr id="CAP-3"><td><span class="pill pill-cap">CAP-3</span></td><td><strong>Identité optionnelle &amp; continuité joueur</strong> (compte jeu / Google, mode <em>guest</em>, personnage personnalisé, favoris, historique)</td><td><a class="pill pill-epic" href="#E02">E02</a></td><td><a class="pill pill-okr" href="#OKR-4">OKR-4</a></td></tr>
+          <tr id="CAP-4"><td><span class="pill pill-cap">CAP-4</span></td><td><strong>Jeux arbitrés sur 1 téléphone</strong> (moteur local + 6 jeux phares V1)</td><td><a class="pill pill-epic" href="#E03">E03</a></td><td><a class="pill pill-okr" href="#OKR-1">OKR-1</a> <a class="pill pill-okr" href="#OKR-2">OKR-2</a></td></tr>
+          <tr id="CAP-5"><td><span class="pill pill-cap">CAP-5</span></td><td><strong>Multijoueur synchronisé par QR code</strong> (salon temps réel, reconnexion, mains privées + <strong>Le 99</strong>)</td><td><a class="pill pill-epic" href="#E04">E04</a></td><td><a class="pill pill-okr" href="#OKR-2">OKR-2</a> <a class="pill pill-okr" href="#OKR-3">OKR-3</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 8. CARTE DES EPIQUES -->
+  <section id="epiques">
+    <div class="section-head">
+      <h2>8. Carte des épiques</h2>
+      <span class="section-tag">4 tranches verticales livrables · Filtrer pour inspecter</span>
+    </div>
+    <div class="callout">
+      <strong>Premier épique choisi : <a class="pill pill-epic" href="#E01">E01</a> (Taverne 2.5D, Catalogue des 30 règles et Le Bar)</strong> — socle autonome immédiatement testable en vraie soirée dès le premier jalon, sur lequel se greffent ensuite <code>E02</code>, <code>E03</code> et <code>E04</code>. Point de vigilance principal : la couche temps réel sur réseau mobile dans <code>E04</code>.
+    </div>
+    <div class="epic-filter-bar">
+      <button class="tab-btn active" data-epic="all">Tous (4)</button>
+      <button class="tab-btn" data-epic="E01">E01 · Taverne &amp; 30 règles</button>
+      <button class="tab-btn" data-epic="E02">E02 · Comptes &amp; Perso</button>
+      <button class="tab-btn" data-epic="E03">E03 · 6 jeux locaux</button>
+      <button class="tab-btn" data-epic="E04">E04 · Salon QR &amp; Le 99</button>
+    </div>
+
+    <div class="grid-2">
+      <article class="epic-card epic-first" id="E01" data-epic-id="E01">
+        <div class="okr-top">
+          <h3><span class="pill pill-epic">E01</span> Taverne 2.5D, Catalogue des 30 règles et Le Bar</h3>
+          <span class="badge-final">1er épique</span>
+        </div>
+        <p><strong>Capacités :</strong> <a class="pill pill-cap" href="#CAP-1">CAP-1</a> <a class="pill pill-cap" href="#CAP-2">CAP-2</a> · <strong>OKRs :</strong> <a class="pill pill-okr" href="#OKR-1">OKR-1</a> <a class="pill pill-okr" href="#OKR-2">OKR-2</a> · <strong>Dépendances :</strong> Aucune</p>
+        <p>Livre la PWA sombre en 2.5D illustrée (3 zones + caricatures + accès rapide 1 tap + avertissement majeur), les 30 jeux du Discord en mode règles/variantes (<code>Souka / India / Nico</code>) et les recettes de cocktails au Bar.</p>
+        <p><strong>Résultat vérifiable :</strong> Un joueur ouvre le lien sur mobile en <em>guest</em> et consulte n'importe laquelle des 30 fiches ou une recette du Bar en moins de 15 s.</p>
+        <div class="epic-saved">
+          <strong>Saved for this epic</strong>
+          • Harmoniser le doublon d'étiquette <em>India</em> sur <em>Dutch</em> et gérer les jeux à 1 ou 2 variantes.<br>
+          • Intégrer les recettes de cocktails maison (source à fournir par le créateur).<br>
+          • Prévoir le nettoyage des noms civils Discord (<em>Précho, Jeu des duels, 421, Wizz Wazz Wouzz</em>) avant passage public.
+        </div>
+      </article>
+
+      <article class="epic-card" id="E02" data-epic-id="E02">
+        <div class="okr-top">
+          <h3><span class="pill pill-epic">E02</span> Comptes optionnels, Personnage et Historique</h3>
+        </div>
+        <p><strong>Capacités :</strong> <a class="pill pill-cap" href="#CAP-3">CAP-3</a> · <strong>OKRs :</strong> <a class="pill pill-okr" href="#OKR-4">OKR-4</a> · <strong>Dépendances :</strong> Catalogue <a class="pill pill-epic" href="#E01">E01</a></p>
+        <p>Ajoute la connexion optionnelle (compte du jeu ou Google) sans jamais bloquer les <em>guests</em>, avec petit personnage personnalisé, jeux favoris et historique de parties.</p>
+        <p><strong>Résultat vérifiable :</strong> Un joueur crée son compte ou se connecte via Google, personnalise son personnage, marque des favoris et retrouve son historique après une partie, tandis qu'un <em>guest</em> accède à tout sans compte.</p>
+        <div class="epic-saved">
+          <strong>Saved for this epic</strong>
+          • Garder l'historique de parties, un petit personnage personnalisé et les jeux favoris.
+        </div>
+      </article>
+
+      <article class="epic-card" id="E03" data-epic-id="E03">
+        <div class="okr-top">
+          <h3><span class="pill pill-epic">E03</span> Jeux arbitrés sur 1 téléphone (6 jeux phares)</h3>
+        </div>
+        <p><strong>Capacités :</strong> <a class="pill pill-cap" href="#CAP-4">CAP-4</a> · <strong>OKRs :</strong> <a class="pill pill-okr" href="#OKR-1">OKR-1</a> <a class="pill pill-okr" href="#OKR-2">OKR-2</a> · <strong>Dépendances :</strong> <a class="pill pill-epic" href="#E01">E01</a> (historique <a class="pill pill-epic" href="#E02">E02</a> optionnel)</p>
+        <p>Livre le mode « tout sur le téléphone » local sur 1 téléphone partagé (ou aide de table) pour les 6 jeux phares : <strong>Kinito</strong>, <strong>Wizz Wazz Wouzz</strong>, <strong>Jeu des duels</strong>, <strong>Précho</strong>, <strong>Chiffou-doigts (et v2)</strong> et <strong>Finito</strong>.</p>
+        <p><strong>Résultat vérifiable :</strong> La bande joue une manche complète de chacun des 6 jeux sans matériel physique (hors doigts pour Chiffou-doigts et parole pour Wizz Wazz Wouzz) sur un seul téléphone.</p>
+        <div class="epic-saved">
+          <strong>Saved for this epic</strong>
+          • Kinito : gobelet caché/révélé sur téléphone partagé ; Précho : simulateur 2 capsules + 0/1/2 dés + état Précho ; Chiffou-doigts : lanceur de dé multiplicateur (d6 / d12 / 2d6) ; Wizz Wazz Wouzz : aide de table/suivi oral.
+        </div>
+      </article>
+
+      <article class="epic-card" id="E04" data-epic-id="E04">
+        <div class="okr-top">
+          <h3><span class="pill pill-epic">E04</span> Salon multijoueur QR code et Le 99</h3>
+        </div>
+        <p><strong>Capacités :</strong> <a class="pill pill-cap" href="#CAP-5">CAP-5</a> · <strong>OKRs :</strong> <a class="pill pill-okr" href="#OKR-2">OKR-2</a> <a class="pill pill-okr" href="#OKR-3">OKR-3</a> · <strong>Dépendances :</strong> <a class="pill pill-epic" href="#E01">E01</a> (profils/historique <a class="pill pill-epic" href="#E02">E02</a> si connecté)</p>
+        <p>Livre la création de salon temps réel par QR code (rejoignable en <em>guest</em> ou avec compte, avec reconnexion automatique) et le premier jeu multi-téléphones à mains cachées : <strong>Le 99</strong>.</p>
+        <p><strong>Résultat vérifiable :</strong> Un hôte crée un salon <strong>Le 99</strong>, 3+ potes rejoignent en scannant le QR code (mix <em>guest</em> et connectés) et jouent une partie complète jusqu'à 99 sans fuite de carte privée ni blocage réseau.</p>
+        <div class="epic-saved">
+          <strong>Saved for this epic</strong>
+          • Trancher pendant l'épique si le total cumulé du 99 est affiché ou masqué/annoncé pour préserver la mécanique d'erreur de calcul (<a class="pill pill-oq" href="#OQ-3">OQ-3</a>).
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 9. DECISIONS DIFFEREES & RISQUES -->
+  <section id="risques">
+    <div class="section-head">
+      <h2>9. Décisions différées et risques globaux</h2>
+      <span class="section-tag">Questions ouvertes avec propriétaire &amp; échéance</span>
+    </div>
+    <div class="table-wrap" style="margin-bottom:18px;">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Décision / question ouverte</th><th>Propriétaire / épique</th><th>Échéance</th></tr>
+        </thead>
+        <tbody>
+          <tr id="OQ-1"><td><span class="pill pill-oq">OQ-1</span></td><td><strong>Recettes de cocktails du Bar :</strong> fournir la liste des recettes maison à intégrer au Comptoir à tireuse.</td><td>Créateur (<a class="pill pill-epic" href="#E01">E01</a>)</td><td>Avant démarrage de E01</td></tr>
+          <tr id="OQ-2"><td><span class="pill pill-oq">OQ-2</span></td><td><strong>Fiches Discord incomplètes :</strong> corriger le doublon <em>India</em> sur <em>Dutch</em> et confirmer <em>Le dealeur (Nico)</em> + <em>Pyramide de l'ivresse (bluff)</em>.</td><td>Créateur (<a class="pill pill-epic" href="#E01">E01</a>)</td><td>Pendant E01</td></tr>
+          <tr id="OQ-3"><td><span class="pill pill-oq">OQ-3</span></td><td><strong>Calcul du score dans Le 99 :</strong> afficher le total cumulé ou le masquer / faire annoncer pour garder l'erreur de calcul.</td><td>Créateur (<a class="pill pill-epic" href="#E04">E04</a>)</td><td>À l'inception de E04</td></tr>
+          <tr id="OQ-4"><td><span class="pill pill-oq">OQ-4</span></td><td><strong>Caricatures de la bande &amp; accords :</strong> confirmer l'accord de chaque ami caricaturé et figer la charte IA unique (Taverne + avatars).</td><td>Créateur (<a class="pill pill-epic" href="#E01">E01</a> / <a class="pill pill-epic" href="#E02">E02</a>)</td><td>Avant assets finaux de E01</td></tr>
+          <tr id="OQ-5"><td><span class="pill pill-oq">OQ-5</span></td><td><strong>Plafond de coûts &amp; hébergement :</strong> choisir la stack temps réel (ex. Supabase / PartyKit / WebSocket) et fixer le plafond budgétaire avant ouverture publique.</td><td>Architecte + Créateur</td><td>Avant passage public (V2)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>⚡ Couche temps réel en soirée</h3>
+        <p>Latence et coupures 4G sur mobile → atténué en isolant le temps réel dans <a class="pill pill-epic" href="#E04">E04</a> sur un seul jeu tour par tour (<strong>Le 99</strong>) avec reconnexion obligatoire (<a class="pill pill-inv" href="#INV-5">INV-5</a>).</p>
+      </div>
+      <div class="card">
+        <h3>💸 Facture serveur à charge</h3>
+        <p>Si le site gratuit perce au grand public → atténué en restant entre amis en V1 et en fixant un plafond serveur (<a class="pill pill-oq" href="#OQ-5">OQ-5</a>) avant toute ouverture publique.</p>
+      </div>
+      <div class="card">
+        <h3>🔧 Goulot de maintenance unique</h3>
+        <p>Décalage entre nouveaux jeux inventés sur Discord et intégration manuelle → assumé en V1 (30 jeux déjà figés dans le backup ; ajout ultérieur ~1 h/jeu).</p>
+      </div>
+      <div class="card">
+        <h3>🛡️ Cadre public &amp; vie privée</h3>
+        <p>Noms/prénoms civils dans les blagues Discord et alcool → avertissement majeur dès la V1 (<a class="pill pill-inv" href="#INV-6">INV-6</a>) et purge obligatoire des noms civils avant ouverture publique (<a class="pill pill-inv" href="#INV-7">INV-7</a>).</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer-note">
+    <span>Document source canonique : <code>prd-appli-jeux-soiree.md</code> · Statut : Final (2026-12-20)</span>
+    <span>Catalogue de référence : <code>backup-discord-jeux.md</code> (30 jeux) · Synthèse : <code>forge-appli-jeux-soiree.md</code></span>
+  </footer>
+</main>
+
+<script>
+  // Scope tabs
+  document.querySelectorAll('.tabs .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tabs .tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.scope-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      const target = document.getElementById(btn.dataset.tab);
+      if (target) target.classList.add('active');
+    });
+  });
+
+  // Epic filter
+  document.querySelectorAll('.epic-filter-bar .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.epic-filter-bar .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const choice = btn.dataset.epic;
+      document.querySelectorAll('.epic-card').forEach(card => {
+        if (choice === 'all' || card.dataset.epicId === choice) {
+          card.classList.remove('dimmed');
+        } else {
+          card.classList.add('dimmed');
+        }
+      });
+    });
+  });
+
+  // Pulse target on anchor click
+  document.querySelectorAll('a[href^="#"]').forEach(link => {
+    link.addEventListener('click', () => {
+      const id = link.getAttribute('href').slice(1);
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('highlight-pulse');
+        void el.offsetWidth;
+        el.classList.add('highlight-pulse');
+      }
+    });
+  });
+</script>
+</body>
+</html>
