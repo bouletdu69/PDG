@@ -1,0 +1,64 @@
+import { useEffect, useState } from 'react';
+import { AppShell } from './components/AppShell.js';
+import { AgeGate } from './features/gate/AgeGate.js';
+import {
+  confirmAdult,
+  declineMinor,
+  getInitialAgeGateState,
+  returnToAgeGate,
+  type AgeGateState,
+} from './features/gate/ageGateState.js';
+import { formatAppRoute, parseAppRoute, type AppRoute } from './lib/routeParser.js';
+import { safeStorage } from './lib/storage.js';
+
+export function App() {
+  const [route, setRoute] = useState<AppRoute>(() => parseAppRoute(window.location.pathname));
+  const [gateState, setGateState] = useState<AgeGateState>(() =>
+    getInitialAgeGateState(safeStorage),
+  );
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (gateState === 'verified') {
+        setRoute(parseAppRoute(window.location.pathname));
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [gateState]);
+
+  const handleConfirmAdult = () => {
+    const preservedRoute = parseAppRoute(window.location.pathname);
+    const nextState = confirmAdult(safeStorage);
+    setRoute(preservedRoute);
+    setGateState(nextState);
+  };
+
+  const handleDeclineMinor = () => {
+    setGateState(declineMinor());
+  };
+
+  const handleReturnToGate = () => {
+    setGateState(returnToAgeGate());
+  };
+
+  const handleNavigateHome = () => {
+    const nextRoute: AppRoute = { kind: 'home' };
+    window.history.pushState({}, '', formatAppRoute(nextRoute));
+    setRoute(nextRoute);
+  };
+
+  if (gateState !== 'verified') {
+    return (
+      <AgeGate
+        state={gateState}
+        roomCode={route.kind === 'room' ? route.roomCode : null}
+        onConfirm={handleConfirmAdult}
+        onDecline={handleDeclineMinor}
+        onReturnToGate={handleReturnToGate}
+      />
+    );
+  }
+
+  return <AppShell route={route} onNavigateHome={handleNavigateHome} />;
+}
