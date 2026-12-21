@@ -10,7 +10,11 @@ import {
 } from './features/gate/ageGateState.js';
 import { formatAppRoute, parseAppRoute, type AppRoute } from './lib/routeParser.js';
 import { safeStorage } from './lib/storage.js';
-import { recordSessionStart } from './lib/telemetry.js';
+import {
+  flushTelemetryBuffer,
+  installTelemetryAutoFlush,
+  recordSessionStart,
+} from './lib/telemetry.js';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(() => parseAppRoute(window.location.pathname));
@@ -21,9 +25,12 @@ export function App() {
 
   // OKR-1: record session_start once on initial app open (including AgeGate on cold visits).
   useEffect(() => {
-    if (sessionLoggedRef.current) return;
-    sessionLoggedRef.current = true;
-    recordSessionStart();
+    if (!sessionLoggedRef.current) {
+      sessionLoggedRef.current = true;
+      recordSessionStart();
+      void flushTelemetryBuffer();
+    }
+    return installTelemetryAutoFlush();
   }, []);
 
   useEffect(() => {

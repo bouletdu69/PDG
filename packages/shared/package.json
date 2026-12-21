@@ -20,6 +20,10 @@
     "./catalog": {
       "types": "./dist/catalog/index.d.ts",
       "import": "./dist/catalog/index.js"
+    },
+    "./telemetry": {
+      "types": "./dist/contracts/telemetry.d.ts",
+      "import": "./dist/contracts/telemetry.js"
     }
   },
   "scripts": {

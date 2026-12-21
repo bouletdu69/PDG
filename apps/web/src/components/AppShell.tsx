@@ -11,9 +11,22 @@ import { CatalogDrawer } from '../features/catalog/CatalogDrawer.js';
 import { GameDetailView } from '../features/catalog/GameDetailView.js';
 import { findGameById } from '../features/catalog/catalogViewState.js';
 import { TavernScene } from '../features/tavern/TavernScene.js';
+import { useIsGameActive } from '../features/pwa/activeGameRegistry.js';
+import {
+  shouldShowLocalOfflineBadge,
+  shouldShowRoomOfflineScreen,
+} from '../features/pwa/networkState.js';
+import {
+  OfflineStatusPill,
+  ReconnectedStatusPill,
+  RoomOfflineScreen,
+} from '../features/pwa/OfflineNotice.js';
+import { UpdateBanner } from '../features/pwa/UpdateBanner.js';
+import { useOnlineStatus } from '../features/pwa/useOnlineStatus.js';
+import { usePwaUpdate } from '../features/pwa/usePwaUpdate.js';
 import type { AppRoute } from '../lib/routeParser.js';
 import type { TavernZoneId } from '../lib/sceneProjection.js';
-import { recordGameLaunch } from '../lib/telemetry.js';
+import { flushTelemetryBuffer, recordGameLaunch } from '../lib/telemetry.js';
 import {
   ArrowLeftIcon,
   BeerIcon,
@@ -50,6 +63,12 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
 
   const { totalCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
+  const isGameActive = useIsGameActive();
+  const handleReconnect = useCallback(() => {
+    void flushTelemetryBuffer({ isOnline: true });
+  }, []);
+  const { isOnline, justReconnected, recheck: recheckOnline } = useOnlineStatus(handleReconnect);
+  const pwaUpdate = usePwaUpdate(isGameActive);
 
   const closeDrawer = useCallback(() => {
     setActiveDrawer(null);
@@ -182,6 +201,13 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
   })();
 
   const isRoomRoute = route.kind === 'room';
+  const showRoomOffline = shouldShowRoomOfflineScreen({ isRoomRoute, isOnline });
+  const showLocalOfflinePill = shouldShowLocalOfflineBadge({
+    isRoomRoute,
+    isOnline,
+    isGameActive,
+  });
+  const showReconnectedPill = !isRoomRoute && !isGameActive && isOnline && justReconnected;
   const maxDrawerHeightStyle = viewportMetrics
     ? viewportMetrics.bottomOffset > 0
       ? `${Math.max(120, viewportMetrics.vvHeight - 24)}px`
@@ -196,12 +222,18 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
     <div className="flex min-h-[100dvh] w-full justify-center bg-surface-night">
       <div className="relative h-[100dvh] w-full max-w-[480px] overflow-hidden bg-surface-night">
         {/* Background tavern 2.5D scene */}
-        <TavernScene dimmed={Boolean(activeDrawer) || isRoomRoute} onSelectZone={handleOpenZone} />
+        <div
+          inert={isGameActive}
+          aria-hidden={isGameActive ? true : undefined}
+          className="absolute inset-0"
+        >
+          <TavernScene dimmed={Boolean(activeDrawer) || isRoomRoute} onSelectZone={handleOpenZone} />
+        </div>
 
         {/* Fixed Top HUD */}
         <header
-          inert={Boolean(activeDrawer)}
-          aria-hidden={activeDrawer ? true : undefined}
+          inert={Boolean(activeDrawer) || isGameActive}
+          aria-hidden={activeDrawer || isGameActive ? true : undefined}
           className="pointer-events-none absolute right-3.5 left-3.5 z-20 flex items-center justify-between gap-2"
           style={{ top: 'max(12px, env(safe-area-inset-top))' }}
         >
@@ -214,19 +246,45 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedGameId(null);
-              setActiveDrawer('profile');
-            }}
-            aria-label="Ouvrir le tiroir Invité et Profil"
-            className="cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[13px] font-black tracking-[0.03em] text-ink-on-amber uppercase"
-          >
-            <UserIcon size={17} />
-            <span>INVITÉ</span>
-          </button>
+          {!isGameActive ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedGameId(null);
+                setActiveDrawer('profile');
+              }}
+              aria-label="Ouvrir le tiroir Invité et Profil"
+              className="cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[13px] font-black tracking-[0.03em] text-ink-on-amber uppercase"
+            >
+              <UserIcon size={17} />
+              <span>INVITÉ</span>
+            </button>
+          ) : null}
         </header>
+
+        {/* Discreet offline / reconnected / deferred SW update pills (never during active game) */}
+        {!isGameActive && (showLocalOfflinePill || showReconnectedPill || pwaUpdate.needRefresh) ? (
+          <div
+            inert={Boolean(activeDrawer)}
+            aria-hidden={activeDrawer ? true : undefined}
+            className="pointer-events-none absolute right-3.5 left-3.5 z-[25] flex flex-col gap-2"
+            style={{ top: 'calc(max(12px, env(safe-area-inset-top)) + 54px)' }}
+          >
+            {showLocalOfflinePill ? (
+              <OfflineStatusPill totalCount={totalCount} />
+            ) : showReconnectedPill ? (
+              <ReconnectedStatusPill />
+            ) : null}
+            <UpdateBanner
+              needRefresh={pwaUpdate.needRefresh}
+              isGameActive={isGameActive}
+              isUpdating={pwaUpdate.isUpdating}
+              onRefresh={() => {
+                void pwaUpdate.applyUpdate();
+              }}
+            />
+          </div>
+        ) : null}
 
         {/* Preserved /room/:code deep-link destination */}
         {isRoomRoute ? (
@@ -236,94 +294,104 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
               aria-hidden="true"
             />
             <main
-              inert={Boolean(activeDrawer)}
-              aria-hidden={activeDrawer ? true : undefined}
+              inert={Boolean(activeDrawer) || isGameActive}
+              aria-hidden={activeDrawer || isGameActive ? true : undefined}
               className="pointer-events-none absolute inset-x-3.5 z-20 flex flex-col overflow-y-auto py-2"
               style={{
                 top: 'calc(max(12px, env(safe-area-inset-top)) + 56px)',
                 bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 60px)',
               }}
             >
-              <section
-                aria-labelledby="room-route-title"
-                className="cel-outline-drawer pointer-events-auto my-auto flex flex-col gap-4 rounded-[22px] bg-surface-slate p-5 text-ink-light"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-ink-outline bg-diff-souka px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-white uppercase">
-                    <QrCodeIcon size={15} />
-                    Salon QR
-                  </span>
-                  <span className="rounded-[8px] border-2 border-ink-outline bg-surface-night px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber tabular-nums">
-                    {route.roomCode}
-                  </span>
-                </div>
-
-                <h1
-                  id="room-route-title"
-                  className="font-display text-[22px] font-black leading-[1.18] tracking-[-0.2px] text-ink-light uppercase"
+              {showRoomOffline ? (
+                <RoomOfflineScreen
+                  roomCode={route.roomCode}
+                  onRetry={recheckOnline}
+                  onReturnHome={onNavigateHome}
+                />
+              ) : (
+                <section
+                  aria-labelledby="room-route-title"
+                  className="cel-outline-drawer pointer-events-auto my-auto flex flex-col gap-4 rounded-[22px] bg-surface-slate p-5 text-ink-light"
                 >
-                  Salon {route.roomCode} prêt
-                </h1>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-ink-outline bg-diff-souka px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-white uppercase">
+                      <QrCodeIcon size={15} />
+                      Salon QR
+                    </span>
+                    <span className="rounded-[8px] border-2 border-ink-outline bg-surface-night px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber tabular-nums">
+                      {route.roomCode}
+                    </span>
+                  </div>
 
-                <p className="text-[15px] font-medium leading-[1.46] text-ink-muted">
-                  Ton lien profond a été conservé après la vérification 18+. Le module multijoueur
-                  temps réel du 99 sera connecté dans l&apos;épique dédié.
-                </p>
+                  <h1
+                    id="room-route-title"
+                    className="font-display text-[22px] font-black leading-[1.18] tracking-[-0.2px] text-ink-light uppercase"
+                  >
+                    Salon {route.roomCode} prêt
+                  </h1>
 
-                <button
-                  type="button"
-                  onClick={onNavigateHome}
-                  className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
-                >
-                  <ArrowLeftIcon size={18} />
-                  <span>Retour à la Taverne</span>
-                </button>
-              </section>
+                  <p className="text-[15px] font-medium leading-[1.46] text-ink-muted">
+                    Ton lien profond a été conservé après la vérification 18+. Le module multijoueur
+                    temps réel du 99 sera connecté dans l&apos;épique dédié.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={onNavigateHome}
+                    className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
+                  >
+                    <ArrowLeftIcon size={18} />
+                    <span>Retour à la Taverne</span>
+                  </button>
+                </section>
+              )}
             </main>
           </>
         ) : null}
 
-        {/* Fixed Bottom Mechanical Dock (1 tap INV-3) */}
-        <nav
-          inert={Boolean(activeDrawer)}
-          aria-hidden={activeDrawer ? true : undefined}
-          aria-label="Navigation principale"
-          className="absolute right-3.5 left-3.5 z-20 grid grid-cols-[1fr_1.5fr_1fr] gap-2"
-          style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              closeDrawer();
-              if (isRoomRoute) onNavigateHome();
-            }}
-            className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+        {/* Fixed Bottom Mechanical Dock (1 tap INV-3, hidden during active game) */}
+        {!isGameActive ? (
+          <nav
+            inert={Boolean(activeDrawer)}
+            aria-hidden={activeDrawer ? true : undefined}
+            aria-label="Navigation principale"
+            className="absolute right-3.5 left-3.5 z-20 grid grid-cols-[1fr_1.5fr_1fr] gap-2"
+            style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}
           >
-            <HomeIcon size={17} />
-            <span>QG</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                closeDrawer();
+                if (isRoomRoute) onNavigateHome();
+              }}
+              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+            >
+              <HomeIcon size={17} />
+              <span>QG</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => openCatalog('all')}
-            className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase tabular-nums"
-          >
-            <GridIcon size={18} />
-            <span>{totalCount} Jeux</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => openCatalog('all')}
+              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase tabular-nums"
+            >
+              <GridIcon size={18} />
+              <span>{totalCount} Jeux</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedGameId(null);
-              setActiveDrawer('bar');
-            }}
-            className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
-          >
-            <BeerIcon size={17} />
-            <span>Bar</span>
-          </button>
-        </nav>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedGameId(null);
+                setActiveDrawer('bar');
+              }}
+              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+            >
+              <BeerIcon size={17} />
+              <span>Bar</span>
+            </button>
+          </nav>
+        ) : null}
 
         {/* Single-level Modal Drawer (never stacked) */}
         {activeDrawer && drawerMeta ? (
@@ -370,11 +438,17 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
               </div>
 
               <div className="flex-1 overflow-y-auto overscroll-contain p-4">
+                {!isOnline && !isGameActive ? (
+                  <div className="mb-3">
+                    <OfflineStatusPill totalCount={totalCount} />
+                  </div>
+                ) : null}
                 {activeDrawer === 'games' ? (
                   selectedGame ? (
                     <GameDetailView
                       game={selectedGame}
                       totalCount={totalCount}
+                      isOnline={isOnline}
                       onBack={() => {
                         setRestoreFocusGameId(selectedGame.id);
                         setSelectedGameId(null);

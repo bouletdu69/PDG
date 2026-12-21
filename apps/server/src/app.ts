@@ -3,11 +3,17 @@ import fastifyRateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { createApiError } from '@cdi/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerTelemetryRoute } from './modules/telemetry/telemetryRoute.js';
+import { createTelemetryStore } from './modules/telemetry/telemetryStore.js';
 
 export interface BuildAppOptions {
   webDistDir: string;
   logger?: boolean;
   rateLimitMax?: number;
+  telemetryDir?: string;
+  telemetryRateLimitMax?: number;
+  telemetryRetentionDays?: number;
+  telemetryNow?: () => Date;
 }
 
 const NO_CACHE_FILES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'registerSW.js']);
@@ -63,23 +69,6 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     }),
   });
 
-  app.get('/api/health', async () => {
-    return { status: 'ok', service: 'cdi-app' };
-  });
-
-  const resolvedWebDist = path.resolve(options.webDistDir);
-
-  await app.register(fastifyStatic, {
-    root: resolvedWebDist,
-    prefix: '/',
-    wildcard: false,
-    index: ['index.html'],
-    dotfiles: 'ignore',
-    setHeaders(reply, filePath) {
-      reply.header('Cache-Control', resolveCacheControl(filePath, resolvedWebDist));
-    },
-  });
-
   app.setErrorHandler((error, _request, reply) => {
     const statusCode =
       typeof (error as { statusCode?: unknown }).statusCode === 'number'
@@ -98,6 +87,38 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
     app.log.error(error);
     void reply.code(500).send(createApiError('INTERNAL_ERROR', 'Erreur interne du serveur.'));
+  });
+
+  app.get('/api/health', async () => {
+    return { status: 'ok', service: 'cdi-app' };
+  });
+
+  const telemetryStore = createTelemetryStore({
+    dir: options.telemetryDir ?? path.resolve(process.cwd(), 'data/telemetry'),
+    ...(options.telemetryRetentionDays !== undefined
+      ? { retentionDays: options.telemetryRetentionDays }
+      : {}),
+    ...(options.telemetryNow !== undefined ? { now: options.telemetryNow } : {}),
+  });
+
+  await registerTelemetryRoute(app, {
+    store: telemetryStore,
+    ...(options.telemetryRateLimitMax !== undefined
+      ? { rateLimitMax: options.telemetryRateLimitMax }
+      : {}),
+  });
+
+  const resolvedWebDist = path.resolve(options.webDistDir);
+
+  await app.register(fastifyStatic, {
+    root: resolvedWebDist,
+    prefix: '/',
+    wildcard: false,
+    index: ['index.html'],
+    dotfiles: 'ignore',
+    setHeaders(reply, filePath) {
+      reply.header('Cache-Control', resolveCacheControl(filePath, resolvedWebDist));
+    },
   });
 
   app.setNotFoundHandler(async (request, reply) => {

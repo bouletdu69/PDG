@@ -8,7 +8,8 @@ import {
   type DifficultyLevel,
   type GameEntry,
 } from '@cdi/shared/catalog';
-import { ArrowLeftIcon, DiceIcon, QrCodeIcon, UsersIcon } from '../../components/Icons.js';
+import { ArrowLeftIcon, DiceIcon, QrCodeIcon, UsersIcon, WifiOffIcon } from '../../components/Icons.js';
+import { OFFLINE_ROOM_MESSAGE } from '../pwa/networkState.js';
 import { parseJoinCodeSubmission, resolveSelectedVariant } from './catalogViewState.js';
 
 export interface GameDetailCtaContext {
@@ -19,6 +20,7 @@ export interface GameDetailCtaContext {
 interface GameDetailViewProps {
   game: GameEntry;
   totalCount: number;
+  isOnline?: boolean;
   onBack: () => void;
   onNavigateRoom: (roomCode: string) => void;
   renderCta?: (context: GameDetailCtaContext) => ReactNode;
@@ -34,6 +36,7 @@ const VARIANT_BUTTON_STYLES: Record<DifficultyLevel, string> = {
 export function GameDetailView({
   game,
   totalCount,
+  isOnline = true,
   onBack,
   onNavigateRoom,
   renderCta,
@@ -169,6 +172,16 @@ export function GameDetailView({
                 Rejoindre avec un code
               </h4>
             </div>
+            {!isOnline ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-2 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 py-2.5 text-[14px] font-semibold leading-[1.35] text-ink-light"
+              >
+                <WifiOffIcon size={16} className="shrink-0 text-diff-india" />
+                <span>{OFFLINE_ROOM_MESSAGE}</span>
+              </div>
+            ) : null}
             <form onSubmit={handleJoinSubmit} className="flex flex-col gap-2.5">
               <div className="flex gap-2">
                 <input
@@ -176,6 +189,7 @@ export function GameDetailView({
                   inputMode="text"
                   autoCapitalize="characters"
                   autoComplete="off"
+                  disabled={!isOnline}
                   value={joinCode}
                   onChange={(event) => {
                     const sanitized = event.target.value
@@ -187,11 +201,12 @@ export function GameDetailView({
                   }}
                   placeholder="Ex. K9PX"
                   aria-label="Code du salon QR"
-                  className="h-12 flex-1 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 font-mono text-[16px] font-bold tracking-[0.14em] text-primary-amber uppercase placeholder:tracking-normal placeholder:text-ink-muted/70"
+                  className="h-12 flex-1 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 font-mono text-[16px] font-bold tracking-[0.14em] text-primary-amber uppercase placeholder:tracking-normal placeholder:text-ink-muted/70 disabled:cursor-not-allowed disabled:opacity-60"
                 />
                 <button
                   type="submit"
-                  className="cel-outline-md cel-press inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-4 font-display text-[14px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
+                  disabled={!isOnline}
+                  className="cel-outline-md cel-press inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-4 font-display text-[14px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Entrer
                 </button>

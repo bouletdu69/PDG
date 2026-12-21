@@ -1,0 +1,40 @@
+# Version control & local agent metadata
+.git
+.gitignore
+.agents
+_bmad
+_bmad-output
+skills-lock.json
+AGENTS.md
+README.md
+
+# Secrets & sensitive local files (INV-7)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret*
+*blacklist*
+civil-names*
+
+# Dependencies, build artifacts & runtime data
+**/node_modules
+**/dist
+build
+coverage
+data
+logs
+*.log
+*.tsbuildinfo
+.pnpm-store
+.vite
+.cache
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea
+.vscode

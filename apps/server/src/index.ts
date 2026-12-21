@@ -21,9 +21,14 @@ async function main(): Promise<void> {
 
   const host = env.HOST ?? (env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
   const webDistDir = env.WEB_DIST_DIR ?? defaultWebDistDir;
+  const telemetryDir =
+    env.TELEMETRY_DIR && env.TELEMETRY_DIR.trim().length > 0
+      ? env.TELEMETRY_DIR.trim()
+      : path.resolve(process.cwd(), 'data/telemetry');
 
   const app = await buildApp({
     webDistDir,
+    telemetryDir,
     logger: env.NODE_ENV !== 'test',
   });
 

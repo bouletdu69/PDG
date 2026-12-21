@@ -148,3 +148,43 @@ export function DiceIcon(props: IconProps) {
     </SvgBase>
   );
 }
+
+export function WifiOffIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M2 2l20 20" />
+      <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+      <path d="M5 12.8a10 10 0 0 1 5.2-2.6" />
+      <path d="M12 20h.01" />
+    </SvgBase>
+  );
+}
+
+export function RefreshIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7L20 14.5" />
+      <path d="M20 4v7h-7" />
+    </SvgBase>
+  );
+}
+
+export function EyeIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+      <circle cx="12" cy="12" r="3" />
+    </SvgBase>
+  );
+}
+
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M3 3l18 18" />
+      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+      <path d="M9.9 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-4.3 4.9" />
+      <path d="M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 5.4-1.5" />
+    </SvgBase>
+  );
+}
