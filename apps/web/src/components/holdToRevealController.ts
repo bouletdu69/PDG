@@ -40,7 +40,7 @@ export interface HoldToRevealController {
   handlePointerDown(event?: PointerEventLike): void;
   handlePointerUp(event?: PointerEventLike): void;
   handlePointerCancel(event?: PointerEventLike): void;
-  handleLostPointerCapture(): void;
+  handleLostPointerCapture(event?: PointerEventLike): void;
   handleKeyDown(event?: KeyEventLike): void;
   handleKeyUp(event?: KeyEventLike): void;
   handleBlur(): void;
@@ -73,7 +73,17 @@ export function createHoldToRevealController(
   let forceHidden = options.forceHidden === true;
   let capturedPointerId: number | null = null;
   let capturedTarget: PointerTargetLike | null = null;
+  let isHandingOffCapture = false;
   let listenersAttached = false;
+
+  const isStalePointerEvent = (event?: unknown): boolean => {
+    const pointerId = (event as PointerEventLike | undefined)?.pointerId;
+    return (
+      capturedPointerId !== null &&
+      typeof pointerId === 'number' &&
+      pointerId !== capturedPointerId
+    );
+  };
 
   const releaseCapture = () => {
     if (capturedTarget && capturedPointerId !== null) {
@@ -97,6 +107,13 @@ export function createHoldToRevealController(
     hide();
   };
 
+  const handleGlobalPointerEnd = (event?: unknown) => {
+    if (isStalePointerEvent(event)) {
+      return;
+    }
+    hide();
+  };
+
   const handleGlobalKeyUp = (event?: unknown) => {
     const key = (event as KeyEventLike | undefined)?.key;
     if (key && REVEAL_KEYS.has(key)) {
@@ -113,8 +130,8 @@ export function createHoldToRevealController(
   const attachGlobalListeners = () => {
     if (listenersAttached) return;
     listenersAttached = true;
-    win?.addEventListener('pointerup', handleGlobalHide);
-    win?.addEventListener('pointercancel', handleGlobalHide);
+    win?.addEventListener('pointerup', handleGlobalPointerEnd);
+    win?.addEventListener('pointercancel', handleGlobalPointerEnd);
     win?.addEventListener('keyup', handleGlobalKeyUp);
     win?.addEventListener('blur', handleGlobalHide);
     doc?.addEventListener('visibilitychange', handleVisibilityChange);
@@ -123,8 +140,8 @@ export function createHoldToRevealController(
   const detachGlobalListeners = () => {
     if (!listenersAttached) return;
     listenersAttached = false;
-    win?.removeEventListener('pointerup', handleGlobalHide);
-    win?.removeEventListener('pointercancel', handleGlobalHide);
+    win?.removeEventListener('pointerup', handleGlobalPointerEnd);
+    win?.removeEventListener('pointercancel', handleGlobalPointerEnd);
     win?.removeEventListener('keyup', handleGlobalKeyUp);
     win?.removeEventListener('blur', handleGlobalHide);
     doc?.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -160,7 +177,12 @@ export function createHoldToRevealController(
     const pointerId = event?.pointerId;
     if (target && typeof pointerId === 'number' && typeof target.setPointerCapture === 'function') {
       if (capturedPointerId !== null && (capturedPointerId !== pointerId || capturedTarget !== target)) {
-        releaseCapture();
+        isHandingOffCapture = true;
+        try {
+          releaseCapture();
+        } finally {
+          isHandingOffCapture = false;
+        }
       }
       try {
         target.setPointerCapture(pointerId);
@@ -176,15 +198,24 @@ export function createHoldToRevealController(
     reveal();
   }
 
-  function handlePointerUp(): void {
+  function handlePointerUp(event?: PointerEventLike): void {
+    if (isStalePointerEvent(event)) {
+      return;
+    }
     hide();
   }
 
-  function handlePointerCancel(): void {
+  function handlePointerCancel(event?: PointerEventLike): void {
+    if (isStalePointerEvent(event)) {
+      return;
+    }
     hide();
   }
 
-  function handleLostPointerCapture(): void {
+  function handleLostPointerCapture(event?: PointerEventLike): void {
+    if (isHandingOffCapture || isStalePointerEvent(event)) {
+      return;
+    }
     hide();
   }
 

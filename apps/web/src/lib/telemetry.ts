@@ -294,10 +294,6 @@ export async function flushTelemetryBuffer(
     options.storage === undefined &&
     options.sendBeacon === undefined &&
     options.fetchImpl === undefined;
-  if (isDefaultCall && flushInFlight) {
-    return false;
-  }
-
   const payload = JSON.stringify({ events: snapshot });
 
   const beaconFn =
@@ -326,6 +322,10 @@ export async function flushTelemetryBuffer(
 
   if (options.preferBeacon && trySendBeacon()) {
     return true;
+  }
+
+  if (isDefaultCall && flushInFlight) {
+    return false;
   }
 
   const fetchFn =

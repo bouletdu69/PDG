@@ -357,4 +357,52 @@ describe('client telemetry buffer OKR-1 / OKR-2 (E01-REQ-13 / E01-REQ-18)', () =
       events: [validEvent],
     });
   });
+
+  it('sends buffered events via sendBeacon on preferBeacon even while a default fetch is in flight', async () => {
+    clearTelemetryBuffer();
+    recordSessionStart(undefined, new Date('2026-12-22T22:10:00.000Z'));
+
+    let resolveFetch!: (res: Response) => void;
+    const inflightFetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    let capturedBeaconBlob: Blob | null = null;
+    const sendBeacon = vi.fn((_url: string, data: BodyInit) => {
+      capturedBeaconBlob = data as Blob;
+      return true;
+    });
+
+    vi.stubGlobal('fetch', inflightFetch);
+    vi.stubGlobal('navigator', { onLine: true, sendBeacon });
+    try {
+      const firstFlushPromise = flushTelemetryBuffer();
+      expect(inflightFetch).toHaveBeenCalledTimes(1);
+
+      recordGameLaunch(
+        { gameSlug: 'kinito', zone: 'table_de_jeu', mode: 'jouable_local' },
+        undefined,
+        new Date('2026-12-22T22:10:02.000Z'),
+      );
+
+      const beaconFlushed = await flushTelemetryBuffer({ preferBeacon: true });
+      expect(beaconFlushed).toBe(true);
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      expect(readTelemetryBuffer()).toEqual([]);
+
+      resolveFetch({ ok: true, status: 202 } as Response);
+      await firstFlushPromise;
+
+      expect(capturedBeaconBlob).toBeInstanceOf(Blob);
+      const parsed = JSON.parse(await capturedBeaconBlob!.text()) as {
+        events?: Array<{ event: string }>;
+      };
+      expect(parsed.events?.map((e) => e.event)).toEqual(['session_start', 'game_launch']);
+    } finally {
+      vi.unstubAllGlobals();
+      clearTelemetryBuffer();
+    }
+  });
 });

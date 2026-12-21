@@ -322,7 +322,7 @@ export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: A
             <main
               inert={Boolean(activeDrawer) || isGameActive}
               aria-hidden={activeDrawer || isGameActive ? true : undefined}
-              className="pointer-events-none absolute inset-x-3.5 z-20 flex flex-col gap-2 overflow-y-auto py-2"
+              className="pointer-events-auto absolute inset-x-3.5 z-20 flex flex-col gap-2 overflow-y-auto py-2"
               style={{
                 top: 'calc(max(12px, env(safe-area-inset-top)) + 56px)',
                 bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 60px)',

@@ -17,3 +17,12 @@ export function shouldShowUpdateBanner(input: PwaUpdateVisibilityInput): boolean
 export function canApplyPwaUpdate(input: PwaUpdateActionInput): boolean {
   return input.needRefresh && !input.isGameActive && !input.isUpdating;
 }
+
+export interface PwaNeedReloadDecisionInput {
+  readonly isGameActive: boolean;
+  readonly userRequestedReload: boolean;
+}
+
+export function shouldReloadOnNeedReload(input: PwaNeedReloadDecisionInput): boolean {
+  return !input.isGameActive && input.userRequestedReload;
+}

@@ -78,9 +78,9 @@ export function HoldToReveal({
     >
       <div
         onPointerDown={(event) => controllerRef.current?.handlePointerDown(event)}
-        onPointerUp={() => controllerRef.current?.handlePointerUp()}
-        onPointerCancel={() => controllerRef.current?.handlePointerCancel()}
-        onLostPointerCapture={() => controllerRef.current?.handleLostPointerCapture()}
+        onPointerUp={(event) => controllerRef.current?.handlePointerUp(event)}
+        onPointerCancel={(event) => controllerRef.current?.handlePointerCancel(event)}
+        onLostPointerCapture={(event) => controllerRef.current?.handleLostPointerCapture(event)}
         style={ANTI_PEEK_SURFACE_STYLE}
       >
         {typeof children === 'function' ? children(isVisible) : children}
@@ -91,9 +91,9 @@ export function HoldToReveal({
         disabled={forceHidden}
         aria-pressed={isVisible}
         onPointerDown={(event) => controllerRef.current?.handlePointerDown(event)}
-        onPointerUp={() => controllerRef.current?.handlePointerUp()}
-        onPointerCancel={() => controllerRef.current?.handlePointerCancel()}
-        onLostPointerCapture={() => controllerRef.current?.handleLostPointerCapture()}
+        onPointerUp={(event) => controllerRef.current?.handlePointerUp(event)}
+        onPointerCancel={(event) => controllerRef.current?.handlePointerCancel(event)}
+        onLostPointerCapture={(event) => controllerRef.current?.handleLostPointerCapture(event)}
         onKeyDown={(event) => controllerRef.current?.handleKeyDown(event)}
         onKeyUp={(event) => controllerRef.current?.handleKeyUp(event)}
         onBlur={() => controllerRef.current?.handleBlur()}

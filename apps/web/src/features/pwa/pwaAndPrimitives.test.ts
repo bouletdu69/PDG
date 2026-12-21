@@ -19,7 +19,11 @@ import {
   shouldShowLocalOfflineBadge,
   shouldShowRoomOfflineScreen,
 } from './networkState.js';
-import { canApplyPwaUpdate, shouldShowUpdateBanner } from './pwaUpdateState.js';
+import {
+  canApplyPwaUpdate,
+  shouldReloadOnNeedReload,
+  shouldShowUpdateBanner,
+} from './pwaUpdateState.js';
 
 function createFakeEventTarget(): EventTargetLike & {
   emit(type: string, event?: unknown): void;
@@ -104,6 +108,11 @@ describe('pwaUpdateState (E01-REQ-14.1)', () => {
     expect(
       canApplyPwaUpdate({ needRefresh: true, isGameActive: false, isUpdating: false }),
     ).toBe(true);
+
+    expect(shouldReloadOnNeedReload({ isGameActive: true, userRequestedReload: true })).toBe(false);
+    expect(shouldReloadOnNeedReload({ isGameActive: true, userRequestedReload: false })).toBe(false);
+    expect(shouldReloadOnNeedReload({ isGameActive: false, userRequestedReload: false })).toBe(false);
+    expect(shouldReloadOnNeedReload({ isGameActive: false, userRequestedReload: true })).toBe(true);
   });
 });
 
@@ -286,13 +295,17 @@ describe('holdToRevealController (E01-REQ-16.1 / ST-5 / INV-4)', () => {
   it('releases the first captured pointer before capturing a second concurrent pointer', () => {
     const fakeWin = createFakeEventTarget();
     const fakeDoc = createFakeDocument(false);
+    const onChange = vi.fn();
     const controller = createHoldToRevealController({
       windowTarget: fakeWin,
       documentTarget: fakeDoc,
-      onChange: vi.fn(),
+      onChange,
     });
 
-    const releaseFirst = vi.fn();
+    const releaseFirst = vi.fn(() => {
+      // Simulate synchronous lostpointercapture fired during handoff release.
+      controller.handleLostPointerCapture({ pointerId: 11 });
+    });
     const setFirst = vi.fn();
     const firstTarget = {
       setPointerCapture: setFirst,
@@ -312,12 +325,27 @@ describe('holdToRevealController (E01-REQ-16.1 / ST-5 / INV-4)', () => {
     expect(setFirst).toHaveBeenCalledWith(11);
     expect(releaseFirst).not.toHaveBeenCalled();
 
-    // Second pointerdown releases pointer 11 before capturing pointer 22.
+    // Second pointerdown releases pointer 11 before capturing pointer 22 without hiding/flickering.
     controller.handlePointerDown({ pointerId: 22, currentTarget: secondTarget });
     expect(releaseFirst).toHaveBeenCalledWith(11);
     expect(setSecond).toHaveBeenCalledWith(22);
+    expect(controller.isRevealed()).toBe(true);
+    expect(onChange).toHaveBeenCalledTimes(1);
 
-    // If a third pointer fails setPointerCapture, pointer 22 was already cleanly released.
+    // Async stale events for pointer 11 must not hide while pointer 22 is active.
+    controller.handleLostPointerCapture({ pointerId: 11 });
+    controller.handlePointerUp({ pointerId: 11 });
+    controller.handlePointerCancel({ pointerId: 11 });
+    fakeWin.emit('pointerup', { pointerId: 11 });
+    expect(controller.isRevealed()).toBe(true);
+
+    // Active pointer 22 release hides immediately.
+    controller.handlePointerUp({ pointerId: 22 });
+    expect(controller.isRevealed()).toBe(false);
+
+    // Re-acquire pointer 22, then fail pointer 33 capture: pointer 22 was cleanly released.
+    controller.handlePointerDown({ pointerId: 22, currentTarget: secondTarget });
+    releaseSecond.mockClear();
     const failingTarget = {
       setPointerCapture: vi.fn(() => {
         throw new Error('InvalidPointerId');

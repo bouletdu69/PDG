@@ -42,6 +42,9 @@ function stripGuardState(base: unknown): unknown {
   return Object.keys(copy).length > 0 ? copy : null;
 }
 
+let pendingGuardCleanupTimer: number | null = null;
+let activeGuardOwnerCount = 0;
+
 export function GameShell({
   title,
   subtitle,
@@ -56,7 +59,6 @@ export function GameShell({
   const exitingRef = useRef(false);
   const exitFallbackTimerRef = useRef<number | null>(null);
   const exitPopStateHandlerRef = useRef<(() => void) | null>(null);
-  const pendingCleanupTimerRef = useRef<number | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
@@ -71,10 +73,12 @@ export function GameShell({
 
   // Intercept browser/OS back gesture until the user confirms exit, and clean up guard/timers on unmount.
   useEffect(() => {
-    if (pendingCleanupTimerRef.current !== null) {
-      window.clearTimeout(pendingCleanupTimerRef.current);
-      pendingCleanupTimerRef.current = null;
+    const cancelledPendingCleanup = pendingGuardCleanupTimer !== null;
+    if (pendingGuardCleanupTimer !== null) {
+      window.clearTimeout(pendingGuardCleanupTimer);
+      pendingGuardCleanupTimer = null;
     }
+    activeGuardOwnerCount += 1;
 
     const targetUrl = window.location.href;
     const handlePopState = () => {
@@ -87,11 +91,14 @@ export function GameShell({
     if (!isGameShellGuardState(window.history.state)) {
       window.history.pushState(mergeGuardState(window.history.state), '', targetUrl);
       pushedByMountRef.current = true;
+    } else if (cancelledPendingCleanup) {
+      pushedByMountRef.current = true;
     }
 
     window.addEventListener('popstate', handlePopState);
     return () => {
       window.removeEventListener('popstate', handlePopState);
+      activeGuardOwnerCount = Math.max(0, activeGuardOwnerCount - 1);
       if (exitFallbackTimerRef.current !== null) {
         window.clearTimeout(exitFallbackTimerRef.current);
         exitFallbackTimerRef.current = null;
@@ -100,10 +107,15 @@ export function GameShell({
         window.removeEventListener('popstate', exitPopStateHandlerRef.current);
         exitPopStateHandlerRef.current = null;
       }
-      if (!exitingRef.current && pushedByMountRef.current && isGameShellGuardState(window.history.state)) {
-        pendingCleanupTimerRef.current = window.setTimeout(() => {
-          pendingCleanupTimerRef.current = null;
-          if (!exitingRef.current && isGameShellGuardState(window.history.state)) {
+      if (
+        !exitingRef.current &&
+        pushedByMountRef.current &&
+        activeGuardOwnerCount === 0 &&
+        isGameShellGuardState(window.history.state)
+      ) {
+        pendingGuardCleanupTimer = window.setTimeout(() => {
+          pendingGuardCleanupTimer = null;
+          if (activeGuardOwnerCount === 0 && isGameShellGuardState(window.history.state)) {
             window.history.back();
           }
         }, 0);
