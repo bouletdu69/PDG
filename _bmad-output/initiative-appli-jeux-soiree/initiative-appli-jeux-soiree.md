@@ -91,12 +91,12 @@ La bande remplace Discord et les applications payantes dès la première soirée
 
 ## Notes
 
-- Open question: **OQ-1 — Recettes de cocktails du Bar** : fournir la liste des recettes maison à intégrer au Comptoir à tireuse (propriétaire : créateur, avant démarrage de `E01`).
+- Decision: [2026-12-21] **Nom définitif de la PWA** — « La Taverne » confirmé pour la V1 (remplace la question ouverte correspondante).
+- Decision: [2026-12-21] **OQ-1 (démarrage `E01`)** — lancement d'`E01` sans recettes de cocktails avec l'état vide prévu « L'ardoise du Bar arrive bientôt. » ; ajout ultérieur dès réception des recettes.
 - Open question: **OQ-2 — Fiches Discord incomplètes** : corriger le doublon d'étiquette *India* sur *Dutch* et confirmer la rédaction de *Le dealeur (Nico)* et *Pyramide de l'ivresse (bluff)* (propriétaire : créateur, pendant `E01`).
 - Open question: **OQ-3 — Calcul du score dans Le 99** : décider d'afficher ou masquer le total cumulé et valider les règles canoniques du *99* (propriétaire : créateur, au cadrage de `E04`).
 - Open question: **OQ-4 — Caricatures & droit à l'image** : confirmer la charte IA unique (Taverne + avatars), recueillir l'accord écrit de droit à l'image de chaque ami caricaturé et valider l'usage public de `Souka / India / Nico` (propriétaire : créateur, charte avant assets finaux `E01`, accords avant V2 publique).
 - Open question: **OQ-5 — Capacité publique V2** : fixer les seuils quantifiés sur Netcup (max connexions WebSocket simultanées, quotas `cpus:` / `mem_limit`) et le critère de migration hors serveur partagé ou vers un adaptateur Redis Socket.IO (propriétaire : architecte + créateur, avant passage public V2).
-- Open question: **Nom définitif de la PWA** : confirmer ou remplacer le nom provisoire « La Taverne » (propriétaire : créateur, avant `E01` / identité de marque).
 - Open question: **Identifiants Google OAuth & `postfix` (`E02`)** : créer le client Google OAuth pour `https://cdi.bouletech.com` (`.env`) et confirmer le branchement `postfix` hôte (sinon restreindre `E02` à Google OAuth + invité) (propriétaire : créateur, au démarrage de `E02`).
 - Assumption: Enjeu V1 entre amis en vraies soirées test (`0 €/mois` sur le serveur Netcup existant derrière Caddy) avec socle prêt pour une ouverture publique gratuite ultérieure (source : PRD + `arch-spine`).
 - Assumption: Hypothèses UX par défaut `H-1` à `H-7` approuvées en bloc dans `EXPERIENCE.md` (repères Taverne visibles, colonne mobile `480px`, accord `18+` durable, grâce hôte `25 s`, aucun mode « garder la main ouverte », pose à une main sur *Le 99*, socle ARIA pragmatique) — révisables au cadrage de chaque épique.
