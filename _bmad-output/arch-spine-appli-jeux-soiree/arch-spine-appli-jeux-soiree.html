@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Architecture globale — La Taverne (PWA jeux de soirée)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #0E0B14;
+    --bg: #181423;
+    --slate: #241E35;
+    --slate-hi: #32294A;
+    --paper: #F6EDE0;
+    --paper-deep: #E8DAC4;
+    --felt: #1B5C3E;
+    --light: #FDF7EC;
+    --muted: #C8BFDC;
+    --ink-paper: #171320;
+    --ink-paper-soft: #484058;
+    --on-amber: #161002;
+    --amber: #FFB800;
+    --copper: #C87624;
+    --souka: #1B7A48;
+    --india: #E08E1B;
+    --nico: #C92434;
+    --font-display: "Nunito", "Trebuchet MS", system-ui, sans-serif;
+    --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--light);
+    line-height: 1.5;
+    padding: 20px 16px 64px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+
+  /* Cel-shaded primitives */
+  .box {
+    background: var(--slate);
+    border: 3px solid var(--ink);
+    box-shadow: 0 5px 0 var(--ink);
+    border-radius: 18px;
+  }
+  .btn {
+    border: 2.5px solid var(--ink);
+    box-shadow: 0 4px 0 var(--ink);
+    border-radius: 12px;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    padding: 9px 13px;
+    min-height: 44px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--slate-hi);
+    color: var(--light);
+    text-decoration: none;
+    touch-action: manipulation;
+    transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .btn.active, .btn-primary { background: var(--amber); color: var(--on-amber); }
+  .btn:focus-visible, a:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    padding: 3px 8px; border-radius: 8px;
+    border: 2px solid var(--ink);
+    text-transform: uppercase; white-space: nowrap;
+  }
+  .pill-souka { background: var(--souka); color: #fff; }
+  .pill-india { background: var(--india); color: var(--on-amber); }
+  .pill-nico { background: var(--nico); color: #fff; }
+  .pill-amber { background: var(--amber); color: var(--on-amber); }
+  .pill-copper { background: var(--copper); color: var(--on-amber); }
+  .pill-dark { background: var(--bg); color: var(--amber); }
+  .pill-slate { background: var(--slate-hi); color: var(--light); }
+
+  /* Hero */
+  .hero {
+    padding: 22px 24px;
+    background: linear-gradient(135deg, var(--slate-hi) 0%, var(--slate) 65%);
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; }
+  .hero-title { display: flex; flex-direction: column; gap: 6px; }
+  .hero-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  h1 {
+    font-family: var(--font-display); font-size: clamp(22px, 3vw, 30px);
+    font-weight: 900; line-height: 1.15; letter-spacing: -0.2px; text-transform: uppercase;
+  }
+  .subtitle { color: var(--muted); font-size: 15px; max-width: 72ch; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+  .kpi {
+    background: var(--bg); border: 2.5px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+    border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .kpi-label { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .kpi-val { font-family: var(--font-display); font-size: 20px; font-weight: 900; color: var(--amber); }
+  .kpi-sub { font-size: 12.5px; color: var(--muted); }
+
+  /* Sticky nav */
+  .nav-bar {
+    position: sticky; top: 10px; z-index: 20;
+    background: var(--slate); border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink);
+    border-radius: 16px; padding: 10px 12px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  }
+
+  /* Sections */
+  section.panel { padding: 20px 22px; display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 84px; }
+  .sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 2.5px solid var(--ink); padding-bottom: 12px; }
+  .sec-head h2 {
+    font-family: var(--font-display); font-size: 20px; font-weight: 900;
+    text-transform: uppercase; letter-spacing: 0.02em; display: flex; align-items: center; gap: 10px;
+  }
+  .sec-head p { font-size: 13.5px; color: var(--muted); }
+
+  /* Topology SVG & Inspector */
+  .topo-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); gap: 16px; align-items: stretch; }
+  @media (max-width: 860px) { .topo-grid { grid-template-columns: 1fr; } }
+  .svg-frame {
+    background: var(--bg); border: 2.5px solid var(--ink); border-radius: 14px;
+    padding: 12px; overflow-x: auto; display: flex; align-items: center; justify-content: center;
+  }
+  .topo-node { cursor: pointer; transition: transform 120ms ease; }
+  .topo-node:hover rect.node-box { stroke: var(--amber); stroke-width: 3.5; }
+  .topo-node.selected rect.node-box { stroke: var(--amber); stroke-width: 4; }
+  .inspector {
+    background: var(--bg); border: 2.5px solid var(--ink); border-radius: 14px;
+    padding: 16px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .inspector h3 { font-family: var(--font-display); font-size: 17px; font-weight: 900; color: var(--amber); text-transform: uppercase; }
+  .inspector ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--light); }
+
+  /* RAM Bar */
+  .ram-bar-wrap { background: var(--bg); border: 2.5px solid var(--ink); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .ram-track {
+    height: 28px; border-radius: 10px; border: 2.5px solid var(--ink); background: var(--slate-hi);
+    overflow: hidden; display: flex;
+  }
+  .ram-seg { height: 100%; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .ram-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid var(--ink); vertical-align: -1px; margin-right: 5px; }
+
+  /* AD cards */
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ad-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+  .ad-card {
+    background: var(--paper); color: var(--ink-paper);
+    border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink);
+    border-radius: 14px; padding: 15px 16px;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .ad-card[hidden] { display: none; }
+  .ad-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .ad-card h3 { font-family: var(--font-display); font-size: 16px; font-weight: 900; line-height: 1.25; }
+  .ad-row { font-size: 13.5px; line-height: 1.45; }
+  .ad-row strong { font-family: var(--font-display); text-transform: uppercase; font-size: 11.5px; letter-spacing: 0.03em; color: var(--ink-paper-soft); margin-right: 4px; }
+  .ad-why { font-size: 13px; color: var(--ink-paper-soft); border-top: 2px dashed var(--paper-deep); padding-top: 7px; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--bg); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 13px; border-bottom: 1.5px solid var(--slate-hi); vertical-align: top; }
+  th {
+    background: var(--slate-hi); font-family: var(--font-display); font-size: 12px;
+    font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; color: var(--amber);
+    border-bottom: 2.5px solid var(--ink);
+  }
+  tr:last-child td { border-bottom: 0; }
+  code {
+    font-family: var(--font-mono); font-size: 12.5px;
+    background: rgba(14, 11, 20, 0.55); color: var(--amber);
+    padding: 1px 5px; border-radius: 6px;
+  }
+  .ad-card code { background: var(--paper-deep); color: var(--ink-paper); font-weight: 700; }
+
+  /* Two-column utility */
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .subcard {
+    background: var(--bg); border: 2.5px solid var(--ink); border-radius: 14px;
+    padding: 15px 16px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .subcard h3 { font-family: var(--font-display); font-size: 15px; font-weight: 900; text-transform: uppercase; color: var(--amber); }
+  .subcard ul { padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font-size: 14px; }
+  pre {
+    background: #110E1A; border: 2px solid var(--ink); border-radius: 10px;
+    padding: 12px 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; color: var(--light);
+  }
+
+  /* OKR & Coupling chips */
+  .okr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .okr-card {
+    background: var(--bg); border: 2.5px solid var(--ink); border-radius: 14px; padding: 13px 14px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .okr-card h4 { font-family: var(--font-display); font-size: 14.5px; font-weight: 900; color: var(--light); }
+  .okr-card p { font-size: 13px; color: var(--muted); }
+  .inv-list { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .felt-callout {
+    background: var(--felt);
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0 2px, transparent 2px 6px),
+      repeating-linear-gradient(-45deg, rgba(0,0,0,0.09) 0 2px, transparent 2px 6px);
+    border: 2.5px solid var(--ink); border-radius: 14px; padding: 14px 16px;
+    color: var(--light); font-size: 14px;
+  }
+
+  footer {
+    text-align: center; font-size: 13px; color: var(--muted); padding-top: 8px;
+  }
+  footer a { color: var(--amber); }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <header class="box hero">
+    <div class="hero-top">
+      <div class="hero-title">
+        <div class="hero-badges">
+          <span class="pill pill-souka">Statut : Final</span>
+          <span class="pill pill-amber">Architecture Spine · v1.0.0</span>
+          <span class="pill pill-dark">https://cdi.bouletech.com</span>
+          <span class="pill pill-slate">2026-12-21</span>
+        </div>
+        <h1>La Taverne — Architecture globale</h1>
+        <p class="subtitle">Colonne vertébrale technique des épiques <code>E01</code> à <code>E04</code> : monolithe modulaire TypeScript offline-first + serveur temps réel autoritatif, déployé en 2 conteneurs Docker sur bare-metal Netcup derrière Caddy existant et pare-feu UFW.</p>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi">
+        <span class="kpi-label">Conteneurs dédiés</span>
+        <span class="kpi-val">2 + Caddy</span>
+        <span class="kpi-sub"><code>cdi-app</code> + <code>cdi-db</code> sur <code>caddy_net</code></span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Plafond RAM cumulé</span>
+        <span class="kpi-val">&le; 448 Mo</span>
+        <span class="kpi-sub">256 Mo app + 192 Mo DB (5,4 Go libres)</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Ports exposés hôte</span>
+        <span class="kpi-val">0 port</span>
+        <span class="kpi-sub">UFW intact · zéro contournement iptables</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Coût marginal</span>
+        <span class="kpi-val">0 &euro;/mois</span>
+        <span class="kpi-sub">Inclus dans Netcup · résout <code>OQ-5</code></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- STICKY NAV -->
+  <nav class="nav-bar" aria-label="Navigation des sections">
+    <a class="btn" href="#contexte">Contexte &amp; OKRs</a>
+    <a class="btn" href="#topologie">Topologie</a>
+    <a class="btn" href="#decisions">Décisions AD-1..9</a>
+    <a class="btn" href="#stack">Stack &amp; Conventions</a>
+    <a class="btn" href="#exploitation">Exploitation &amp; ERD</a>
+    <a class="btn" href="#contrats">Contrats &amp; Épiques</a>
+    <a class="btn" href="#differe">Différé &amp; Ouvert</a>
+  </nav>
+
+  <!-- SECTION 1: CONTEXTE, OKRS, INVARIANTS & COUPLAGE -->
+  <section id="contexte" class="box panel">
+    <div class="sec-head">
+      <h2>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>
+        Contexte, OKRs &amp; Radar de couplage
+      </h2>
+      <p>Hérité du PRD (<code>E01</code>–<code>E04</code>), de <code>DESIGN.md</code> et de <code>EXPERIENCE.md</code></p>
+    </div>
+
+    <div class="okr-grid">
+      <div class="okr-card">
+        <span class="pill pill-amber">OKR-1 · Accès au jeu</span>
+        <h4>Passable &le; 30 s · Bon &le; 15 s</h4>
+        <p>Excellent &le; 8 s en cache PWA. Protégé par bundle embarqué + Service Worker (<code>AD-3</code>).</p>
+      </div>
+      <div class="okr-card">
+        <span class="pill pill-souka">OKR-2 · Adoption soirée</span>
+        <h4>Passable &ge; 50 % · Bon &ge; 80 %</h4>
+        <p>Dont &ge; 1 partie complète du <em>99</em> en multi QR. Mesuré par <code>POST /api/telemetry</code> (<code>AD-9</code>).</p>
+      </div>
+      <div class="okr-card">
+        <span class="pill pill-india">OKR-3 · Fiabilité salon QR</span>
+        <h4>Passable &ge; 80 % · Bon &ge; 95 %</h4>
+        <p>Reconnexion auto &lt; 5 s, 0 désynchro de tour. Assuré par <code>AD-5</code> et <code>AD-6</code>.</p>
+      </div>
+      <div class="okr-card">
+        <span class="pill pill-slate">OKR-4 · Compte optionnel</span>
+        <h4>Passable &ge; 30 % · Bon &ge; 60 %</h4>
+        <p>Sans jamais bloquer aucun joueur <em>guest</em> (<code>AD-4</code>).</p>
+      </div>
+    </div>
+
+    <div class="inv-list" aria-label="Invariants hérités">
+      <span class="pill pill-dark">INV-1 Gratuité totale</span>
+      <span class="pill pill-dark">INV-2 Accès invité sans friction</span>
+      <span class="pill pill-dark">INV-3 Accès rapide 1 tap</span>
+      <span class="pill pill-nico">INV-4 Mains cachées privées</span>
+      <span class="pill pill-india">INV-5 Résilience réseau salon</span>
+      <span class="pill pill-nico">INV-6 Portail 18+</span>
+      <span class="pill pill-copper">INV-7 Anonymisation publique</span>
+    </div>
+
+    <div class="two-col">
+      <div class="subcard">
+        <h3>Radar de couplage (transverse E01 &rarr; E04)</h3>
+        <ul>
+          <li><strong>Catalogue &amp; anonymisation (<code>E01</code> &rarr; tous) :</strong> 30 jeux + recettes du Bar en paquet partagé typé (1 à 3 variantes + flag <code>publicSafe</code>).</li>
+          <li><strong>Identité Invité / Connecté (<code>E02</code> &harr; <code>E03</code>/<code>E04</code>) :</strong> jeu complet sans compte ; favoris et historique branchés uniquement si session authentifiée.</li>
+          <li><strong>Frontière hors-ligne / en ligne :</strong> Service Worker sert <code>E01</code> et <code>E03</code> sans réseau (<code>ST-3</code>) ; <code>E02</code> et <code>E04</code> dégradent sans bloquer le local.</li>
+          <li><strong>Portail <code>18+</code> &amp; lien profond QR (<code>E01</code> &harr; <code>E04</code>) :</strong> conservation de <code>/room/:code</code> après validation <code>18+</code> sans rescan (<code>ST-1</code>).</li>
+          <li><strong>Autorité serveur &amp; reconnexion (<code>E04</code>) :</strong> état mémoire, projection filtrée par joueur (<code>INV-4</code>), jeton client &lt; 5 s (<code>INV-5</code>), secours hôte à 25 s.</li>
+        </ul>
+      </div>
+      <div class="subcard">
+        <h3>Audit serveur Netcup (vérifié en direct)</h3>
+        <ul>
+          <li><strong>Machine :</strong> bare-metal Netcup, <strong>8 vCPU</strong>, <strong>15 Go RAM</strong> (<code>5,4 Go</code> libres, <code>0</code> swap), <strong>377 Go</strong> disque libres, <code>Docker Compose v5.5.0</code>, <code>UFW</code> actif.</li>
+          <li><strong>Réutilisé :</strong> conteneur <code>caddy</code> (<code>caddy:latest</code>, ports <code>80</code>/<code>443</code> TCP+UDP) sur <code>caddy_net</code> + <code>/home/boule/docker/caddy/Caddyfile</code> + wildcard <code>*.bouletech.com</code>.</li>
+          <li><strong>Non réutilisé (isolation) :</strong> aucune base existante (<code>supabase_db_GoonMap</code>, <code>rs-skinbot-db-1</code>, <code>pelican-db</code>) ni Supabase <code>GoonMap</code>.</li>
+          <li><strong>Noms partagés PRD :</strong> <code>Jeu</code>, <code>Difficulté</code> (<code>souka</code>, <code>india</code>, <code>nico</code>, <code>unique</code>), <code>Zone</code> (<code>table_de_jeu</code>, <code>scene_canape</code>, <code>le_bar</code>), <code>Joueur</code>, <code>Profil</code>, <code>Session de partie</code>, <code>Salon QR</code>, <code>Recette</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: TOPOLOGIE INTERACTIVE -->
+  <section id="topologie" class="box panel">
+    <div class="sec-head">
+      <h2>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        Paradigme, Topologie &amp; Budget RAM
+      </h2>
+      <p>Cliquez sur un n&oelig;ud du schéma pour inspecter son rôle et ses frontières</p>
+    </div>
+
+    <div class="topo-grid">
+      <div class="svg-frame">
+        <svg viewBox="0 0 680 350" width="100%" style="max-width:680px; height:auto;" role="img" aria-label="Diagramme d'architecture et direction des dépendances">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#FFB800"/>
+            </marker>
+            <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#C8BFDC"/>
+            </marker>
+          </defs>
+
+          <!-- Zones réseau -->
+          <rect x="200" y="16" width="465" height="218" rx="14" fill="#1E182D" stroke="#32294A" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="214" y="36" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">SERVEUR NETCUP (DOCKER + UFW · 0 PORT HÔTE CDI)</text>
+
+          <rect x="435" y="48" width="215" height="172" rx="12" fill="#181423" stroke="#1B7A48" stroke-width="2" stroke-dasharray="5 4"/>
+          <text x="448" y="66" fill="#1B7A48" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">RÉSEAU cdi_internal (ISOLÉ)</text>
+
+          <!-- Flèches -->
+          <line x1="170" y1="120" x2="218" y2="120" stroke="#FFB800" stroke-width="2.6" marker-end="url(#arr)"/>
+          <text x="172" y="108" fill="#FFB800" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">443 TLS/WSS</text>
+
+          <line x1="340" y1="120" x2="448" y2="120" stroke="#FFB800" stroke-width="2.6" marker-end="url(#arr)"/>
+          <text x="352" y="108" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700">caddy_net :3000</text>
+
+          <line x1="540" y1="148" x2="540" y2="165" stroke="#FFB800" stroke-width="2.6" marker-end="url(#arr)"/>
+          <line x1="505" y1="226" x2="505" y2="262" stroke="#C8BFDC" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arr-muted)"/>
+
+          <!-- Shared arrows -->
+          <path d="M 270 288 L 95 288 L 95 162" fill="none" stroke="#C8BFDC" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arr-muted)"/>
+          <path d="M 380 288 L 415 288 L 415 142 L 448 142" fill="none" stroke="#C8BFDC" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#arr-muted)"/>
+
+          <!-- Node: Mobile PWA -->
+          <g class="topo-node selected" data-node="web" tabindex="0">
+            <rect class="node-box" x="14" y="76" width="154" height="84" rx="12" fill="#241E35" stroke="#0E0B14" stroke-width="3"/>
+            <text x="26" y="100" fill="#FFB800" font-family="Nunito, sans-serif" font-size="13" font-weight="900">MOBILE 4G / PWA</text>
+            <text x="26" y="119" fill="#FDF7EC" font-family="DM Sans, sans-serif" font-size="11.5">apps/web (React 19)</text>
+            <text x="26" y="136" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="10">Workbox Offline E01/E03</text>
+            <text x="26" y="151" fill="#1B7A48" font-family="JetBrains Mono, monospace" font-size="10">100% cache local</text>
+          </g>
+
+          <!-- Node: Caddy -->
+          <g class="topo-node" data-node="caddy" tabindex="0">
+            <rect class="node-box" x="220" y="82" width="120" height="76" rx="12" fill="#32294A" stroke="#0E0B14" stroke-width="3"/>
+            <text x="232" y="106" fill="#C87624" font-family="Nunito, sans-serif" font-size="13" font-weight="900">CADDY (HÔTE)</text>
+            <text x="232" y="124" fill="#FDF7EC" font-family="DM Sans, sans-serif" font-size="11">caddy:latest</text>
+            <text x="232" y="142" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="9.5">cdi.bouletech.com</text>
+          </g>
+
+          <!-- Node: cdi-app -->
+          <g class="topo-node" data-node="app" tabindex="0">
+            <rect class="node-box" x="450" y="76" width="186" height="72" rx="12" fill="#241E35" stroke="#0E0B14" stroke-width="3"/>
+            <text x="462" y="98" fill="#FFB800" font-family="Nunito, sans-serif" font-size="13" font-weight="900">CDI-APP (NODE 26)</text>
+            <text x="462" y="116" fill="#FDF7EC" font-family="DM Sans, sans-serif" font-size="11">Fastify 5 + Better Auth</text>
+            <text x="462" y="133" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="10">Socket.IO 4.8 · &le; 256 Mo</text>
+          </g>
+
+          <!-- Node: cdi-db -->
+          <g class="topo-node" data-node="db" tabindex="0">
+            <rect class="node-box" x="450" y="167" width="186" height="45" rx="10" fill="#1B5C3E" stroke="#0E0B14" stroke-width="3"/>
+            <text x="462" y="187" fill="#FDF7EC" font-family="Nunito, sans-serif" font-size="12.5" font-weight="900">CDI-DB · POSTGRES 18</text>
+            <text x="462" y="203" fill="#FDF7EC" font-family="JetBrains Mono, monospace" font-size="9.5">E02 · &le; 192 Mo · pg_dump 14j</text>
+          </g>
+
+          <!-- Node: packages/shared -->
+          <g class="topo-node" data-node="shared" tabindex="0">
+            <rect class="node-box" x="200" y="258" width="190" height="62" rx="12" fill="#F6EDE0" stroke="#0E0B14" stroke-width="3"/>
+            <text x="212" y="280" fill="#171320" font-family="Nunito, sans-serif" font-size="12.5" font-weight="900">PACKAGES/SHARED</text>
+            <text x="212" y="297" fill="#484058" font-family="DM Sans, sans-serif" font-size="11">30 jeux, Bar, Zod, règles</text>
+            <text x="212" y="311" fill="#484058" font-family="JetBrains Mono, monospace" font-size="9.5">Compilé dans web &amp; server</text>
+          </g>
+
+          <!-- Node: Google OAuth -->
+          <g class="topo-node" data-node="google" tabindex="0">
+            <rect class="node-box" x="450" y="264" width="186" height="54" rx="12" fill="#241E35" stroke="#0E0B14" stroke-width="3"/>
+            <text x="462" y="286" fill="#C8BFDC" font-family="Nunito, sans-serif" font-size="12.5" font-weight="900">GOOGLE OAUTH (E02)</text>
+            <text x="462" y="303" fill="#C8BFDC" font-family="DM Sans, sans-serif" font-size="11">Optionnel · jamais bloquant</text>
+          </g>
+        </svg>
+      </div>
+
+      <aside class="inspector" id="nodeInspector" aria-live="polite"></aside>
+    </div>
+
+    <!-- RAM Scale visual -->
+    <div class="ram-bar-wrap">
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; align-items:center;">
+        <strong style="font-family:var(--font-display); font-size:14px; text-transform:uppercase;">Enveloppe mémoire sur Netcup (15 Go total · 0 Go swap)</strong>
+        <span class="pill pill-souka">Budget CDI : &le; 448 Mo (~8 % de la RAM libre)</span>
+      </div>
+      <div class="ram-track" role="img" aria-label="Répartition RAM Netcup : 9,6 Go utilisés par autres services, 448 Mo réservés max pour La Taverne, 5 Go de marge libre">
+        <div class="ram-seg" style="width:64%; background:#484058; color:#FDF7EC;">Autres stacks (~9,6 Go)</div>
+        <div class="ram-seg" style="width:4%; background:#FFB800; color:#161002;" title="cdi-app + cdi-db <= 448 Mo">CDI</div>
+        <div class="ram-seg" style="width:32%; background:#1B7A48; color:#fff;">Marge libre (~5 Go)</div>
+      </div>
+      <div class="ram-legend">
+        <span><i class="swatch" style="background:#484058"></i>Services existants Netcup (~9,6 Go utilisés)</span>
+        <span><i class="swatch" style="background:#FFB800"></i>La Taverne plafonnée : <code>cdi-app</code> &le; 256 Mo + <code>cdi-db</code> &le; 192 Mo</span>
+        <span><i class="swatch" style="background:#1B7A48"></i>Marge de sécurité restante (~5 Go)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: DECISIONS AD-1..AD-9 -->
+  <section id="decisions" class="box panel">
+    <div class="sec-head">
+      <h2>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+        Invariants et décisions architecturales (AD-1 &agrave; AD-9)
+      </h2>
+      <div class="filter-bar" id="adFilters" role="tablist" aria-label="Filtrer les décisions par épique"></div>
+    </div>
+    <div class="ad-grid" id="adGrid"></div>
+  </section>
+
+  <!-- SECTION 4: STACK & CONVENTIONS -->
+  <section id="stack" class="box panel">
+    <div class="sec-head">
+      <h2>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+        Stack vérifiée &amp; Conventions de cohérence
+      </h2>
+      <p>Toutes les versions ont été vérifiées sur le web en décembre 2026</p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Brique</th><th>Technologie</th><th>Version visée</th><th>Rôle</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Langage</strong></td><td>TypeScript</td><td><code>7.1.x</code></td><td>Langage unique client / serveur / partagé</td></tr>
+          <tr><td><strong>Runtime serveur</strong></td><td>Node.js (Active LTS)</td><td><code>26.x</code> (<code>node:26-alpine</code>)</td><td>Exécution <code>cdi-app</code> (EOL avril 2029)</td></tr>
+          <tr><td><strong>Monorepo</strong></td><td>pnpm (via Corepack)</td><td><code>12.x</code> (<code>12.30.x</code>)</td><td>Workspaces + <code>pnpm deploy</code> pour images Docker légères</td></tr>
+          <tr><td><strong>Build &amp; Front PWA</strong></td><td>Vite + React + Tailwind CSS</td><td>Vite <code>8.x</code> / React <code>19.3.x</code> / Tailwind <code>4.x</code></td><td>SPA mobile portrait + tokens <code>@theme</code></td></tr>
+          <tr><td><strong>PWA / Offline</strong></td><td><code>vite-plugin-pwa</code> (Workbox)</td><td><code>2.x</code></td><td>Manifeste, Service Worker, pré-cache <code>E01</code>/<code>E03</code></td></tr>
+          <tr><td><strong>Serveur HTTP</strong></td><td>Fastify</td><td><code>5.x</code> (<code>5.12.x</code>)</td><td>API REST, assets statiques PWA, logs Pino JSON</td></tr>
+          <tr><td><strong>Temps réel</strong></td><td>Socket.IO</td><td><code>4.8.x</code></td><td>Salons QR <em>Le 99</em>, reconnexion auto &lt; 5 s, rooms</td></tr>
+          <tr><td><strong>Auth optionnelle</strong></td><td>Better Auth</td><td><code>1.7.x</code></td><td>Compte email/mdp + Google OAuth (<code>E02</code>)</td></tr>
+          <tr><td><strong>ORM &amp; Validation</strong></td><td>Drizzle ORM + Zod</td><td>Drizzle <code>0.45.x</code> / Zod <code>4.6.x</code></td><td>Schémas SQL typés, migrations, validation frontières</td></tr>
+          <tr><td><strong>Base de données</strong></td><td>PostgreSQL</td><td><code>18-alpine</code></td><td>Stockage dédié <code>E02</code> (volume <code>/var/lib/postgresql</code>)</td></tr>
+          <tr><td><strong>Tests</strong></td><td>Vitest</td><td><code>5.1.x</code></td><td>Tests unitaires moteurs, catalogue et <code>rooms</code></td></tr>
+          <tr><td><strong>Reverse Proxy &amp; TLS</strong></td><td>Caddy (existant sur l'hôte)</td><td><code>2.11.x</code> (<code>caddy:latest</code>)</td><td>Terminaison TLS <code>cdi.bouletech.com</code> + proxy WS via <code>caddy_net</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Sujet</th><th>Convention liante</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Langue</strong></td><td>Interface, messages et docs en français ; identifiants code, routes, fichiers et tables en anglais (<code>snake_case</code> SQL, <code>camelCase</code> TS, <code>PascalCase</code> composants).</td></tr>
+          <tr><td><strong>Routage &amp; Portail 18+</strong></td><td>Routes SPA <code>/</code> et <code>/room/:code</code> avec fallback Fastify vers <code>index.html</code> hors <code>/api/*</code> et <code>/socket.io/*</code>. Le portail <code>18+</code> (<code>INV-6</code>, <code>ST-1</code>) mémorise l'accord localement et redirige vers <code>/room/:code</code> sans rescan.</td></tr>
+          <tr><td><strong>Cache HTTP</strong></td><td><code>/assets/*</code> en <code>public, max-age=31536000, immutable</code> ; <code>index.html</code>, <code>manifest.webmanifest</code> et <code>sw.js</code> en <code>no-cache</code>.</td></tr>
+          <tr><td><strong>Identifiants</strong></td><td><code>crypto.randomUUID()</code> (ou UUIDv7) pour les entités persistées ; codes <code>Salon QR</code> sur <code>4&ndash;6</code> caractères majuscules sans ambiguïté (<code>ABCDEFGHJKLMNPQRSTUVWXYZ23456789</code>).</td></tr>
+          <tr><td><strong>Dates &amp; durées</strong></td><td>ISO-8601 UTC (<code>timestamptz</code> en SQL, chaînes ISO en JSON) ; champs de durée suffixés <code>*_ms</code> ou <code>*_s</code>.</td></tr>
+          <tr><td><strong>Enveloppe d'erreur</strong></td><td><code>{ "error": { "code": "UPPER_SNAKE_CODE", "message": "Message court en français" } }</code> ; zéro stack trace ou code technique brut dans l'UI.</td></tr>
+          <tr><td><strong>Validation frontières</strong></td><td>Tous les payloads HTTP (<code>E02</code>, télémétrie) et événements Socket.IO (<code>E04</code>) validés par des schémas <code>Zod</code> de <code>packages/shared</code>.</td></tr>
+          <tr><td><strong>Config &amp; secrets</strong></td><td>Variables d'environnement validées au démarrage par <code>Zod</code> (arrêt immédiat si invalide) ; secrets dans <code>.env</code> hors git, <code>.env.example</code> versionné.</td></tr>
+          <tr><td><strong>Assets &amp; style UI</strong></td><td>100 % tokens <code>DESIGN.md</code> dans Tailwind <code>@theme</code>, icônes SVG <code>2.4px</code> sans emoji système, décor WebP local pré-caché.</td></tr>
+          <tr><td><strong>Tests minimums</strong></td><td>Suite <code>Vitest</code> obligatoire sur règles pures, recherche sans accents (<code>ST-2</code>), garde-fou <code>INV-7</code> (<code>AD-8</code>) et machine à états <em>Le 99</em> (<code>INV-4</code>, <code>INV-5</code>).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 5: STRUCTURE INITIALE, EXPLOITATION & ERD -->
+  <section id="exploitation" class="box panel">
+    <div class="sec-head">
+      <h2>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="6" rx="2"/><rect x="2" y="14" width="20" height="6" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg>
+        Structure initiale, Exploitation &amp; Entités clés
+      </h2>
+      <p>Déploiement direct Netcup, sauvegarde DB et modèle conceptuel</p>
+    </div>
+
+    <div class="two-col">
+      <div class="subcard">
+        <h3>Routage Caddy &amp; Déploiement direct</h3>
+        <pre>cdi.bouletech.com {
+    reverse_proxy cdi-app:3000
+}</pre>
+        <ul>
+          <li><strong>Rechargement :</strong> <code>docker exec caddy caddy reload --config /etc/caddy/Caddyfile</code>.</li>
+          <li><strong>Déploiement :</strong> <code>docker compose up -d --build</code> hors partie active (un redémarrage réinitialise les salons en mémoire) ; <code>git</code> sert de sauvegarde du code.</li>
+          <li><strong>Sauvegardes :</strong> <code>pg_dump</code> quotidien compressé (<code>gzip</code>) hors volume Docker avec rétention <strong>14 jours</strong>.</li>
+          <li><strong>Porte avant soirée test :</strong> build Docker vert, suite <code>Vitest</code> verte (<code>INV-4</code>, <code>INV-5</code>, <code>INV-7</code>), audit PWA hors-ligne et test réel sur 2+ mobiles en 4G sur <code>https://cdi.bouletech.com</code>.</li>
+        </ul>
+      </div>
+
+      <div class="subcard">
+        <h3>Arborescence monorepo cible</h3>
+        <pre>cdi/
+├── apps/
+│   ├── web/            # PWA Vite + React + Tailwind + Workbox
+│   └── server/         # Fastify + Better Auth + Socket.IO + static
+├── packages/
+│   └── shared/         # Catalogue 30 jeux + Bar, Zod, règles pures
+├── docker/
+│   └── Dockerfile      # Multi-stage Node 26 Alpine (pnpm deploy)
+├── docker-compose.yml  # cdi-app + cdi-db, caddy_net, mem_limit
+└── .env.example        # DB, Better Auth secret, Google OAuth (E02)</pre>
+      </div>
+    </div>
+
+    <div class="svg-frame">
+      <svg viewBox="0 0 680 185" width="100%" style="max-width:680px; height:auto;" role="img" aria-label="Modèle conceptuel des entités clés">
+        <g font-family="Nunito, sans-serif" font-weight="900" font-size="11.5">
+          <!-- Links -->
+          <line x1="114" y1="45" x2="210" y2="45" stroke="#C8BFDC" stroke-width="2.2"/>
+          <text x="135" y="37" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="9.5">1..N contient</text>
+
+          <line x1="64" y1="68" x2="64" y2="122" stroke="#C8BFDC" stroke-width="2.2"/>
+          <text x="72" y="100" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="9.5">1..N expose</text>
+
+          <line x1="305" y1="45" x2="405" y2="45" stroke="#FFB800" stroke-width="2.2"/>
+          <text x="320" y="37" fill="#FFB800" font-family="JetBrains Mono, monospace" font-size="9.5">1..N instancie</text>
+
+          <line x1="540" y1="45" x2="578" y2="45" stroke="#FFB800" stroke-width="2.2"/>
+          <text x="543" y="37" fill="#FFB800" font-family="JetBrains Mono, monospace" font-size="9">1..1</text>
+
+          <line x1="258" y1="68" x2="258" y2="122" stroke="#C8BFDC" stroke-width="2.2"/>
+          <text x="266" y="100" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="9.5">N..N favori</text>
+
+          <line x1="308" y1="145" x2="405" y2="145" stroke="#C8BFDC" stroke-width="2.2"/>
+          <text x="320" y="137" fill="#C8BFDC" font-family="JetBrains Mono, monospace" font-size="9.5">0..1 possède</text>
+
+          <line x1="472" y1="68" x2="472" y2="122" stroke="#FFB800" stroke-width="2.2"/>
+          <text x="480" y="100" fill="#FFB800" font-family="JetBrains Mono, monospace" font-size="9.5">N..N participe</text>
+
+          <!-- Entities -->
+          <rect x="14" y="22" width="100" height="46" rx="10" fill="#32294A" stroke="#0E0B14" stroke-width="2.5"/>
+          <text x="64" y="49" text-anchor="middle" fill="#FDF7EC">ZONE</text>
+
+          <rect x="14" y="122" width="100" height="46" rx="10" fill="#32294A" stroke="#0E0B14" stroke-width="2.5"/>
+          <text x="64" y="149" text-anchor="middle" fill="#C87624">RECETTE</text>
+
+          <rect x="210" y="22" width="96" height="46" rx="10" fill="#F6EDE0" stroke="#0E0B14" stroke-width="2.5"/>
+          <text x="258" y="49" text-anchor="middle" fill="#171320">JEU</text>
+
+          <rect x="210" y="122" width="98" height="46" rx="10" fill="#241E35" stroke="#0E0B14" stroke-width="2.5"/>
+          <text x="259" y="149" text-anchor="middle" fill="#FFB800">PROFIL</text>
+
+          <rect x="405" y="22" width="135" height="46" rx="10" fill="#241E35" stroke="#0E0B14" stroke-width="2.5"/>
+          <text x="472" y="49" text-anchor="middle" fill="#FFB800">SESSION_PARTIE</text>
+
+          <rect x="405" y="122" width="135" height="46" rx="10" fill="#241E35" stroke="#0E0B14" stroke-width="2.5"/>
+          <text x="472" y="149" text-anchor="middle" fill="#FDF7EC">JOUEUR</text>
+
+          <rect x="578" y="22" width="88" height="46" rx="10" fill="#1B5C3E" stroke="#0E0B14" stroke-width="2.5"/>
+          <text x="622" y="49" text-anchor="middle" fill="#FDF7EC">SALON_QR</text>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <!-- SECTION 6: INDEX DES CONTRATS & CARTE DES CAPACITES -->
+  <section id="contrats" class="box panel">
+    <div class="sec-head">
+      <h2>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg>
+        Index des contrats &amp; Carte des capacités
+      </h2>
+      <p>Pointeurs canoniques vers les schémas partagés et l'allocation par épique</p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Contrat</th><th>Statut</th><th>Épique</th><th>Chemin canonique prévu</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Catalogue statique (<code>Jeu</code>, <code>Difficulté</code>, <code>Zone</code>, <code>Recette</code>)</td><td><span class="pill pill-slate">À créer</span></td><td><code>E01</code></td><td><code>packages/shared/src/catalog/</code></td></tr>
+          <tr><td>Télémétrie OKR (<code>POST /api/telemetry</code>)</td><td><span class="pill pill-slate">À créer</span></td><td><code>E01</code></td><td><code>packages/shared/src/contracts/telemetry.ts</code></td></tr>
+          <tr><td>API Auth &amp; Profils (<code>/api/auth/*</code>, <code>/api/profile/*</code>)</td><td><span class="pill pill-slate">À créer</span></td><td><code>E02</code></td><td><code>packages/shared/src/contracts/profile.ts</code></td></tr>
+          <tr><td>Enregistrement de session de partie locale/multi</td><td><span class="pill pill-slate">À créer</span></td><td><code>E02</code> / <code>E03</code></td><td><code>packages/shared/src/contracts/session.ts</code></td></tr>
+          <tr><td>Protocole Socket.IO <code>Salon QR</code> &amp; <em>Le 99</em></td><td><span class="pill pill-slate">À créer</span></td><td><code>E04</code></td><td><code>packages/shared/src/contracts/le99.ts</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Épique / Capacité</th><th>Emplacement monorepo</th><th>Décisions directrices</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>E01 — Taverne 2.5D, 30 règles &amp; Le Bar</strong> (<code>CAP-1</code>, <code>CAP-2</code>)</td>
+            <td><code>apps/web/src/features/tavern</code>, <code>catalog</code>, <code>bar</code> + <code>packages/shared/src/catalog</code></td>
+            <td><code>AD-1</code>, <code>AD-2</code>, <code>AD-3</code>, <code>AD-8</code>, <code>AD-9</code></td>
+          </tr>
+          <tr>
+            <td><strong>E02 — Comptes optionnels, Personnage &amp; Historique</strong> (<code>CAP-3</code>)</td>
+            <td><code>apps/server/src/modules/auth-profiles</code> + <code>apps/web/src/features/profile</code> + <code>cdi-db</code></td>
+            <td><code>AD-1</code>, <code>AD-4</code>, <code>AD-7</code></td>
+          </tr>
+          <tr>
+            <td><strong>E03 — 6 jeux arbitrés sur 1 téléphone</strong> (<code>CAP-4</code>)</td>
+            <td><code>apps/web/src/features/local-games</code> + <code>packages/shared/src/games/</code></td>
+            <td><code>AD-3</code>, <code>AD-4</code>, <code>AD-9</code></td>
+          </tr>
+          <tr>
+            <td><strong>E04 — Salon multijoueur QR &amp; Le 99</strong> (<code>CAP-5</code>)</td>
+            <td><code>apps/server/src/modules/rooms</code> + <code>apps/web/src/features/le99</code> + <code>packages/shared/src/games/le99</code></td>
+            <td><code>AD-1</code>, <code>AD-2</code>, <code>AD-5</code>, <code>AD-6</code>, <code>AD-9</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 7: DECISIONS DIFFEREES & QUESTIONS OUVERTES -->
+  <section id="differe" class="box panel">
+    <div class="sec-head">
+      <h2>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB800" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+        Décisions explicitement différées &amp; Questions ouvertes
+      </h2>
+      <p>Ce qui reste volontairement hors de la colonne vertébrale pour éviter toute sur-conception</p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Sujet différé</th><th>Propriétaire</th><th>Déclencheur de révision</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Schéma exact des tables SQL (<code>users</code>, <code>profiles</code>, <code>favorites</code>, <code>game_sessions</code>) et migrations Drizzle</td><td><code>E02</code></td><td>Conception technique de <code>E02</code></td></tr>
+          <tr><td>Stockage des avatars caricaturés (assets statiques sélectionnables vs upload)</td><td><code>E02</code></td><td>Assets caricatures confirmés (<code>OQ-4</code>)</td></tr>
+          <tr><td>Machines à états UI et simulateurs des 6 jeux locaux (Kinito, Précho, Finito, Duels, Chiffou-doigts, Wizz)</td><td><code>E03</code></td><td>Conception technique / UX de <code>E03</code></td></tr>
+          <tr><td>Payload exact des événements Socket.IO <em>Le 99</em> et affichage/masquage du total cumulé (<code>OQ-3</code>)</td><td><code>E04</code></td><td>Inception de <code>E04</code></td></tr>
+          <tr><td><code>rate limiting</code> public et bascule <code>PUBLIC_RELEASE=true</code> (<code>INV-7</code>)</td><td>V2 publique</td><td>Après validation des soirées test entre amis</td></tr>
+          <tr><td>Branchement optionnel sur <code>postfix</code> existant pour emails de réinitialisation de mot de passe</td><td><code>E02</code> ou V2</td><td>Si la réinitialisation par email est demandée</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="felt-callout">
+      <strong style="font-family:var(--font-display); text-transform:uppercase; display:block; margin-bottom:6px;">Questions ouvertes &amp; prérequis à suivre</strong>
+      <ul style="padding-left:18px; display:flex; flex-direction:column; gap:5px;">
+        <li><strong>Identifiants Google OAuth (<code>E02</code>) :</strong> créer le client OAuth Google pour <code>https://cdi.bouletech.com</code> et remplir <code>.env</code> au démarrage de <code>E02</code> — propriétaire : créateur.</li>
+        <li><strong>Questions produit héritées du PRD :</strong> recettes du Bar (<code>OQ-1</code> avant <code>E01</code>), 3 fiches Discord à clarifier (<code>OQ-2</code> pendant <code>E01</code>), affichage ou masquage du total <em>Le 99</em> (<code>OQ-3</code> à l'inception de <code>E04</code>) et accords caricatures (<code>OQ-4</code> avant assets finaux <code>E01</code>).</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    Projection interactive autonome de <a href="arch-spine-appli-jeux-soiree.md">arch-spine-appli-jeux-soiree.md</a> · En cas d'écart, le document Markdown canonique fait foi.
+  </footer>
+</div>
+
+<script>
+const NODES = {
+  web: {
+    title: "apps/web · Client PWA statique",
+    badge: "E01 · E03 · UI E02/E04",
+    points: [
+      "SPA Vite 8 + React 19 + Tailwind v4 pré-cachée par vite-plugin-pwa (Workbox).",
+      "Embarque les 30 fiches de jeux, les recettes du Bar, la Taverne WebP locale et les 6 moteurs locaux.",
+      "Fonctionne 100 % hors-ligne pour E01 et E03 (OKR-1 <= 15 s, <= 8 s en cache).",
+      "Gère le portail 18+ (ST-1) avec conservation de la route /room/:code sans rescan QR."
+    ]
+  },
+  caddy: {
+    title: "Caddy · Reverse Proxy existant",
+    badge: "Réutilisé · Ports 80/443",
+    points: [
+      "Conteneur caddy:latest déjà actif sur l'hôte Netcup et le réseau Docker caddy_net.",
+      "Route https://cdi.bouletech.com vers cdi-app:3000 via /home/boule/docker/caddy/Caddyfile.",
+      "Assure HTTPS automatique (requis pour Service Worker et caméra QR) et proxy wss:// natif.",
+      "Zéro port publié sur l'hôte par la stack cdi : le pare-feu UFW reste 100 % intact."
+    ]
+  },
+  app: {
+    title: "cdi-app · Monolithe modulaire Node 26",
+    badge: "Plafond RAM <= 256 Mo",
+    points: [
+      "Fastify 5 sert les assets statiques PWA, l'API /api/* et Socket.IO /socket.io/ sur une origine unique.",
+      "Module auth-profiles (E02) : Better Auth (email/mdp + Google OAuth), profils, favoris, historique.",
+      "Module rooms (E04) : état autoritatif en mémoire des salons QR (TTL 30 min / 2 h max), projection privée par joueur (INV-4) et reconnexion < 5 s (INV-5).",
+      "Module telemetry : POST /api/telemetry journalisé en JSON vers stdout Docker avec rotation."
+    ]
+  },
+  db: {
+    title: "cdi-db · PostgreSQL 18 Alpine dédié",
+    badge: "Plafond RAM <= 192 Mo · Isolé",
+    points: [
+      "Confiné au réseau Docker interne cdi_internal (internal: true), inaccessible depuis l'extérieur.",
+      "Volume monté sur /var/lib/postgresql (layout officiel PG 18+).",
+      "Persiste uniquement E02 (comptes Better Auth, profils, favoris, historique de parties) via Drizzle ORM.",
+      "Sauvegardé par pg_dump quotidien compressé hors volume Docker (rétention 14 jours)."
+    ]
+  },
+  shared: {
+    title: "packages/shared · Noyau TypeScript",
+    badge: "Zéro dépendance inversée",
+    points: [
+      "Propriétaire du catalogue statique typé (30 jeux, variantes Souka/India/Nico, recettes du Bar).",
+      "Porte le marqueur publicSafe vérifié par test Vitest avant bascule PUBLIC_RELEASE=true (INV-7).",
+      "Centralise les schémas Zod partagés (HTTP et événements Socket.IO) et les règles pures du 99.",
+      "Compilé dans apps/web et apps/server ; jamais l'inverse."
+    ]
+  },
+  google: {
+    title: "Google OAuth · Couture externe (E02)",
+    badge: "100 % optionnel",
+    points: [
+      "Déclenché uniquement à la demande depuis le tiroir Profil (Better Auth).",
+      "Ne bloque jamais les joueurs invités (INV-2) ; repli 1 tap vers Invité si OAuth échoue.",
+      "Client OAuth à créer pour https://cdi.bouletech.com lors du démarrage de E02."
+    ]
+  }
+};
+
+const ADS = [
+  { id: "AD-1", title: "Monolithe modulaire TypeScript sur origine unique", binds: ["all"], tag: "all",
+    prevents: "Erreurs CORS, duplication des règles de jeu entre client et serveur, multiplication de conteneurs Docker.",
+    rule: "cdi-app sert les fichiers statiques de apps/web, l'API /api/* et Socket.IO /socket.io/ sous l'origine unique https://cdi.bouletech.com.",
+    why: "Supprime le CORS, simplifie les cookies HttpOnly de Better Auth et tient OKR-1 <= 15 s sur une seule connexion TLS." },
+  { id: "AD-2", title: "Réutilisation de Caddy sur caddy_net sans port hôte", binds: ["all"], tag: "ADOPTED · all",
+    prevents: "Contournement de UFW par les règles iptables de Docker et conflits sur les ports 80/443.",
+    rule: "Aucun conteneur cdi ne déclare de directive ports: sur l'hôte. Seul cdi-app rejoint caddy_net, tandis que cdi-db reste confiné sur cdi_internal (internal: true).",
+    why: "Maintient UFW intact et fournit HTTPS automatique (Service Worker, caméra QR) ainsi que wss:// via Caddy." },
+  { id: "AD-3", title: "Catalogue statique embarqué et cache PWA offline-first", binds: ["E01", "E03"], tag: "E01 · E03",
+    prevents: "Écrans blancs en 4G instable (ST-3) et appels base de données pour lire des règles.",
+    rule: "apps/web embarque dans son bundle pré-caché (vite-plugin-pwa) les 30 jeux, les recettes du Bar, la Taverne WebP locale et les 6 moteurs locaux (E03). Aucune requête réseau n'est requise pour E01 ou E03.",
+    why: "Assure OKR-1 <= 15 s (<= 8 s en cache) et l'accès 1 tap (INV-3) même hors-ligne." },
+  { id: "AD-4", title: "Identité optionnelle additive sans mur de connexion", binds: ["E01", "E02", "E03", "E04"], tag: "E01..E04",
+    prevents: "Abandon sur écran de login (contre-métrique OKR-1/OKR-4) et blocage des joueurs invités (INV-2).",
+    rule: "apps/web et cdi-app acceptent un Joueur guest identifié par un jeton client éphémère sur tous les jeux locaux et Salon QR. Better Auth reste déclenché uniquement depuis le tiroir Profil.",
+    why: "Respecte INV-1 et INV-2 tout en permettant l'adoption du compte optionnel (OKR-4)." },
+  { id: "AD-5", title: "État de salon autoritatif en mémoire et projection privée", binds: ["E04"], tag: "E04 · INV-4",
+    prevents: "Fuite réseau des cartes privées (INV-4), triche client et fuite mémoire dans cdi-app.",
+    rule: "Le module rooms maintient l'état des Salon QR en mémoire dans cdi-app avec expiration après 30 min d'inactivité (ou 2 h max). Le serveur valide chaque coup et émet à chaque socket uniquement sa propre main privée et l'état public.",
+    why: "Garantit structurellement INV-4, borne l'empreinte RAM et alimente l'état Salon expiré (ST-4)." },
+  { id: "AD-6", title: "Reconnexion salon QR par jeton persisté et secours hôte à 25 s", binds: ["E04"], tag: "E04 · INV-5",
+    prevents: "Perte de main ou de tour sur coupure 4G (INV-5) et blocage de la table (OKR-3).",
+    rule: "Le module rooms délivre un reconnectToken stocké en localStorage et conserve main et tour pendant 120 s sur coupure réseau. Le client réattache la session en < 5 s sans rescan QR ; l'hôte reçoit Passer son tour et Retirer après 25 s.",
+    why: "Satisfait INV-5, OKR-3 >= 95 % et le contrat ST-4." },
+  { id: "AD-7", title: "Base PostgreSQL 18 Alpine dédiée et sauvegardée", binds: ["E02", "E04"], tag: "E02 · E04",
+    prevents: "Couplage de disponibilité avec les autres projets du Netcup et compilation C++ native fragile dans Docker.",
+    rule: "cdi-db exécute postgres:18-alpine sur le volume /var/lib/postgresql, accédé exclusivement par cdi-app via Drizzle ORM sur cdi_internal. Un pg_dump quotidien compressé sauvegarde la base hors volume Docker avec rétention 14 jours.",
+    why: "Isole totalement La Taverne, offre une compatibilité native Drizzle/Better Auth et prépare l'ouverture publique V2." },
+  { id: "AD-8", title: "Garde-fou automatisé d'anonymisation avant ouverture publique", binds: ["E01"], tag: "E01 · INV-7",
+    prevents: "Exposition accidentelle de noms ou prénoms civils du Discord lors d'un passage public.",
+    rule: "Chaque fiche de packages/shared/src/catalog/ porte un booléen publicSafe. Un test Vitest bloque le build lorsque PUBLIC_RELEASE=true et qu'une fiche non anonymisée subsiste.",
+    why: "Rend INV-7 vérifiable automatiquement au build." },
+  { id: "AD-9", title: "Plafonds mémoire Docker et télémétrie OKR structurée", binds: ["all"], tag: "all · OKR",
+    prevents: "Saturation RAM sur l'hôte Netcup (0 swap) et absence de mesure terrain des OKR-1 à OKR-4.",
+    rule: "docker-compose.yml borne la mémoire à 256 Mo pour cdi-app et 192 Mo pour cdi-db avec rotation json-file. apps/web envoie les événements OKR à POST /api/telemetry via navigator.sendBeacon (ignoré hors-ligne), journalisés en JSON anonymisé par cdi-app.",
+    why: "Protège les autres services du Netcup et permet le débrief chiffré après soirée test." }
+];
+
+function selectNode(key) {
+  document.querySelectorAll(".topo-node").forEach(n => n.classList.toggle("selected", n.dataset.node === key));
+  const d = NODES[key];
+  document.getElementById("nodeInspector").innerHTML = `
+    <span class="pill pill-dark" style="align-self:flex-start">${d.badge}</span>
+    <h3>${d.title}</h3>
+    <ul>${d.points.map(p => `<li>${p}</li>`).join("")}</ul>
+  `;
+}
+
+document.querySelectorAll(".topo-node").forEach(n => {
+  n.addEventListener("click", () => selectNode(n.dataset.node));
+  n.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectNode(n.dataset.node); } });
+});
+selectNode("app");
+
+const FILTERS = ["Tous", "E01", "E02", "E03", "E04"];
+let activeFilter = "Tous";
+
+function renderADs() {
+  document.getElementById("adFilters").innerHTML = FILTERS.map(f =>
+    `<button class="btn ${activeFilter === f ? "active" : ""}" onclick="setAdFilter('${f}')">${f}</button>`
+  ).join("");
+
+  document.getElementById("adGrid").innerHTML = ADS.map(a => {
+    const show = activeFilter === "Tous" || a.binds.includes("all") || a.binds.includes(activeFilter);
+    return `
+      <article class="ad-card" ${show ? "" : "hidden"}>
+        <div class="ad-top">
+          <h3>${a.id} — ${a.title}</h3>
+          <span class="pill pill-dark">${a.tag}</span>
+        </div>
+        <p class="ad-row"><strong>Prevents :</strong>${a.prevents}</p>
+        <p class="ad-row"><strong>Rule :</strong>${a.rule}</p>
+        <p class="ad-why"><strong>Why :</strong> ${a.why}</p>
+      </article>`;
+  }).join("");
+}
+
+function setAdFilter(f) { activeFilter = f; renderADs(); }
+renderADs();
+</script>
+</body>
+</html>

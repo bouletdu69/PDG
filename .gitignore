@@ -1,0 +1,38 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret*
+
+# Local sensitive data & scratch drafts (INV-7)
+_bmad-output/backup-discord-jeux.md
+_bmad-output/**/.working/
+*blacklist*
+civil-names*
+
+# Node / pnpm / TypeScript / Vite
+node_modules/
+.pnpm-store/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+.cache/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS & editors
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json

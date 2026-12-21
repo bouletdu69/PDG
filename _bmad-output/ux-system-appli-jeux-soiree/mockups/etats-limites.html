@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>La Taverne — 5 États Limites Verrouillés (EXPERIENCE.md)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { overscroll-behavior: contain; }
+  :root {
+    --ink-outline: #0E0B14;
+    --surface-night: #181423;
+    --surface-slate: #241E35;
+    --surface-slate-hi: #32294A;
+    --surface-paper: #F6EDE0;
+    --surface-felt: #1B5C3E;
+    --ink-light: #FDF7EC;
+    --ink-muted: #C8BFDC;
+    --ink-paper: #171320;
+    --ink-paper-soft: #484058;
+    --ink-on-amber: #161002;
+    --primary-amber: #FFB800;
+    --accent-copper: #C87624;
+    --diff-souka: #1B7A48;
+    --diff-india: #E08E1B;
+    --diff-nico: #C92434;
+    --font-display: "Nunito", "Trebuchet MS", system-ui, sans-serif;
+    --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  body {
+    font-family: var(--font-body);
+    background: #100D18;
+    color: var(--ink-light);
+    min-height: 100vh;
+    padding: 18px 14px 40px;
+    display: flex; flex-direction: column; align-items: center; gap: 18px;
+  }
+  header {
+    width: 100%; max-width: 1020px;
+    background: var(--surface-slate);
+    border: 3px solid var(--ink-outline);
+    box-shadow: 0 5px 0 var(--ink-outline);
+    border-radius: 16px;
+    padding: 14px 18px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  header h1 { font-family: var(--font-display); font-size: 18px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.02em; }
+  header p { font-size: 13px; color: var(--ink-muted); margin-top: 2px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab {
+    min-height: 44px; padding: 8px 12px;
+    background: var(--surface-slate-hi); color: var(--ink-light);
+    border: 2.5px solid var(--ink-outline); box-shadow: 0 4px 0 var(--ink-outline);
+    border-radius: 12px;
+    font-family: var(--font-display); font-size: 12px; font-weight: 900; text-transform: uppercase;
+    cursor: pointer; touch-action: manipulation;
+    transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+  }
+  .tab.active { background: var(--primary-amber); color: var(--ink-on-amber); }
+  .tab:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink-outline); }
+  .tab:focus-visible, .btn:focus-visible, .chip:focus-visible, .search-input:focus-visible, .clear-x:focus-visible {
+    outline: 3px solid var(--primary-amber); outline-offset: 2px;
+  }
+
+  .stage {
+    width: 100%; max-width: 1020px;
+    display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 24px; align-items: start;
+  }
+  @media (max-width: 860px) { .stage { grid-template-columns: minmax(0, 390px); justify-content: center; } }
+
+  .phone {
+    width: 390px; max-width: 100%; height: 740px;
+    background: var(--surface-night);
+    border: 6px solid var(--surface-slate);
+    border-radius: 34px;
+    box-shadow: 0 28px 70px rgba(0,0,0,0.75), 0 0 0 2px var(--ink-outline);
+    overflow: hidden; position: relative;
+    display: flex; flex-direction: column;
+    user-select: none;
+  }
+  .statusbar {
+    height: 32px; padding: 0 20px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--ink-muted);
+    background: rgba(14,11,20,0.45);
+  }
+  .screen {
+    flex: 1; padding: 14px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 12px; position: relative;
+  }
+
+  .card-panel {
+    background: var(--surface-slate);
+    border: 3px solid var(--ink-outline); box-shadow: 0 6px 0 var(--ink-outline);
+    border-radius: 22px; padding: 18px 16px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .badge-18 {
+    align-self: flex-start;
+    background: var(--diff-nico); color: #fff;
+    border: 2.5px solid var(--ink-outline); border-radius: 8px;
+    padding: 4px 10px;
+    font-family: var(--font-display); font-size: 13px; font-weight: 900; letter-spacing: 0.04em;
+  }
+  .h2 { font-family: var(--font-display); font-size: 20px; font-weight: 900; line-height: 1.2; text-transform: uppercase; }
+  .muted { font-size: 14px; color: var(--ink-muted); line-height: 1.46; }
+
+  .btn {
+    width: 100%; min-height: 50px; padding: 10px 14px;
+    border: 3px solid var(--ink-outline); box-shadow: 0 5px 0 var(--ink-outline);
+    border-radius: 14px;
+    font-family: var(--font-display); font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.03em;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    cursor: pointer; touch-action: manipulation;
+    transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink-outline); }
+  .btn-primary { background: var(--primary-amber); color: var(--ink-on-amber); }
+  .btn-slate { background: var(--surface-slate-hi); color: var(--ink-light); }
+  .btn-danger { background: var(--diff-nico); color: #fff; }
+  .btn-souka { background: var(--diff-souka); color: #fff; }
+
+  .banner {
+    background: var(--surface-slate-hi);
+    border: 2.5px solid var(--ink-outline); box-shadow: 0 4px 0 var(--ink-outline);
+    border-radius: 12px; padding: 10px 12px;
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13.5px; font-weight: 600; line-height: 1.35;
+  }
+  .dot {
+    width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+    border: 2px solid var(--ink-outline);
+  }
+  .dot-warn { background: var(--diff-india); }
+  .dot-ok { background: var(--diff-souka); }
+  .dot-err { background: var(--diff-nico); }
+
+  .search-box { display: flex; gap: 8px; align-items: center; }
+  .search-input {
+    flex: 1; height: 48px; padding: 0 12px;
+    background: var(--surface-night); color: var(--ink-light);
+    border: 2.5px solid var(--ink-outline); border-radius: 12px;
+    font-family: var(--font-body); font-size: 15px; font-weight: 500;
+  }
+  .clear-x {
+    width: 48px; height: 48px; flex-shrink: 0;
+    background: var(--diff-nico); color: #fff;
+    border: 2.5px solid var(--ink-outline); box-shadow: 0 4px 0 var(--ink-outline);
+    border-radius: 12px; cursor: pointer; display: grid; place-items: center;
+  }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    min-height: 38px; padding: 6px 11px;
+    background: var(--surface-slate-hi); color: var(--ink-light);
+    border: 2px solid var(--ink-outline); box-shadow: 0 3px 0 var(--ink-outline);
+    border-radius: 10px; font-family: var(--font-display); font-size: 11.5px; font-weight: 900; text-transform: uppercase;
+    cursor: pointer;
+  }
+  .chip.active { background: var(--primary-amber); color: var(--ink-on-amber); }
+
+  .game-card {
+    background: var(--surface-paper); color: var(--ink-paper);
+    border: 2.5px solid var(--ink-outline); box-shadow: 0 4px 0 var(--ink-outline);
+    border-radius: 14px; padding: 12px 14px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .game-card strong { font-family: var(--font-display); font-size: 16px; font-weight: 900; text-transform: uppercase; display: block; }
+  .game-card small { font-size: 13px; color: var(--ink-paper-soft); display: block; margin-top: 2px; }
+  .pill {
+    background: var(--surface-night); color: var(--primary-amber);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-transform: uppercase;
+    padding: 5px 8px; border-radius: 8px; white-space: nowrap;
+  }
+
+  .felt-tray {
+    background-color: var(--surface-felt);
+    background-image:
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0 2px, transparent 2px 6px),
+      repeating-linear-gradient(-45deg, rgba(0,0,0,0.09) 0 2px, transparent 2px 6px);
+    border: 3px solid var(--ink-outline); box-shadow: 0 5px 0 var(--ink-outline);
+    border-radius: 16px; padding: 16px 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .fan { display: flex; justify-content: center; padding: 6px 0; }
+  .pcard {
+    width: 68px; height: 96px; border-radius: 10px;
+    background: var(--surface-paper); color: var(--ink-paper);
+    border: 2.5px solid var(--ink-outline); box-shadow: 0 4px 0 var(--ink-outline);
+    padding: 7px; margin: 0 -5px;
+    font-family: var(--font-display); font-weight: 900; font-size: 18px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .pcard.red { color: var(--diff-nico); }
+  .pcard.back {
+    background: repeating-linear-gradient(45deg, #241E35, #241E35 5px, #32294A 5px, #32294A 10px);
+    color: transparent; position: relative;
+  }
+  .pcard.back::after {
+    content: "99"; position: absolute; inset: 0; display: grid; place-items: center;
+    color: var(--primary-amber); font-size: 18px; font-weight: 900;
+  }
+  .peek { touch-action: none; }
+
+  .spec {
+    background: var(--surface-slate);
+    border: 3px solid var(--ink-outline); box-shadow: 0 5px 0 var(--ink-outline);
+    border-radius: 18px; padding: 20px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .spec h2 { font-family: var(--font-display); font-size: 19px; font-weight: 900; color: var(--primary-amber); text-transform: uppercase; }
+  .spec ul { padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; line-height: 1.48; }
+  .tag-ok {
+    display: inline-block; background: var(--diff-souka); color: #fff;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    padding: 2px 7px; border-radius: 6px; border: 1.5px solid var(--ink-outline);
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>La Taverne — 5 États Limites (EXPERIENCE.md)</h1>
+    <p>Référence interactive des 5 états critiques verrouillés (`ST-1` à `ST-5`). En cas d'écart, DESIGN.md et EXPERIENCE.md font foi.</p>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+
+<main class="stage">
+  <section class="phone">
+    <div class="statusbar">
+      <span>00:34</span>
+      <span id="netStat">4G · En ligne</span>
+    </div>
+    <div class="screen" id="screen"></div>
+  </section>
+  <aside class="spec" id="spec"></aside>
+</main>
+
+<script>
+const ICO = {
+  eye: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  eyeOff: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-4.3 4.9"/><path d="M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10.4 10.4 0 0 0 5.4-1.5"/></svg>`,
+  x: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>`,
+  wifiOff: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.8a10 10 0 0 1 5.2-2.6"/><path d="M12 20h.01"/></svg>`,
+  qr: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>`,
+  search: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`
+};
+
+const TABS = [
+  { id: "gate18", label: "1. Portail 18+" },
+  { id: "empty", label: "2. Recherche vide" },
+  { id: "offline", label: "3. 4G Hors-ligne" },
+  { id: "qr", label: "4. Reconnexion QR" },
+  { id: "hand", label: "5. Main masquée" }
+];
+
+let state = {
+  tab: "gate18",
+  gateStep: "ask",
+  q: "prechot",
+  filter: "canape",
+  offline: true,
+  qrPhase: "reconnecting",
+  peeking: false
+};
+
+const GAMES = [
+  { name: "Précho", zone: "table", mode: "1 tel", desc: "2 capsules + 0/1/2 dés" },
+  { name: "Le 99", zone: "table", mode: "Multi QR", desc: "4 cartes privées · Roi=70, Dame=sens" },
+  { name: "Kinito", zone: "table", mode: "1 tel", desc: "2 dés + gobelet caché" },
+  { name: "Wizz Wazz Wouzz", zone: "canape", mode: "1 tel", desc: "Réflexes oraux sans matériel" }
+];
+
+function norm(s) {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+
+function renderTabs() {
+  document.getElementById("tabs").innerHTML = TABS.map(t =>
+    `<button class="tab ${state.tab === t.id ? "active" : ""}" onclick="setTab('${t.id}')">${t.label}</button>`
+  ).join("");
+}
+
+function setTab(id) {
+  state.tab = id;
+  state.peeking = false;
+  render();
+}
+
+function render() {
+  renderTabs();
+  const net = document.getElementById("netStat");
+  const screen = document.getElementById("screen");
+  const spec = document.getElementById("spec");
+
+  net.textContent = (state.tab === "offline" && state.offline) || (state.tab === "qr" && state.qrPhase !== "ok")
+    ? "Hors-ligne" : "4G · En ligne";
+
+  if (state.tab === "gate18") {
+    if (state.gateStep === "ask") {
+      screen.innerHTML = `
+        <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="card-panel" role="dialog" aria-modal="true">
+            <span class="badge-18">18+ · MAJEURS UNIQUEMENT</span>
+            <h2 class="h2">Bienvenue à La Taverne</h2>
+            <p class="muted">Jeux d'alcool entre amis au ton assumé. L'abus d'alcool est dangereux pour la santé, à consommer avec modération.</p>
+            <button class="btn btn-primary" onclick="state.gateStep='ok'; render()">J'ai 18 ans — Entrer</button>
+            <button class="btn btn-slate" onclick="state.gateStep='minor'; render()">J'ai moins de 18 ans</button>
+          </div>
+        </div>`;
+    } else if (state.gateStep === "minor") {
+      screen.innerHTML = `
+        <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="card-panel">
+            <span class="badge-18">ACCÈS REFUSÉ</span>
+            <h2 class="h2">Réservé aux majeurs</h2>
+            <p class="muted">La Taverne n'est pas accessible aux moins de 18 ans.</p>
+            <button class="btn btn-slate" onclick="state.gateStep='ask'; render()">Revenir (démo)</button>
+          </div>
+        </div>`;
+    } else {
+      screen.innerHTML = `
+        <div class="banner" aria-live="polite"><span class="dot dot-ok"></span><span>Majorité mémorisée sur cet appareil · Entrée directe (0 s) aux prochaines soirées.</span></div>
+        <div class="card-panel">
+          <h2 class="h2">Salon QR ou Taverne ouvert</h2>
+          <p class="muted">Si un pote arrive en scannant le QR code du 99, il passe ce portail une fois puis entre directement dans le salon sans rescanner.</p>
+          <button class="btn btn-slate" onclick="state.gateStep='ask'; render()">Réinitialiser la démo 18+</button>
+        </div>`;
+    }
+    spec.innerHTML = `
+      <h2>ST-1 — Portail majeur 18+ (INV-6)</h2>
+      <ul>
+        <li>Bloquant avant la 1re session : aucune fermeture par tap extérieur ni touche Retour.</li>
+        <li>Ton court et sobre, sans pavé juridique.</li>
+        <li><span class="tag-ok">RETENU</span> Mémorisé en local par appareil pour tenir <strong>OKR-1 ≤ 15 s</strong> aux soirées suivantes.</li>
+        <li>Si ouvert via scan QR (Le 99), redirige directement vers le salon après validation sans rescanner.</li>
+      </ul>`;
+    return;
+  }
+
+  if (state.tab === "empty") {
+    const allMatches = GAMES.filter(g => norm(g.name).includes(norm(state.q)) || norm(g.desc).includes(norm(state.q)));
+    const filtered = allMatches.filter(g => state.filter === "all" || g.zone === state.filter);
+    screen.innerHTML = `
+      <div class="search-box">
+        <input class="search-input" value="${state.q}" oninput="state.q=this.value; render()" placeholder="Chercher un jeu..." aria-label="Chercher un jeu" />
+        ${state.q ? `<button class="clear-x" onclick="state.q=''; render()" aria-label="Effacer">${ICO.x}</button>` : ""}
+      </div>
+      <div class="chips">
+        <button class="chip ${state.filter==='all'?'active':''}" onclick="state.filter='all'; render()">Tous (30)</button>
+        <button class="chip ${state.filter==='table'?'active':''}" onclick="state.filter='table'; render()">Table</button>
+        <button class="chip ${state.filter==='canape'?'active':''}" onclick="state.filter='canape'; render()">Canapé</button>
+      </div>
+      ${filtered.length ? filtered.map(g => `
+        <div class="game-card">
+          <div><strong>${g.name}</strong><small>${g.desc}</small></div>
+          <span class="pill">${g.mode}</span>
+        </div>`).join("") : `
+        <div class="card-panel" style="align-items:center; text-align:center; margin-top:8px;">
+          <div style="color:var(--primary-amber)">${ICO.search}</div>
+          <h2 class="h2" style="font-size:17px">Aucun jeu pour « ${state.q} »</h2>
+          <p class="muted">${state.filter !== 'all' && allMatches.length
+            ? `Ce filtre limite la liste, mais ${allMatches.length} jeu(x) correspondent ailleurs.`
+            : "Vérifie l'orthographe ou reviens à la liste complète."}</p>
+          ${state.filter !== 'all' ? `<button class="btn btn-primary" onclick="state.filter='all'; render()">Chercher dans les 30 jeux</button>` : ""}
+          <button class="btn btn-slate" onclick="state.q=''; state.filter='all'; render()">Effacer et voir les 30 jeux</button>
+        </div>`}`;
+    spec.innerHTML = `
+      <h2>ST-2 — Recherche vide catalogue</h2>
+      <ul>
+        <li>Recherche instantanée insensible aux accents et à la casse (essayez de taper <code>precho</code>).</li>
+        <li>Si un filtre actif cache un jeu trouvé ailleurs, propose en 1 tap <strong>Chercher dans les 30 jeux</strong>.</li>
+        <li>Zéro écran blanc, récupération toujours possible en 1 tap.</li>
+      </ul>`;
+    return;
+  }
+
+  if (state.tab === "offline") {
+    screen.innerHTML = `
+      <div class="banner" aria-live="polite">
+        <span class="dot ${state.offline ? 'dot-warn' : 'dot-ok'}"></span>
+        <span>${state.offline ? "Hors-ligne · Les 30 règles, Le Bar et les jeux locaux restent prêts." : "4G revenue · Salons QR et compte disponibles."}</span>
+      </div>
+      <div class="game-card">
+        <div><strong>Kinito (1 tel)</strong><small>Cache PWA actif · Jouable sans réseau</small></div>
+        <span class="pill">Prêt</span>
+      </div>
+      <div class="game-card">
+        <div><strong>Le Bar · Recettes</strong><small>Ardoise lisible même en sous-sol</small></div>
+        <span class="pill">Prêt</span>
+      </div>
+      <div class="card-panel">
+        <h2 class="h2" style="font-size:17px">Le 99 · Salon Multi QR</h2>
+        <p class="muted">${state.offline
+          ? "4G requise pour créer ou rejoindre un salon QR. Les 6 jeux locaux restent ouverts."
+          : "Réseau actif : tu peux lancer un salon QR immédiatement."}</p>
+        <button class="btn ${state.offline ? 'btn-slate' : 'btn-primary'}" onclick="state.offline=!state.offline; render()">
+          ${state.offline ? `${ICO.wifiOff} Simuler retour 4G` : `${ICO.qr} Créer un salon QR`}
+        </button>
+      </div>`;
+    spec.innerHTML = `
+      <h2>ST-3 — 4G instable & Hors-ligne PWA</h2>
+      <ul>
+        <li><strong>Cache-first local :</strong> Taverne WebP, 30 fiches, Le Bar et 6 jeux locaux (E03) fonctionnent sans réseau.</li>
+        <li>Pastille discrète <code>{colors.diff-india}</code> non bloquante en usage local.</li>
+        <li>Actions réseau (salon QR, connexion compte) dégradées proprement avec réactivation auto au retour 4G.</li>
+      </ul>`;
+    return;
+  }
+
+  if (state.tab === "qr") {
+    screen.innerHTML = `
+      <div class="banner" aria-live="polite">
+        <span class="dot ${state.qrPhase === 'ok' ? 'dot-ok' : 'dot-warn'}"></span>
+        <span>${state.qrPhase === 'reconnecting'
+          ? "Connexion perdue — Reconnexion en cours… Ta main reste gardée."
+          : state.qrPhase === 'hostRescue'
+          ? "Vue Hôte · Sam se reconnecte depuis 25 s…"
+          : "Reconnecté en 2,4 s · Main et tour restaurés."}</span>
+      </div>
+      <div class="felt-tray">
+        <div class="fan">
+          <div class="pcard back" style="transform:rotate(-8deg)"></div>
+          <div class="pcard back" style="transform:rotate(-2deg) translateY(-4px)"></div>
+          <div class="pcard back" style="transform:rotate(4deg) translateY(-4px)"></div>
+          <div class="pcard back" style="transform:rotate(10deg)"></div>
+        </div>
+        <p class="muted" style="color:#E8F7EE; text-align:center;">
+          ${state.qrPhase === 'ok' ? "Main privée restaurée (face cachée par sécurité)." : "Cartes re-masquées automatiquement pendant la coupure (INV-4)."}
+        </p>
+      </div>
+      ${state.qrPhase === 'hostRescue' ? `
+        <div class="card-panel">
+          <h2 class="h2" style="font-size:16px">Secours Hôte (tour bloqué)</h2>
+          <p class="muted">Sam n'est pas revenu après 25 s. Choisis si tu veux débloquer la table :</p>
+          <button class="btn btn-primary" onclick="state.qrPhase='ok'; render()">Passer le tour de Sam</button>
+          <button class="btn btn-danger" onclick="state.qrPhase='ok'; render()">Retirer Sam du salon</button>
+        </div>` : ""}
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <button class="btn btn-slate" onclick="state.qrPhase='reconnecting'; render()">Vue coupure</button>
+        <button class="btn btn-slate" onclick="state.qrPhase='hostRescue'; render()">Secours 25 s</button>
+      </div>
+      <button class="btn btn-souka" onclick="state.qrPhase='ok'; render()">Simuler reconnexion (&lt; 5 s)</button>`;
+    spec.innerHTML = `
+      <h2>ST-4 — Reconnexion salon QR (INV-5 / OKR-3)</h2>
+      <ul>
+        <li>Jeton de salon persisté localement → reconnexion automatique sans rescanner le QR code (cible <strong>&lt; 5 s</strong>).</li>
+        <li>Le serveur garde la main et le tour pendant la coupure ; les cartes privées sont re-masquées automatiquement.</li>
+        <li><span class="tag-ok">RETENU</span> Après <strong>25 s</strong> d'absence au tour d'un joueur, l'hôte dispose de <em>Passer son tour</em> ou <em>Retirer du salon</em>.</li>
+      </ul>`;
+    return;
+  }
+
+  screen.innerHTML = `
+    <div class="banner" aria-live="polite">
+      <span class="dot ${state.peeking ? 'dot-warn' : 'dot-ok'}"></span>
+      <span>${state.peeking ? "Main visible — Relâche dès que tu as vu tes cartes !" : "Main protégée · Face cachée au repos (INV-4)."}</span>
+    </div>
+    <div class="felt-tray">
+      <div class="fan">
+        <div class="pcard ${state.peeking ? '' : 'back'}" style="transform:rotate(-9deg)"><span>R♠</span><small style="font-size:10px">=70</small></div>
+        <div class="pcard red ${state.peeking ? '' : 'back'}" style="transform:rotate(-3deg) translateY(-4px)"><span>D♥</span><small style="font-size:10px">SENS</small></div>
+        <div class="pcard red ${state.peeking ? '' : 'back'}" style="transform:rotate(4deg) translateY(-4px)"><span>V♦</span><small style="font-size:10px">±10</small></div>
+        <div class="pcard ${state.peeking ? '' : 'back'}" style="transform:rotate(10deg)"><span>A♣</span><small style="font-size:10px">+1</small></div>
+      </div>
+      <p class="muted" style="color:#E8F7EE; text-align:center; font-size:13px;">
+        Règles réelles Discord : Roi = 70 · Dame = change de sens · Valet = ±10 · As = 1.
+      </p>
+      <button class="btn peek ${state.peeking ? 'btn-primary' : 'btn-slate'}" id="peekBtn">
+        ${state.peeking ? `${ICO.eyeOff} Relâche pour cacher` : `${ICO.eye} Maintenir pour voir la main`}
+      </button>
+    </div>`;
+  const pb = document.getElementById("peekBtn");
+  const hide = () => { if (state.peeking) { state.peeking = false; render(); } };
+  pb.addEventListener("pointerdown", (e) => { e.preventDefault(); state.peeking = true; render(); });
+  window.addEventListener("pointerup", hide, { once: true });
+  window.addEventListener("pointercancel", hide, { once: true });
+  window.addEventListener("blur", hide, { once: true });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) hide(); }, { once: true });
+
+  spec.innerHTML = `
+    <h2>ST-5 — Main masquée anti-regard (INV-4)</h2>
+    <ul>
+      <li><strong>Face cachée par défaut</strong> au repos, après chaque pose et après toute coupure réseau.</li>
+      <li>Appui continu (<code>pointerdown</code>) avec <code>touch-action: none</code> (bloque le menu contextuel mobile).</li>
+      <li>Re-masquage garanti <strong>&lt; 100 ms</strong> sur <code>pointerup</code>, <code>pointercancel</code>, <code>blur</code> et changement d'onglet.</li>
+      <li><span class="tag-ok">RETENU</span> Pas de mode « garder ouvert » en V1 + confirmation volontaire avant pose de carte.</li>
+    </ul>`;
+}
+
+render();
+</script>
+</body>
+</html>

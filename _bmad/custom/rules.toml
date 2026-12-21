@@ -1,0 +1,19 @@
+[[rules]]
+id = "french-agents"
+match = "bmad-agent-*"
+surface = "agent"
+
+[rules.agent]
+persistent_facts = [
+  "Toutes les conversations, questions, propositions, revues et documents/artefacts produits doivent être intégralement rédigés en français (les identifiants techniques, chemins de fichiers, commandes et clés de config restent tels quels).",
+]
+
+[[rules]]
+id = "french-workflows"
+match = ["bmad-[!a]*", "bmad-advanced-*"]
+surface = "workflow"
+
+[rules.workflow]
+persistent_facts = [
+  "Toutes les conversations, questions, propositions, revues et documents/artefacts produits doivent être intégralement rédigés en français (les identifiants techniques, chemins de fichiers, commandes et clés de config restent tels quels).",
+]

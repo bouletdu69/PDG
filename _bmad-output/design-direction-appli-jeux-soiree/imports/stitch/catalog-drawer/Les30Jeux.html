@@ -1,0 +1,171 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Les 30 Jeux — La Taverne</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#181423',
+        'on-background': '#FDF7EC',
+        'surface': '#241E35',
+        'on-surface': '#FDF7EC',
+        'on-surface-muted': '#C8BFDC',
+        'surface-header': '#32294A',
+        'on-surface-header': '#FDF7EC',
+        'ink': '#0E0B14',
+        'paper': '#F6EDE0',
+        'on-paper': '#171320',
+        'primary': '#FFB800',
+        'on-primary': '#161002',
+        'felt': '#1B5C3E',
+        'on-felt': '#FDF7EC',
+        'copper': '#C87624',
+        'on-copper': '#161002',
+        'souka': '#1B7A48',
+        'on-souka': '#FFFFFF',
+        'india': '#E08E1B',
+        'on-india': '#161002',
+        'nico': '#C92434',
+        'on-nico': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '22px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+      },
+      fontFamily: {
+        'headline': ['"Nunito"', 'sans-serif'],
+        'title': ['"Nunito"', 'sans-serif'],
+        'body': ['"DM Sans"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '900' }],
+        'headline-md': ['22px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '800' }],
+        'headline-sm': ['18px', { lineHeight: '22px', fontWeight: '800' }],
+        'title-md': ['16px', { lineHeight: '20px', fontWeight: '800' }],
+        'body-md': ['15px', { lineHeight: '22px', fontWeight: '500' }],
+        'body-sm': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-lg': ['15px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '900' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '700' }],
+      },
+      transitionDuration: { 'press': '80ms', 'drawer-enter': '220ms' },
+      transitionDelay: { 'press': '0ms', 'drawer-enter': '0ms' },
+      transitionTimingFunction: { 'press': 'ease-out', 'drawer-enter': 'cubic-bezier(0.2, 0, 0, 1)' },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&amp;display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    .cel-drawer { border-top: 3px solid #0E0B14; border-left: 3px solid #0E0B14; border-right: 3px solid #0E0B14; }
+    .cel-btn { border: 3px solid #0E0B14; box-shadow: 0 4px 0 #0E0B14; transition: transform 80ms ease-out, box-shadow 80ms ease-out; }
+    .cel-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #0E0B14; }
+    .cel-chip { border: 2.5px solid #0E0B14; box-shadow: 0 3px 0 #0E0B14; transition: transform 80ms ease-out, box-shadow 80ms ease-out; }
+    .cel-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 #0E0B14; }
+    .cel-card-press { border: 3px solid #0E0B14; box-shadow: 0 4px 0 #0E0B14; transition: transform 80ms ease-out, box-shadow 80ms ease-out; }
+    .cel-card-press:active { transform: translateY(3px); box-shadow: 0 1px 0 #0E0B14; }
+    .cel-input { border: 2.5px solid #0E0B14; box-shadow: inset 0 3px 0 rgba(14, 11, 20, 0.35); }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="relative w-full max-w-[390px] mx-auto min-h-[884px] overflow-hidden bg-background flex flex-col justify-end" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="absolute inset-0 z-0 pointer-events-none">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrDDHgou9m6SP1_tXDm_00asChz0oFQhAScdf497lvRUvkWyeDotu83_IpAiumqfrfN0w5_faCVFIjVCDPX2GingiLH-JNv7oS7dRBBoDbKZ_qBWPa5dA4CHjhJuYD6fX1ofUjyuARTrRC7tJYNbDg7-TlFA22w4QaqchpSgyyUgwyLwNAO9Rh0VD_nqgfb-40cRIknFVPDXlnHnDmj1o_9ewgz-tgzQhjGYO0CSf0L5qF7s-CbF5BHA" alt="Arrière-plan de la taverne assombrie" class="w-full h-full object-cover object-center opacity-35">
+      <div class="absolute inset-0 bg-background opacity-70"></div>
+    </div>
+    <header class="relative z-10 px-4 pt-4 pb-3 flex items-center justify-between opacity-65">
+      <div class="bg-surface-header text-on-surface-header rounded-md px-3 py-1.5 border-2 border-ink flex items-center gap-2">
+        <span class="px-1.5 py-0.5 rounded-sm bg-nico text-on-nico font-label text-label-sm">18+</span>
+        <span class="font-headline text-title-md uppercase">LA TAVERNE</span>
+      </div>
+    </header>
+    <section aria-label="Catalogue des 30 jeux" class="relative z-20 flex-1 bg-surface cel-drawer rounded-t-lg px-4 pt-3 pb-6 flex flex-col gap-3.5">
+      <div class="w-12 h-1.5 rounded-full bg-surface-header mx-auto border border-ink"></div>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-md bg-primary text-on-primary border-2 border-ink flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="14" height="14" x="5" y="5" rx="3"></rect><path d="M9.5 9.5h.01"></path><path d="M14.5 9.5h.01"></path><path d="M12 12h.01"></path><path d="M9.5 14.5h.01"></path><path d="M14.5 14.5h.01"></path>
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-headline text-headline-md text-on-surface uppercase">LES 30 JEUX</h1>
+            <p class="font-label text-label-sm text-on-surface-muted">ACCÈS RAPIDE · SANS COMPTE</p>
+          </div>
+        </div>
+        <a href="../home-hub/LaTaverneHub.html" aria-label="Fermer le catalogue" class="cel-btn w-12 h-12 rounded-md bg-nico text-on-nico inline-flex items-center justify-center shrink-0 cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </a>
+      </div>
+      <label class="relative flex items-center w-full">
+        <span class="sr-only font-label text-label-md">Chercher un jeu</span>
+        <span aria-hidden="true" class="absolute left-3.5 text-on-surface-muted pointer-events-none">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+        </span>
+        <input id="game-search" type="search" placeholder="Chercher un jeu..." class="cel-input min-h-[48px] w-full rounded-md bg-background text-on-background placeholder:text-on-surface-muted pl-11 pr-4 py-2.5 font-body text-body-md focus:outline-none focus:ring-2 focus:ring-primary">
+      </label>
+      <div class="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="tablist" aria-label="Filtrer les jeux">
+        <button type="button" data-filter="all" aria-pressed="true" class="filter-chip cel-chip shrink-0 min-h-[48px] px-4 py-2 rounded-full bg-primary text-on-primary font-label uppercase inline-flex items-center justify-center cursor-pointer"><span class="text-label-md">TOUS (30)</span></button>
+        <button type="button" data-filter="tel" aria-pressed="false" class="filter-chip cel-chip shrink-0 min-h-[48px] px-4 py-2 rounded-full bg-surface-header text-on-surface-header font-label uppercase inline-flex items-center justify-center cursor-pointer"><span class="text-label-md">SUR TEL (7)</span></button>
+        <button type="button" data-filter="table" aria-pressed="false" class="filter-chip cel-chip shrink-0 min-h-[48px] px-4 py-2 rounded-full bg-surface-header text-on-surface-header font-label uppercase inline-flex items-center justify-center cursor-pointer"><span class="text-label-md">TABLE</span></button>
+        <button type="button" data-filter="canape" aria-pressed="false" class="filter-chip cel-chip shrink-0 min-h-[48px] px-4 py-2 rounded-full bg-surface-header text-on-surface-header font-label uppercase inline-flex items-center justify-center cursor-pointer"><span class="text-label-md">CANAPÉ</span></button>
+      </div>
+      <main id="games-list" class="flex flex-col gap-2.5 overflow-y-auto">
+        <a href="../game-sheet-le-99/Le99GameSheet.html" data-tags="tel table" data-name="le 99" class="game-card cel-card-press w-full min-h-[68px] rounded-md bg-paper text-on-paper p-3.5 flex items-center justify-between gap-3 cursor-pointer"><div class="flex flex-col gap-0.5"><h2 class="font-headline text-title-md text-on-paper">Le 99</h2><p class="font-body text-body-sm text-on-paper">Cartes &amp; calcul rapide · 2–8 joueurs</p></div><span class="shrink-0 px-2.5 py-1 rounded-sm bg-surface-header text-on-surface-header font-label text-label-sm uppercase border-2 border-ink">MULTI QR</span></a>
+        <a href="../game-sheet-le-99/Le99GameSheet.html" data-tags="table" data-name="kinito" class="game-card cel-card-press w-full min-h-[68px] rounded-md bg-paper text-on-paper p-3.5 flex items-center justify-between gap-3 cursor-pointer"><div class="flex flex-col gap-0.5"><h2 class="font-headline text-title-md text-on-paper">Kinito</h2><p class="font-body text-body-sm text-on-paper">Dés cachés &amp; bluff · 3+ joueurs</p></div><span class="shrink-0 px-2.5 py-1 rounded-sm bg-surface-header text-on-surface-header font-label text-label-sm uppercase border-2 border-ink">RÈGLES</span></a>
+        <a href="../game-sheet-le-99/Le99GameSheet.html" data-tags="tel canape" data-name="précho precho" class="game-card cel-card-press w-full min-h-[68px] rounded-md bg-paper text-on-paper p-3.5 flex items-center justify-between gap-3 cursor-pointer"><div class="flex flex-col gap-0.5"><h2 class="font-headline text-title-md text-on-paper">Précho</h2><p class="font-body text-body-sm text-on-paper">Questions piquantes · 2–10 joueurs</p></div><span class="shrink-0 px-2.5 py-1 rounded-sm bg-surface-header text-on-surface-header font-label text-label-sm uppercase border-2 border-ink">1 TEL</span></a>
+        <a href="../game-sheet-le-99/Le99GameSheet.html" data-tags="tel table" data-name="finito" class="game-card cel-card-press w-full min-h-[68px] rounded-md bg-paper text-on-paper p-3.5 flex items-center justify-between gap-3 cursor-pointer"><div class="flex flex-col gap-0.5"><h2 class="font-headline text-title-md text-on-paper">Finito</h2><p class="font-body text-body-sm text-on-paper">Élimination rapide · 2–6 joueurs</p></div><span class="shrink-0 px-2.5 py-1 rounded-sm bg-surface-header text-on-surface-header font-label text-label-sm uppercase border-2 border-ink">MULTI QR</span></a>
+        <a href="../game-sheet-le-99/Le99GameSheet.html" data-tags="tel canape" data-name="jeu des duels" class="game-card cel-card-press w-full min-h-[68px] rounded-md bg-paper text-on-paper p-3.5 flex items-center justify-between gap-3 cursor-pointer"><div class="flex flex-col gap-0.5"><h2 class="font-headline text-title-md text-on-paper">Jeu des duels</h2><p class="font-body text-body-sm text-on-paper">Face-à-face chrono · 4–12 joueurs</p></div><span class="shrink-0 px-2.5 py-1 rounded-sm bg-surface-header text-on-surface-header font-label text-label-sm uppercase border-2 border-ink">1 TEL</span></a>
+        <a href="../game-sheet-le-99/Le99GameSheet.html" data-tags="canape" data-name="wizz wazz wouzz" class="game-card cel-card-press w-full min-h-[68px] rounded-md bg-paper text-on-paper p-3.5 flex items-center justify-between gap-3 cursor-pointer"><div class="flex flex-col gap-0.5"><h2 class="font-headline text-title-md text-on-paper">Wizz Wazz Wouzz</h2><p class="font-body text-body-sm text-on-paper">Réflexes &amp; sens inversé · 4+ joueurs</p></div><span class="shrink-0 px-2.5 py-1 rounded-sm bg-surface-header text-on-surface-header font-label text-label-sm uppercase border-2 border-ink">RÈGLES</span></a>
+        <a href="../game-sheet-le-99/Le99GameSheet.html" data-tags="table" data-name="la fleure fleur" class="game-card cel-card-press w-full min-h-[68px] rounded-md bg-paper text-on-paper p-3.5 flex items-center justify-between gap-3 cursor-pointer"><div class="flex flex-col gap-0.5"><h2 class="font-headline text-title-md text-on-paper">La fleure</h2><p class="font-body text-body-sm text-on-paper">Cercle de cartes · 3–8 joueurs</p></div><span class="shrink-0 px-2.5 py-1 rounded-sm bg-surface-header text-on-surface-header font-label text-label-sm uppercase border-2 border-ink">RÈGLES</span></a>
+      </main>
+    </section>
+  </div>
+  <script>
+    (function () {
+      const searchInput = document.getElementById('game-search');
+      const chips = document.querySelectorAll('.filter-chip');
+      const cards = document.querySelectorAll('.game-card');
+      let activeFilter = 'all';
+      function applyFilters() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        cards.forEach((card) => {
+          const name = card.getAttribute('data-name') || '';
+          const tags = card.getAttribute('data-tags') || '';
+          card.hidden = !((!query || name.includes(query)) && (activeFilter === 'all' || tags.split(' ').includes(activeFilter)));
+        });
+      }
+      chips.forEach((chip) => chip.addEventListener('click', () => {
+        activeFilter = chip.getAttribute('data-filter') || 'all';
+        chips.forEach((c) => {
+          const s = c === chip;
+          c.setAttribute('aria-pressed', s ? 'true' : 'false');
+          c.classList.toggle('bg-primary', s); c.classList.toggle('text-on-primary', s);
+          c.classList.toggle('bg-surface-header', !s); c.classList.toggle('text-on-surface-header', !s);
+        });
+        applyFilters();
+      }));
+      searchInput.addEventListener('input', applyFilters);
+    })();
+  </script>
+</body></html>
