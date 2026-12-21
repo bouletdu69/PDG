@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell.js';
 import { AgeGate } from './features/gate/AgeGate.js';
 import {
@@ -10,12 +10,21 @@ import {
 } from './features/gate/ageGateState.js';
 import { formatAppRoute, parseAppRoute, type AppRoute } from './lib/routeParser.js';
 import { safeStorage } from './lib/storage.js';
+import { recordSessionStart } from './lib/telemetry.js';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(() => parseAppRoute(window.location.pathname));
   const [gateState, setGateState] = useState<AgeGateState>(() =>
     getInitialAgeGateState(safeStorage),
   );
+  const sessionLoggedRef = useRef(false);
+
+  // OKR-1: record session_start once on initial app open (including AgeGate on cold visits).
+  useEffect(() => {
+    if (sessionLoggedRef.current) return;
+    sessionLoggedRef.current = true;
+    recordSessionStart();
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => {

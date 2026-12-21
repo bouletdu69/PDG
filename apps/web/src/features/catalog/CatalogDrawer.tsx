@@ -56,6 +56,7 @@ export function CatalogDrawer({
 
   const handleClearSearch = () => {
     onQueryChange('');
+    searchInputRef.current?.focus();
   };
 
   return (
@@ -105,7 +106,7 @@ export function CatalogDrawer({
               type="button"
               aria-pressed={active}
               onClick={() => onFilterChange(chip.id)}
-              className={`cel-press inline-flex min-h-[44px] cursor-pointer items-center rounded-[12px] border-[2.5px] border-ink-outline px-3 font-display text-[12px] font-black tracking-[0.02em] uppercase tabular-nums shadow-[0_3px_0_#0e0b14] ${
+              className={`cel-press inline-flex min-h-[48px] cursor-pointer items-center rounded-[12px] border-[2.5px] border-ink-outline px-3 font-display text-[12px] font-black tracking-[0.02em] uppercase tabular-nums shadow-[0_3px_0_#0e0b14] ${
                 active
                   ? 'bg-primary-amber text-ink-on-amber'
                   : 'bg-surface-slate-hi text-ink-light'
@@ -192,6 +193,7 @@ export function CatalogDrawer({
               if (emptyState.kind !== 'filtered_bounce') {
                 onFilterChange('all');
               }
+              searchInputRef.current?.focus();
             }}
             className={`cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[14px] px-4 font-display text-[14px] font-extrabold tracking-[0.02em] uppercase ${
               emptyState.kind === 'filtered_bounce'

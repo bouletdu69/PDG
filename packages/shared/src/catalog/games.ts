@@ -727,7 +727,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
           'Aligne les 4 valets au départ et place 5 cartes cachées sur le côté pour marquer les paliers.',
           'Chaque joueur parie un nombre de gorgées sur le valet de son choix.',
           'Retourne la pioche carte par carte : le valet de la même couleur avance d’un palier.',
-          'Quand tous les valets ont dépassé une carte palier cachée, retourne-la : son signe fait avancer d’une case le valet correspondant.',
+          'Dès qu’un valet atteint une carte palier cachée, retourne-la : son signe fait avancer d’une case le valet correspondant.',
           'À l’arrivée, les perdants boivent leurs gorgées pariées et le gagnant distribue les siennes.',
         ],
       },

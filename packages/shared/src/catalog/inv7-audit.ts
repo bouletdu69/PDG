@@ -45,9 +45,11 @@ function containsNormalizedPhrase(haystack: string, needle: string): boolean {
     return true;
   }
   const compactNeedle = needle.replace(/ /g, '');
-  if (compactNeedle.length >= 5) {
-    const compactHaystack = haystack.replace(/ /g, '');
-    return compactHaystack.includes(compactNeedle);
+  if (compactNeedle.length >= 4) {
+    if (needle.includes(' ')) {
+      return haystack.replace(/ /g, '').includes(compactNeedle);
+    }
+    return haystack.split(' ').some((token) => token.includes(compactNeedle));
   }
   return false;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CATALOG_GAMES,
   CATALOG_RECIPES,
@@ -13,7 +13,7 @@ import { findGameById } from '../features/catalog/catalogViewState.js';
 import { TavernScene } from '../features/tavern/TavernScene.js';
 import type { AppRoute } from '../lib/routeParser.js';
 import type { TavernZoneId } from '../lib/sceneProjection.js';
-import { recordGameLaunch, recordSessionStart } from '../lib/telemetry.js';
+import { recordGameLaunch } from '../lib/telemetry.js';
 import {
   ArrowLeftIcon,
   BeerIcon,
@@ -39,7 +39,7 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [restoreFocusGameId, setRestoreFocusGameId] = useState<string | null>(null);
   const [viewportMetrics, setViewportMetrics] = useState<{
-    maxHeight: number;
+    vvHeight: number;
     bottomOffset: number;
   } | null>(null);
 
@@ -47,26 +47,24 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const wasDrawerOpenRef = useRef(false);
-  const sessionLoggedRef = useRef(false);
 
   const { totalCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
 
-  // OKR-1: record session_start once when the shell mounts after 18+ verification.
-  useEffect(() => {
-    if (sessionLoggedRef.current) return;
-    sessionLoggedRef.current = true;
-    recordSessionStart();
+  const closeDrawer = useCallback(() => {
+    setActiveDrawer(null);
+    setSelectedGameId(null);
+    setRestoreFocusGameId(null);
   }, []);
 
-  // Track mobile virtual keyboard height and offset so drawer stays above the keyboard on iOS Safari.
+  // Track mobile virtual keyboard height and offset so drawer stays inside visualViewport.
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
     const syncViewport = () => {
       const bottomOffset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       setViewportMetrics({
-        maxHeight: Math.max(260, Math.floor(vv.height - 28)),
+        vvHeight: Math.floor(vv.height),
         bottomOffset,
       });
     };
@@ -100,8 +98,7 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setActiveDrawer(null);
-        setSelectedGameId(null);
+        closeDrawer();
         return;
       }
       if (event.key === 'Tab' && drawerRef.current) {
@@ -126,13 +123,7 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDrawer]);
-
-  const closeDrawer = () => {
-    setActiveDrawer(null);
-    setSelectedGameId(null);
-    setRestoreFocusGameId(null);
-  };
+  }, [activeDrawer, closeDrawer]);
 
   const openCatalog = (filter: CatalogFilter) => {
     setSelectedGameId(null);
@@ -192,11 +183,14 @@ export function AppShell({ route, onNavigateHome, onNavigateRoom }: AppShellProp
 
   const isRoomRoute = route.kind === 'room';
   const maxDrawerHeightStyle = viewportMetrics
-    ? `min(84dvh, ${viewportMetrics.maxHeight}px)`
+    ? viewportMetrics.bottomOffset > 0
+      ? `${Math.max(120, viewportMetrics.vvHeight - 24)}px`
+      : `min(84dvh, calc(${Math.max(120, viewportMetrics.vvHeight)}px - max(14px, env(safe-area-inset-bottom)) - 14px))`
     : '84dvh';
-  const drawerBottomStyle = viewportMetrics && viewportMetrics.bottomOffset > 0
-    ? `calc(max(14px, env(safe-area-inset-bottom)) + ${viewportMetrics.bottomOffset}px)`
-    : 'max(14px, env(safe-area-inset-bottom))';
+  const drawerBottomStyle =
+    viewportMetrics && viewportMetrics.bottomOffset > 0
+      ? `${viewportMetrics.bottomOffset + 12}px`
+      : 'max(14px, env(safe-area-inset-bottom))';
 
   return (
     <div className="flex min-h-[100dvh] w-full justify-center bg-surface-night">

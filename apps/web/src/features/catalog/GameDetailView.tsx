@@ -5,7 +5,6 @@ import {
   getGameZoneLabel,
   getVariantLabel,
   getVariantShortLabel,
-  normalizeJoinCodeInput,
   type DifficultyLevel,
   type GameEntry,
 } from '@cdi/shared/catalog';
@@ -109,7 +108,7 @@ export function GameDetailView({
       {/* Variant selector or Règle unique badge */}
       {isSingleVariant ? (
         <div className="flex items-center gap-2">
-          <span className="rounded-[12px] border-[2.5px] border-ink-outline bg-surface-slate-hi px-3 py-1.5 font-display text-[13px] font-black tracking-[0.03em] text-primary-amber uppercase shadow-[0_3px_0_#0e0b14]">
+          <span className="rounded-[12px] border-[2.5px] border-ink-outline bg-surface-slate-hi px-3 py-1.5 font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber uppercase shadow-[0_3px_0_#0e0b14]">
             Règle unique
           </span>
         </div>
@@ -179,7 +178,11 @@ export function GameDetailView({
                   autoComplete="off"
                   value={joinCode}
                   onChange={(event) => {
-                    setJoinCode(normalizeJoinCodeInput(event.target.value));
+                    const sanitized = event.target.value
+                      .toUpperCase()
+                      .replace(/[^A-Z0-9]/g, '')
+                      .slice(0, 6);
+                    setJoinCode(sanitized);
                     if (joinError) setJoinError(null);
                   }}
                   placeholder="Ex. K9PX"

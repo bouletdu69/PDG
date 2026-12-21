@@ -172,6 +172,21 @@ describe('INV-7 public release guardrail (E01-REQ-12, E01-REQ-12.1)', () => {
     );
     expect(recipeViolation.ok).toBe(false);
     expect(recipeViolation.violations.some((v) => v.entityType === 'recipe')).toBe(true);
+
+    const shortGluedViolation = auditCatalogForPublicRelease(
+      [createCleanGame({ slug: 'jeutoto' })],
+      [],
+      ['toto'],
+    );
+    expect(shortGluedViolation.ok).toBe(false);
+    expect(shortGluedViolation.violations.some((v) => v.field === 'slug')).toBe(true);
+
+    const crossWordSafe = auditCatalogForPublicRelease(
+      [createCleanGame({ shortDescription: 'Un bon atout pour gagner.' })],
+      [],
+      ['onatou'],
+    );
+    expect(crossWordSafe.ok).toBe(true);
   });
 
   it('passes cleanly on the real catalog against a purely fictional blacklist file', () => {

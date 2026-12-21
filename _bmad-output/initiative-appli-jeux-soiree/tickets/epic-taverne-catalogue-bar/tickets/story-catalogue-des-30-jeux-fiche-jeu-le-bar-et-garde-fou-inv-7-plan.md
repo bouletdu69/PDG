@@ -12,7 +12,7 @@ review: quick
 review_source: pinned
 lenses_ran: ["quick"]
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - "_bmad-output/ux-system-appli-jeux-soiree/DESIGN.md"
   - "_bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md"
@@ -127,6 +127,20 @@ deferred: []
   - `[low]` `[patch]` `packages/shared/src/catalog/games.ts:439-440` (`E01-REQ-07`) — 2 pénalités de pioche de *Dutch* (`souka`) omises — corrigé : phrase ajoutée dans `games.ts`.
   - `[medium]` `[patch]` `packages/shared/src/catalog/inv7-audit.ts:38-59` & `inv7.test.ts:8-27` (`E01-REQ-12 / 12.1`) — tableau `blacklistTerms` vide accepté silencieusement et termes collés sans séparateur non détectés — corrigé : `auditCatalogForPublicRelease` lève en fail-closed si liste vide, détection compactée ajoutée pour les termes `>= 5` caractères, et divergence volontaire `readBlacklistFile` hors `packages/shared/src/` consignée dans `Code Map` et `Implementation Notes`.
 
+### 2026-12-22 — Follow-up review pass
+- verdicts: 10 findings — high 0, medium 5, low 5, false 0, maybe-false 0
+- findings:
+  - `[medium]` `[patch]` `apps/web/src/components/AppShell.tsx:67-71, 194-199, 203, 348-352` (`DESIGN.md` / `EXPERIENCE.md` `visualViewport`) — addition de `env(safe-area-inset-bottom)` au-dessus du clavier virtuel et plancher `260px` provoquant un débordement haut dans `h-[100dvh] overflow-hidden` — corrigé : `bottomOffset + 12px` et `maxHeight = max(120, vvHeight - 24)px` quand `bottomOffset > 0`, et borne `calc(vvHeight - max(14px, env(safe-area-inset-bottom)) - 14px)` sinon.
+  - `[low]` `[patch]` `apps/web/src/features/catalog/CatalogDrawer.tsx:57-59, 82-91, 188-203` (`E01-REQ-08`, `E01-REQ-09`) — effacer la recherche via `×` ou `Effacer la recherche` démontait le bouton sans restaurer le focus sur le champ de recherche — corrigé : `searchInputRef.current?.focus()` appelé dans les deux gestionnaires.
+  - `[low]` `[patch]` `apps/web/src/features/catalog/CatalogDrawer.tsx:108` (`DESIGN.md` cibles tactiles) — filtres `Tous`, `Sur tel`, `Table`, `Canapé` à `min-h-[44px]` au lieu du plancher `48px` — corrigé : passés à `min-h-[48px]`.
+  - `[medium]` `[patch]` `apps/web/src/features/catalog/GameDetailView.tsx:181-184, 196-203` & `packages/shared/src/catalog/search.ts:129-136` (`E01-REQ-10.2`) — `normalizeJoinCodeInput` dans `onChange` supprimait silencieusement `I`, `O`, `0`, `1`, rendant le message d'erreur explicite inatteignable pour des caractères interdits seuls — corrigé : `onChange` filtre uniquement en `[A-Z0-9]` (max 6) afin que `parseJoinCodeSubmission` affiche l'alerte explicite à la soumission ; import inutilisé retiré.
+  - `[medium]` `[patch]` `packages/shared/src/catalog/inv7-audit.ts:47-52` (`E01-REQ-12 / 12.1`, `INV-7`, `AD-8`) — détection compactée ignorait les termes de 4 caractères collés (ex. `jeutoto`) et pouvait matcher à cheval entre deux mots séparés — corrigé : seuil abaissé à `>= 4`, correspondance compactée limitée au token unique pour les termes simples et sur la chaîne compactée uniquement pour les termes multi-mots ; deux assertions ajoutées dans `inv7.test.ts`.
+  - `[medium]` `[patch]` `packages/shared/src/catalog/games.ts:730` (`E01-REQ-07`) — règle `souka` de *Jeu des chevaux* divergeait de `_bmad-output/backup-discord-jeux.md:460` (« quand tous les valets ont dépassé » vs « dès qu'un valet atteint ») — corrigé : aligné sur la source Discord.
+  - `[medium]` `[patch]` `apps/web/src/App.tsx:57-75` & `apps/web/src/components/AppShell.tsx:55-60` (`OKR-1`, `E01-REQ-13`) — `recordSessionStart()` ne se déclenchait qu'au montage d'`AppShell` (après `AgeGate`), excluant le temps sur le portail `18+` lors d'une première visite — corrigé : déplacé au montage d'`App` (avec `useRef(false)` anti-doublon StrictMode).
+  - `[low]` `[patch]` `apps/web/src/components/AppShell.tsx:101-106` vs `131-135` — la touche `Escape` dupliquait la fermeture sans réinitialiser `restoreFocusGameId` — corrigé : `closeDrawer` mémoïsé via `useCallback` et réutilisé par `handleKeyDown`.
+  - `[low]` `[patch]` `apps/web/src/features/catalog/GameDetailView.tsx:112` (`DESIGN.md` typographie) — badge `Règle unique` en `font-display text-[13px]` hors échelle — corrigé : aligné sur `font-mono text-[12px] font-bold tracking-[0.3px]`.
+  - `[low]` `[reject]` `story-catalogue-des-30-jeux-fiche-jeu-le-bar-et-garde-fou-inv-7-plan.md:82-83, 111-116, 128` — écarts mineurs de documentation dans le plan (doublon `index.test.ts`, libellé `readBlacklistFile` vs `loadBlacklistFailClosed`) — rejeté conformément à `step-04-review.md` : constat documentaire sur le plan sans défaut dans le code.
+
 ## Design Notes
 
 - **Enums canoniques vs `1.1` :** `1.1` utilisait `table`/`canape` et `local_phone`/`multi_qr`/`rules_only` en squelette vide ; `1.2` aligne `packages/shared/src/catalog/types.ts` sur les noms normatifs du PRD et du ticket (`table_de_jeu`/`scene_canape`, `souka`/`india`/`nico`/`unique`, `regles`/`jouable_local`/`jouable_multi`).
@@ -163,13 +177,15 @@ deferred: []
   - `apps/web/src/features/bar/BarDrawer.tsx` — État vide exact « L'ardoise du Bar arrive bientôt. » sans recette fictive.
   - `apps/web/src/components/AppShell.tsx`, `apps/web/src/App.tsx` — Câblage tiroir unique, `visualViewport` (`maxHeight` + `bottomOffset`), `onNavigateRoom`, `session_start`/`game_launch`.
   - `apps/web/src/styles/index.css` — Masquage du bouton natif `::-webkit-search-cancel-button`.
-- **Bilan revue (`quick`, 10 constats)** : `patched`: 10 (`high`: 1, `medium`: 5, `low`: 4) | `deferred`: 0 | `rejected`: 0.
-- **Follow-up review recommendation** : `true` — Un constat `high` (retrait des vrais noms dans `inv7.test.ts`) et cinq `medium` ont été patchés ; une passe de revue de suivi courte sur le diff final (`inv7.test.ts` / `inv7-audit.ts`, offset `visualViewport`, restauration focus) est recommandée avant merge.
-- **Vérifications exécutées** :
-  - `pnpm build` → code `0` (`@cdi/shared`, `@cdi/server`, `@cdi/web`, `dist/assets/index-CMtNlVPL.js` `298.39 kB` / `89.47 kB` gzip, `dist/sw.js` `25 entries / 675.93 KiB`).
+- **Bilan revue (`quick`, passe initiale)** : `patched`: 10 (`high`: 1, `medium`: 5, `low`: 4) | `deferred`: 0 | `rejected`: 0.
+- **Bilan revue de suivi (`quick`, `followup_pass: true`, 10 constats)** : `patched`: 9 (`high`: 0, `medium`: 5, `low`: 4) | `deferred`: 0 | `rejected`: 1 (écarts mineurs de doc dans le plan, sans défaut code).
+- **Follow-up review recommendation** : `false` — Aucun constat `high` patché sur cette passe de suivi (`high`: 0, `medium`: 5, `low`: 4) ; le ticket a convergé.
+- **Vérifications exécutées (après passe de suivi)** :
+  - `pnpm build` → code `0` (`@cdi/shared`, `@cdi/server`, `@cdi/web`, `dist/assets/index-DG0383Jk.js` `298.49 kB` / `89.47 kB` gzip, `dist/sw.js` `25 entries / 676.03 KiB`).
   - `pnpm test` → code `0` (`57/57` tests : `@cdi/shared` 25, `@cdi/server` 11, `@cdi/web` 21).
-  - `INV-7` sous `PUBLIC_RELEASE=true` : échoue (*fail-closed*) sans `INV7_BLACKLIST_PATH` ; passe (`5/5`) avec liste noire synthétique hors repo dans `/tmp`.
-  - Smoke-test HTTP live Fastify sur `127.0.0.1` (arrêté proprement) → `/` `200`, bundle JS `290 Ko` contenant `Précho`, `Le 99`, `L'ardoise du Bar arrive bientôt.` et `Pénalités de pioche`, zéro `zod`, zéro `node:fs`, zéro `ff9fa8`, zéro CDN.
+  - Audit bundle client → `BUNDLE_CLEAN` (zéro `zod`, zéro `node:fs`, zéro CDN Google Fonts).
+  - `INV-7` sous `PUBLIC_RELEASE=true` → `FAIL_CLOSED_OK` (échoue sans `INV7_BLACKLIST_PATH`), `SYNTHETIC_INV7_OK` (`5/5` avec liste noire synthétique hors repo dans `/tmp`).
+  - (Passe initiale) Smoke-test HTTP live Fastify sur `127.0.0.1` (arrêté proprement) → `/` `200`, contenu catalogue et Bar présents.
 - **Risques résiduels** :
-  - Comportement réel de `visualViewport` (offset clavier iOS Safari) et de la restauration de focus `GameDetailView → CatalogDrawer` à confirmer sur mobile réel avant merge.
+  - Comportement réel de `visualViewport` (clavier virtuel iOS Safari et rotation paysage mobile) et de la restauration de focus `GameDetailView → CatalogDrawer` à confirmer sur appareil mobile réel avant merge.
   - Les moteurs locaux `E03`, le temps réel Socket.IO de *Le 99* (`E04`), les recettes du Bar (`OQ-1`) et `POST /api/telemetry` (`1.3`) restent hors périmètre de `1.2`.
