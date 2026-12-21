@@ -10,7 +10,7 @@ export interface BuildAppOptions {
   rateLimitMax?: number;
 }
 
-const NO_CACHE_FILES = new Set(['index.html', 'manifest.webmanifest', 'sw.js']);
+const NO_CACHE_FILES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'registerSW.js']);
 
 const STATIC_EXTENSION_RE = /\.(?:js|mjs|cjs|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|json|webmanifest|txt)$/i;
 

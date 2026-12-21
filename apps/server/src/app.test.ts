@@ -16,6 +16,7 @@ describe('buildApp (Fastify SPA & exclusions)', () => {
     await fs.writeFile(path.join(tmpDir, 'index.html'), '<!doctype html><html lang="fr"><body>La Taverne</body></html>');
     await fs.writeFile(path.join(tmpDir, 'manifest.webmanifest'), '{"name":"La Taverne"}');
     await fs.writeFile(path.join(tmpDir, 'sw.js'), '// service worker');
+    await fs.writeFile(path.join(tmpDir, 'registerSW.js'), '// register sw');
     await fs.writeFile(path.join(tmpDir, 'assets', 'app-abc123.js'), 'console.log("ok");');
 
     app = await buildApp({ webDistDir: tmpDir, logger: false });
@@ -107,7 +108,7 @@ describe('buildApp (Fastify SPA & exclusions)', () => {
     expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
   });
 
-  it('serves manifest.webmanifest and sw.js with no-cache', async () => {
+  it('serves manifest.webmanifest, sw.js and registerSW.js with no-cache', async () => {
     const manifestRes = await app.inject({ method: 'GET', url: '/manifest.webmanifest' });
     expect(manifestRes.statusCode).toBe(200);
     expect(manifestRes.headers['cache-control']).toBe('no-cache');
@@ -115,6 +116,10 @@ describe('buildApp (Fastify SPA & exclusions)', () => {
     const swRes = await app.inject({ method: 'GET', url: '/sw.js' });
     expect(swRes.statusCode).toBe(200);
     expect(swRes.headers['cache-control']).toBe('no-cache');
+
+    const registerSwRes = await app.inject({ method: 'GET', url: '/registerSW.js' });
+    expect(registerSwRes.statusCode).toBe(200);
+    expect(registerSwRes.headers['cache-control']).toBe('no-cache');
   });
 
   it('does not fall back to HTML for missing static assets', async () => {

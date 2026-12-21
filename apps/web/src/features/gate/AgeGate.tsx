@@ -20,6 +20,8 @@ export function AgeGate({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
   const returnBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pushedByMountRef = useRef(false);
+  const confirmingRef = useRef(false);
 
   useEffect(() => {
     const targetUrl = window.location.href;
@@ -50,12 +52,15 @@ export function AgeGate({
     };
 
     const handlePopState = () => {
+      if (confirmingRef.current) return;
       window.history.pushState({ cdiAgeGateGuard: true }, '', targetUrl);
+      pushedByMountRef.current = true;
     };
 
     const historyState = window.history.state as { cdiAgeGateGuard?: boolean } | null;
     if (!historyState?.cdiAgeGateGuard) {
       window.history.pushState({ cdiAgeGateGuard: true }, '', targetUrl);
+      pushedByMountRef.current = true;
     }
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('popstate', handlePopState);
@@ -67,7 +72,23 @@ export function AgeGate({
   }, []);
 
   const handleConfirmClick = () => {
+    if (confirmingRef.current) return;
     const historyState = window.history.state as { cdiAgeGateGuard?: boolean } | null;
+    if (pushedByMountRef.current && historyState?.cdiAgeGateGuard) {
+      confirmingRef.current = true;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.removeEventListener('popstate', finish);
+        window.clearTimeout(fallbackTimer);
+        onConfirm();
+      };
+      const fallbackTimer = window.setTimeout(finish, 120);
+      window.addEventListener('popstate', finish);
+      window.history.back();
+      return;
+    }
     if (historyState?.cdiAgeGateGuard) {
       window.history.replaceState(null, '', window.location.href);
     }

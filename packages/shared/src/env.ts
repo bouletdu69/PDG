@@ -39,12 +39,16 @@ const portSchema = z
   });
 
 const optionalBooleanStringSchema = z
-  .enum(['true', 'false'])
+  .enum(['true', 'false'], {
+    error: 'Doit valoir "true" ou "false"',
+  })
   .optional()
   .transform((value) => (value === undefined ? undefined : value === 'true'));
 
 export const serverEnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']),
+  NODE_ENV: z.enum(['development', 'production', 'test'], {
+    error: 'Doit valoir "development", "production" ou "test"',
+  }),
   PORT: portSchema,
   APP_URL: httpUrlSchema,
   BETTER_AUTH_URL: httpUrlSchema,
@@ -55,8 +59,8 @@ export const serverEnvSchema = z.object({
   POSTGRES_PASSWORD: z.string().trim().min(1, 'Mot de passe PostgreSQL requis'),
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
-  HOST: z.string().trim().min(1).optional(),
-  WEB_DIST_DIR: z.string().trim().min(1).optional(),
+  HOST: z.string().trim().min(1, 'Hôte non vide requis').optional(),
+  WEB_DIST_DIR: z.string().trim().min(1, 'Chemin web dist non vide requis').optional(),
   PUBLIC_RELEASE: optionalBooleanStringSchema,
   INV7_BLACKLIST_PATH: z.string().optional(),
   TELEMETRY_DIR: z.string().optional(),

@@ -36,7 +36,7 @@ describe('sceneProjection', () => {
   it('prevents vertical pin overlap on compact 375x667 viewport', () => {
     const vp = { width: 375, height: 667 };
     const safeBounds = { top: 96, bottom: 108, left: 64, right: 64 };
-    const positions = resolvePinPositions(TAVERN_ZONES, vp, safeBounds, 52);
+    const positions = resolvePinPositions(TAVERN_ZONES, vp, safeBounds, 60);
     const ys = Object.values(positions)
       .map((p) => p.y)
       .sort((a, b) => a - b);
@@ -44,7 +44,7 @@ describe('sceneProjection', () => {
     expect(ys[2]! - ys[1]!).toBeGreaterThan(60);
   });
 
-  it('enforces minimum vertical separation on short landscape viewports', () => {
+  it('enforces minimum vertical separation including shadow and 8px gap on short landscape viewports', () => {
     const shortViewports = [
       { width: 480, height: 360 },
       { width: 667, height: 375 },
@@ -52,14 +52,14 @@ describe('sceneProjection', () => {
     const safeBounds = { top: 92, bottom: 98, left: 64, right: 64 };
 
     for (const vp of shortViewports) {
-      const positions = resolvePinPositions(TAVERN_ZONES, vp, safeBounds, 52);
+      const positions = resolvePinPositions(TAVERN_ZONES, vp, safeBounds, 60);
       const ys = Object.values(positions)
         .map((p) => p.y)
         .sort((a, b) => a - b);
       expect(ys[0]!).toBeGreaterThanOrEqual(safeBounds.top);
       expect(ys[2]!).toBeLessThanOrEqual(vp.height - safeBounds.bottom);
-      expect(ys[1]! - ys[0]!).toBeGreaterThanOrEqual(52);
-      expect(ys[2]! - ys[1]!).toBeGreaterThanOrEqual(52);
+      expect(ys[1]! - ys[0]!).toBeGreaterThanOrEqual(60);
+      expect(ys[2]! - ys[1]!).toBeGreaterThanOrEqual(60);
     }
   });
 });

@@ -104,6 +104,27 @@ describe('parseServerEnv', () => {
     expect(env.HOST).toBe('127.0.0.1');
     expect(env.WEB_DIST_DIR).toBe('/srv/web/dist');
   });
+
+  it('returns French validation messages for NODE_ENV, HOST, WEB_DIST_DIR and PUBLIC_RELEASE', () => {
+    try {
+      parseServerEnv(
+        createValidEnv({
+          NODE_ENV: 'staging',
+          HOST: '   ',
+          WEB_DIST_DIR: '  ',
+          PUBLIC_RELEASE: 'yes',
+        }),
+      );
+      expect.unreachable('Should have thrown EnvValidationError');
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      const err = error as EnvValidationError;
+      expect(err.message).toContain('Doit valoir "development", "production" ou "test"');
+      expect(err.message).toContain('Hôte non vide requis');
+      expect(err.message).toContain('Chemin web dist non vide requis');
+      expect(err.message).toContain('Doit valoir "true" ou "false"');
+    }
+  });
 });
 
 describe('createApiError', () => {

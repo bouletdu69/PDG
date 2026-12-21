@@ -12,7 +12,7 @@ review: quick
 review_source: pinned
 lenses_ran: ["quick"]
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - "_bmad-output/ux-system-appli-jeux-soiree/DESIGN.md"
   - "_bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md"
@@ -143,6 +143,17 @@ deferred: []
   - `[medium]` `[patch]` `apps/web/vite.config.ts:38` — `navigateFallbackDenylist` manquait `/api` et `/socket.io` sans slash final — corrigé : `[/^\/api(?:\/|$)/, /^\/socket\.io(?:\/|$)/]`.
   - `[low]` `[patch]` `apps/web/vite.config.ts:39` — entrée `icons/icon.svg` dupliquée dans `precacheAndRoute` de `sw.js` — corrigé : `svg` retiré de `globPatterns` (`ICON_SVG_PRECACHE_COUNT=1`).
 
+### 2026-12-21 — Follow-up review pass
+- verdicts: 7 findings — high 0, medium 6, low 1, false 0, maybe-false 0
+- findings:
+  - `[medium]` `[patch]` `apps/web/src/components/AppShell.tsx:89-266` — tiroir modal (`role="dialog"`, `aria-modal="true"`) n'appliquait `inert` qu'à `<TavernScene>` sans masquer `<header>`, `<main>` ni `<nav>`, et ne déplaçait/piégeait/restaurait pas le focus clavier — corrigé : `inert={Boolean(activeDrawer)}` + `aria-hidden` sur `<header>`, `<main>` et `<nav>`, focus initial sur `closeBtnRef`, trap `Tab`/`Shift+Tab` dans `drawerRef`, et restauration du focus à la fermeture.
+  - `[medium]` `[patch]` `apps/web/src/features/gate/AgeGate.tsx:56-75` — correction incomplète du log précédent : `replaceState(null, ...)` à la confirmation laissait une entrée d'historique dupliquée (`/room/:code` ou `/`) empêchant le premier appui sur Retour de quitter l'app — corrigé : `pushedByMountRef` + `confirmingRef` + `window.history.back()` sur la garde poussée par ce montage (attente `popstate` avec timeout de secours `120 ms`), repli `replaceState` uniquement si la garde venait d'un rechargement.
+  - `[medium]` `[patch]` `apps/web/src/components/AppShell.tsx:120` — `<main>` sur `/room/:code` utilisait `top-20 bottom-24` figés sans `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` — corrigé : `top: calc(max(12px, env(safe-area-inset-top)) + 56px)` et `bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px)`.
+  - `[medium]` `[patch]` `apps/web/src/components/AppShell.tsx:255-261` — bouton `Retour à la Taverne` dans les tiroirs fermait seulement le tiroir sur `/room/:code` au lieu de naviguer vers `/` — corrigé : appelle `if (isRoomRoute) onNavigateHome()` après `setActiveDrawer(null)` (aligné sur le bouton `QG`).
+  - `[medium]` `[patch]` `apps/web/src/features/tavern/TavernScene.tsx:78` & `apps/web/src/lib/sceneProjection.ts:132` — `minVerticalGap = 52` ne laissait que `4px` (`0px` visuel avec l'ombre dure `4px` de `cel-outline-sm`) sur paysage court (`480×360`, `667×375`) — corrigé : `minVerticalGap = 60` (`48 + 4 + 8 = 60px`, conforme à `{spacing.2}` de `DESIGN.md`) + test `sceneProjection.test.ts` mis à jour.
+  - `[medium]` `[patch]` `apps/server/src/app.ts:14` — `/registerSW.js` (non hashé, injecté par `vite-plugin-pwa`) absent de `NO_CACHE_FILES`, servi en `max-age=86400` — corrigé : ajouté à `NO_CACHE_FILES` + test `app.test.ts` et vérification HTTP live.
+  - `[low]` `[patch]` `packages/shared/src/env.ts:43-60` — `NODE_ENV`, `HOST`, `WEB_DIST_DIR` et `PUBLIC_RELEASE` émettaient des messages d'erreur Zod v4 par défaut en anglais — corrigé : messages en français ajoutés + test `env.test.ts` et vérification CLI négative.
+
 ## Design Notes
 
 - **Repère de scène verrouillé (`756×1344`) :** `TavernScene` place un calque `div` / `svg` aux mêmes proportions `756/1344` que `taverne-scene.webp` avec projection mathématique `cover` (`xMidYMid slice`) pour calculer en CSS `%` la position visible exacte des 3 zones (`Le Bar`, `Table`, `Canapé`) et des mini-animations (flamme, braises, lanternes, mousse, éclat tchin, `z` du chat), avec bornage vertical entre HUD haut et dock bas afin d'éviter toute collision sur `375×667`, `430×932` et `480×*`.
@@ -164,20 +175,21 @@ deferred: []
 ## Auto Run Result
 
 - Status: built
-- **Résumé** : Monorepo `pnpm` initialisé (`@cdi/shared`, `@cdi/server`, `@cdi/web`) avec compilation croisée validée sans repli LTS, scène cel-shading convertie en WebP local (`150 Ko`), wrapper `storage` résilient (`localStorage` → `sessionStorage` → mémoire), portail majeur `18+` (`ST-1`, `INV-6`) conservant `/room/:code` et ne persistant jamais le refus, QG Taverne 2.5D (3 zones verrouillées sur `756×1344`, polices `.woff2` locales, HUD invité, dock 1 tap à compteur dynamique) et serveur Fastify 5 (`trustProxy: true`, `@fastify/rate-limit` opt-in par route, validation Zod stricte sans fuite de secrets, fallback SPA excluant `/api/*` et `/socket.io/*`, en-têtes `Cache-Control` normatifs).
+- **Résumé** : Monorepo `pnpm` initialisé (`@cdi/shared`, `@cdi/server`, `@cdi/web`) avec compilation croisée validée sans repli LTS, scène cel-shading convertie en WebP local (`150 Ko`), wrapper `storage` résilient (`localStorage` → `sessionStorage` → mémoire), portail majeur `18+` (`ST-1`, `INV-6`) conservant `/room/:code` et ne persistant jamais le refus, QG Taverne 2.5D (3 zones verrouillées sur `756×1344`, polices `.woff2` locales, HUD invité, dock 1 tap à compteur dynamique) et serveur Fastify 5 (`trustProxy: true`, `@fastify/rate-limit` opt-in par route, validation Zod stricte en français sans fuite de secrets, fallback SPA excluant `/api/*` et `/socket.io/*`, en-têtes `Cache-Control` normatifs incluant `/registerSW.js`).
 - **Fichiers créés / modifiés** :
   - Racine : `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json`, `.env.example`
-  - `packages/shared/` : `package.json`, `tsconfig.json`, `src/index.ts`, `src/env.ts`, `src/errors.ts`, `src/catalog/types.ts`, `src/catalog/index.ts`, `src/env.test.ts`, `src/catalog/index.test.ts`
-  - `apps/server/` : `package.json`, `tsconfig.json`, `src/app.ts`, `src/index.ts`, `src/stack-check.ts`, `src/app.test.ts`
-  - `apps/web/` : `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `public/images/taverne-scene.webp`, `public/icons/icon.svg`, `src/main.tsx`, `src/App.tsx`, `src/styles/index.css`, `src/components/Icons.tsx`, `src/components/AppShell.tsx`, `src/lib/storage.ts`, `src/lib/routeParser.ts`, `src/lib/sceneProjection.ts`, `src/features/gate/ageGateState.ts`, `src/features/gate/AgeGate.tsx`, `src/features/tavern/TavernScene.tsx`, `src/lib/storage.test.ts`, `src/lib/routeParser.test.ts`, `src/lib/sceneProjection.test.ts`, `src/features/gate/ageGateState.test.ts`
-- **Bilan revue (`quick`, 14 constats)** : `patched`: 14 (`high`: 2, `medium`: 9, `low`: 3) | `deferred`: 0 | `rejected`: 0.
-- **Follow-up review recommendation** : `true` — deux constats `high` et neuf `medium` ont été patchés (dont le découplage bundle client `@cdi/shared/catalog`, le passage de `@fastify/rate-limit` en `global: false` et la géométrie/inertie/focus des overlays) sans revue subséquente après patch ni test dans un vrai navigateur mobile.
+  - `packages/shared/` : `package.json`, `tsconfig.json`, `src/index.ts`, `src/env.ts` (messages FR ajoutés), `src/errors.ts`, `src/catalog/types.ts`, `src/catalog/index.ts`, `src/env.test.ts`, `src/catalog/index.test.ts`
+  - `apps/server/` : `package.json`, `tsconfig.json`, `src/app.ts` (`/registerSW.js` en `no-cache`), `src/index.ts`, `src/stack-check.ts`, `src/app.test.ts`
+  - `apps/web/` : `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `public/images/taverne-scene.webp`, `public/icons/icon.svg`, `src/main.tsx`, `src/App.tsx`, `src/styles/index.css`, `src/components/Icons.tsx`, `src/components/AppShell.tsx` (`inert` + focus trap/restore, safe-area `/room/:code`, `Retour à la Taverne`), `src/lib/storage.ts`, `src/lib/routeParser.ts`, `src/lib/sceneProjection.ts` (`minVerticalGap = 60`), `src/features/gate/ageGateState.ts`, `src/features/gate/AgeGate.tsx` (retrait garde `history.back()`), `src/features/tavern/TavernScene.tsx` (`minVerticalGap = 60`), `src/lib/storage.test.ts`, `src/lib/routeParser.test.ts`, `src/lib/sceneProjection.test.ts`, `src/features/gate/ageGateState.test.ts`
+- **Bilan revue initiale (`quick`, 14 constats)** : `patched`: 14 (`high`: 2, `medium`: 9, `low`: 3) | `deferred`: 0 | `rejected`: 0.
+- **Bilan passe de suivi (`quick`, `followup_pass: true`, 7 constats)** : `patched`: 7 (`high`: 0, `medium`: 6, `low`: 1) | `deferred`: 0 | `rejected`: 0.
+- **Follow-up review recommendation** : `false` — aucun constat `high` patché sur cette passe de suivi (`high`: 0, `medium`: 6, `low`: 1) ; le code a convergé.
 - **Vérifications exécutées** :
-  - `pnpm build` → code `0` (`@cdi/shared`, `@cdi/server`, `@cdi/web`, `dist/sw.js` `25 entries / 615.75 KiB`, `index-DGT7-TWF.js` `241.90 kB / 74.87 kB gzip`, `CLIENT_BUNDLE_CLEAN`, `ICON_SVG_PRECACHE_COUNT=1`, `denylist:[/^\/api(?:\/|$)/,/^\/socket\.io(?:\/|$)/]`).
-  - `pnpm test` → code `0` (`36/36` tests : `@cdi/shared` 10, `@cdi/server` 11, `@cdi/web` 15).
-  - Tests négatifs Zod CLI (`PORT=invalid` et `BETTER_AUTH_SECRET="   "`) → code de sortie `1`, messages explicites sans fuite des valeurs sentinelles.
-  - Smoke-test HTTP live sur `127.0.0.1:44124` (arrêté proprement) → `/` et `/room/ABCD` `200 text/html` (`no-cache`), `/manifest.webmanifest` et `/sw.js` `200` (`no-cache`), `/assets/index-DGT7-TWF.js` `200` (`public, max-age=31536000, immutable`), `/api/unknown` et `/socket.io/test` `404 application/json`.
+  - `pnpm build` → code `0` (`@cdi/shared`, `@cdi/server`, `@cdi/web`, `dist/sw.js` `25 entries / 618.64 KiB`, `index-YN_ByC1E.js` `243.30 kB / 75.12 kB gzip`, `dist/registerSW.js` `0.13 kB`).
+  - `pnpm test` → code `0` (`37/37` tests : `@cdi/shared` 11, `@cdi/server` 11, `@cdi/web` 15).
+  - Test négatif Zod CLI (`NODE_ENV=staging`) → code de sortie `1`, message français `- NODE_ENV: Doit valoir "development", "production" ou "test"` sans fuite de secret.
+  - Smoke-test HTTP live sur `127.0.0.1:44125` (arrêté proprement) → `/` et `/room/ABCD` `200 text/html` (`no-cache`), `/manifest.webmanifest`, `/sw.js` et `/registerSW.js` `200` (`no-cache`), `/assets/index-YN_ByC1E.js` `200` (`public, max-age=31536000, immutable`), `/api/unknown` et `/socket.io/test` `404 application/json`.
   - Audit CDN → `CDN_CLEAN` (0 référence `fonts.googleapis`/`fonts.gstatic`/`cdn.`).
 - **Risques résiduels** :
-  - Rendu visuel et comportements tactiles (`375×667`, `430×932`, `667×375` paysage, `1024px`, clavier virtuel, `env(safe-area-inset-*)` réel et `popstate` mobile) à valider sur navigateur réel / émulateur mobile avant merge.
+  - Rendu visuel et comportements tactiles (`375×667`, `430×932`, `667×375` paysage, `1024px`, clavier virtuel, `env(safe-area-inset-*)` réel et `popstate` mobile après `history.back()`) à valider sur navigateur réel / émulateur mobile avant merge.
   - Les routes `/api/auth/*`, `/api/telemetry`, le catalogue des 30 jeux et la base `cdi-db` restent hors périmètre de `1.1` (couverts par `1.2`, `1.3`, `E02`, `E04`).

@@ -128,7 +128,7 @@ export function resolvePinPositions(
   zones: readonly TavernZoneSpec[],
   viewport: ViewportSize,
   safeBounds: SafeBoundsPx,
-  minVerticalGap = 52,
+  minVerticalGap = 60,
 ): Record<TavernZoneId, RenderedPointPx> {
   const minY = safeBounds.top;
   const maxY = Math.max(minY, viewport.height - safeBounds.bottom);

@@ -69,7 +69,7 @@ export function TavernScene({ dimmed, onSelectZone }: TavernSceneProps) {
   );
 
   const pinPositions = useMemo(
-    () => resolvePinPositions(TAVERN_ZONES, viewport, safeBounds, 52),
+    () => resolvePinPositions(TAVERN_ZONES, viewport, safeBounds, 60),
     [viewport, safeBounds],
   );
 
