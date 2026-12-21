@@ -1,0 +1,53 @@
+# Stories d'E03 — Jeux arbitrés sur 1 téléphone (ordre 3.1 -> 3.2).
+
+[[entry]]
+id = 1
+type = "story"
+title = "Moteur local hors-ligne, Kinito (gobelet ST-5), Précho et Finito"
+description = "Branche les 3 premiers jeux phares locaux sur le slot CTA « Lancer sur 1 tel » et la coquille plein écran E01 : Kinito (gobelet caché hold-to-reveal ST-5), Précho (2 capsules + 0/1/2 dés) et Finito (2 dés façon Kinito), jouables hors-ligne avec télémétrie OKR-1."
+verify = "Hors-ligne, lancer Kinito (le gobelet se révèle au maintien et se re-masque au relâchement), Précho (2 capsules + dés + état Précho) et Finito jusqu'à fin de manche ; game_launch est tamponné et Vitest couvre les 3 moteurs purs."
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04", "E03-REQ-09"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-3"]
+context = [
+  "_bmad-output/ux-system-appli-jeux-soiree/DESIGN.md",
+  "_bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md",
+  "_bmad-output/arch-spine-appli-jeux-soiree/arch-spine-appli-jeux-soiree.md",
+  "_bmad-output/prd-appli-jeux-soiree/prd-appli-jeux-soiree.md",
+]
+after = ["1.3", "2.2"]
+hitl = false
+risk = "low"
+refine = true
+references = [
+  "design — _bmad-output/ux-system-appli-jeux-soiree/DESIGN.md, section Composants (felt-tray)",
+  "design — _bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md#patrons-détats",
+  "design — _bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md#primitives-dinteraction",
+  "architecture — _bmad-output/arch-spine-appli-jeux-soiree/arch-spine-appli-jeux-soiree.md, AD-3 et AD-9",
+  "prd — _bmad-output/prd-appli-jeux-soiree/prd-appli-jeux-soiree.md, section Carte des épiques (E03)",
+]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Jeu des duels, Chiffou-doigts (et v2), Wizz Wazz Wouzz, archivage E02 et INV-7"
+description = "Complète les 6 jeux locaux avec Jeu des duels, Chiffou-doigts (et v2, dé multiplicateur d6/d12/2d6) et Wizz Wazz Wouzz (aide orale), ajoute la persistance sessionStorage/WakeLock, le raccord d'archivage optionnel E02 (session.ts + file hors-ligne) et étend le test Vitest INV-7 aux textes E03."
+verify = "Les 6 jeux locaux se jouent hors-ligne (et survivent à un rechargement ou à cdi-db arrêté) ; local_game_finish est émis et une session terminee est archivée uniquement si connecté ; Vitest PUBLIC_RELEASE=true bloque tout nom civil dans les textes E03."
+covers = ["E03-REQ-05", "E03-REQ-06", "E03-REQ-07", "E03-REQ-08", "E03-REQ-10"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-7"]
+context = [
+  "_bmad-output/ux-system-appli-jeux-soiree/DESIGN.md",
+  "_bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md",
+  "_bmad-output/arch-spine-appli-jeux-soiree/arch-spine-appli-jeux-soiree.md",
+  "_bmad-output/prd-appli-jeux-soiree/prd-appli-jeux-soiree.md",
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+references = [
+  "design — _bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md#primitives-dinteraction",
+  "architecture — _bmad-output/arch-spine-appli-jeux-soiree/arch-spine-appli-jeux-soiree.md, AD-3, AD-4, AD-7 et AD-8",
+  "prd — _bmad-output/prd-appli-jeux-soiree/prd-appli-jeux-soiree.md, section Invariants (INV-7)",
+]

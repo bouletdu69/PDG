@@ -13,7 +13,7 @@ companions:
   - "_bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md"
   - "_bmad-output/arch-spine-appli-jeux-soiree/arch-spine-appli-jeux-soiree.md"
 after: []
-refined: false
+refined: true
 risk: low
 ---
 
@@ -31,8 +31,8 @@ La bande joue hors-ligne sur un seul téléphone une manche complète de chacun 
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | Vitesse d'accès au jeu (ouverture lien/QR → lancement règle ou partie locale) | > 60 s (recherche Discord ou installation d'app) | ≤ 30 s | ≤ 15 s | ≤ 8 s (PWA en cache) | Chronométrage terrain + événements `session_start -> game_launch` (tamponnés hors-ligne), lus après soirée test | À définir au raffinage |
-| OKR-2 | Adoption sur une vraie soirée (part des jeux lancés via la PWA plutôt que Discord) | 0 % | ≥ 50 % des parties de la soirée | ≥ 80 % des parties (dont ≥ 1 partie complète du **99** en multi QR) | 100 % sur 3 soirées d'affilée sans retour au Discord | Débrief terrain + événements `game_launch` et `local_game_finish` après soirée test | À définir au raffinage |
+| OKR-1 | Vitesse d'accès au jeu (ouverture lien/QR → lancement règle ou partie locale) | > 60 s (recherche Discord ou installation d'app) | ≤ 30 s | ≤ 15 s | ≤ 8 s (PWA en cache) | Chronométrage terrain + événements `session_start -> game_launch` (tamponnés hors-ligne), lus après soirée test | `3.1`, `3.2` |
+| OKR-2 | Adoption sur une vraie soirée (part des jeux lancés via la PWA plutôt que Discord) | 0 % | ≥ 50 % des parties de la soirée | ≥ 80 % des parties (dont ≥ 1 partie complète du **99** en multi QR) | 100 % sur 3 soirées d'affilée sans retour au Discord | Débrief terrain + événements `game_launch` et `local_game_finish` après soirée test | `3.1`, `3.2` |
 
 ## Invariants
 
@@ -41,20 +41,39 @@ La bande joue hors-ligne sur un seul téléphone une manche complète de chacun 
 - **INV-3 — Accès rapide 1 tap :** La PWA doit afficher un accès en 1 tap vers les jeux et respecter le seuil Passable d'`OKR-1`.
 - **INV-7 — Anonymisation avant ouverture publique :** SI le contenu passe en public, ALORS la PWA doit exclure tout nom civil du catalogue, variantes, recettes, slugs, textes `E03` et avatars.
 
+## Requirements
+
+- **E03-REQ-01 — Lancement 1 tel hors-ligne :** LORSQUE le joueur lance un des 6 jeux phares, le client doit ouvrir la partie dans la coquille plein écran `E01`.
+- **E03-REQ-02 — Kinito (gobelet caché `ST-5`) :** LORSQUE *Kinito* démarre, le moteur local doit lancer 2 dés sous gobelet masqué révélé par *hold-to-reveal* (`ST-5`).
+- **E03-REQ-03 — Précho (capsules et dés) :** LORSQUE *Précho* démarre, le moteur local doit simuler 2 capsules, 0/1/2 dés et le suivi de l'état Précho.
+- **E03-REQ-04 — Finito (2 dés façon Kinito) :** LORSQUE *Finito* démarre, le moteur local doit gérer les lancers de 2 dés et le suivi des gorgées selon la difficulté choisie.
+- **E03-REQ-05 — Jeu des duels (2 dés) :** LORSQUE *Jeu des duels* démarre, le moteur local doit lancer 2 dés, comparer les duels et suivre le perdant sans saisie obligatoire.
+- **E03-REQ-06 — Chiffou-doigts et Wizz Wazz Wouzz :** Le moteur local doit fournir le dé multiplicateur (`d6`/`d12`/`2d6`) pour *Chiffou-doigts (et v2)* et l'aide orale pour *Wizz Wazz Wouzz*.
+- **E03-REQ-07 — Persistance et résilience `cdi-db` :** SI l'onglet se suspend ou `cdi-db` tombe, ALORS le client doit restaurer la manche via `sessionStorage` et garder `WakeLock`.
+- **E03-REQ-08 — Garde-fou `INV-7` sur textes `E03` :** SI `PUBLIC_RELEASE=true` et qu'un nom civil existe dans les textes `E03`, ALORS `Vitest` doit échouer et bloquer le build.
+- **E03-REQ-09 (OKR-1) — Mesure lancement local :** LORSQUE une partie locale démarre, le client doit enregistrer `game_launch` (mode `jouable_local`) pour mesurer `OKR-1`.
+- **E03-REQ-10 (OKR-2) — Fin de partie et archivage `E02` :** LORSQUE une manche finit, le client doit émettre `local_game_finish` et archiver optionnellement via `session.ts` et file hors-ligne.
+
+## Story Coverage Matrix
+
+| Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
+| --- | --- | --- | --- | --- |
+| **3.1** | Moteur local hors-ligne, *Kinito* (gobelet `ST-5`), *Précho* et *Finito* | `E03-REQ-01`, `E03-REQ-02`, `E03-REQ-03`, `E03-REQ-04`, `E03-REQ-09` | `INV-1`, `INV-2`, `INV-3` | `OKR-1`, `OKR-2` |
+| **3.2** | *Jeu des duels*, *Chiffou-doigts (et v2)*, *Wizz Wazz Wouzz*, résilience, archivage `E02` et `INV-7` | `E03-REQ-05`, `E03-REQ-06`, `E03-REQ-07`, `E03-REQ-08`, `E03-REQ-10` | `INV-1`, `INV-2`, `INV-3`, `INV-7` | `OKR-1`, `OKR-2` |
+
 ## Done when
 
-- Chacun des 6 jeux phares se lance depuis le slot CTA de sa *Fiche Jeu* (« Lancer sur 1 tel ») et se joue hors-ligne sur un seul téléphone jusqu'à la fin de manche (*Kinito* avec gobelet caché/révélé réutilisant *hold-to-reveal* `ST-5`, *Précho* simulateur 2 capsules + 0/1/2 dés + état Précho, *Chiffou-doigts (et v2)* lanceur d6/d12/2d6, *Wizz Wazz Wouzz* aide de table/suivi oral, *Jeu des duels* et *Finito*).
-- Les joueurs locaux restent anonymes par défaut (zéro saisie obligatoire, prénoms courts optionnels uniquement pour les jeux avec score par joueur), l'état d'une manche est persisté en `sessionStorage` et `WakeLock` s'active si supporté.
-- Les parties `terminee` émettent `local_game_finish` vers la télémétrie et s'archivent optionnellement via `session.ts` et la file hors-ligne `E02` uniquement pour un joueur connecté (les parties `abandonnee` sont ignorées).
-- Les tests `Vitest` couvrent les règles pures des 6 jeux et étendent le contrôle `INV-7` (`AD-8`) à tous les textes embarqués d'`E03`.
-- L'audit PWA hors-ligne confirme que les 6 jeux locaux restent entièrement jouables sans réseau (`ST-3`) même si `cdi-db` est indisponible.
+- Chacun des 6 jeux phares se lance depuis « Lancer sur 1 tel » et se joue hors-ligne jusqu'à fin de manche sur un seul téléphone.
+- Joueurs locaux anonymes par défaut, état persisté en `sessionStorage` et `WakeLock` activé si supporté ; les 6 jeux restent jouables si `cdi-db` tombe.
+- Les parties `terminee` émettent `local_game_finish` et s'archivent optionnellement via `session.ts` et file hors-ligne `E02` pour un joueur connecté (les `abandonnee` sont ignorées).
+- Les tests `Vitest` couvrent les règles pures des 6 jeux et étendent le contrôle `INV-7` à tous les textes `E03`.
 
 ## Boundaries
 
-- Consomme `E01` : catalogue statique typé (`packages/shared/src/catalog/`), *Fiche Jeu* (slot CTA), pré-cache PWA hors-ligne, wrapper `storage`, coquille partie plein écran (gel reload SW + confirmation de sortie 1 tap), primitive *hold-to-reveal* (`ST-5`) et endpoint `POST /api/telemetry`.
-- Consomme `E02` : contrat `packages/shared/src/contracts/session.ts` et file de synchronisation hors-ligne pour archiver optionnellement les parties `terminee` des joueurs connectés.
-- Non-goal: Extension du mode « tout sur le téléphone » aux 23 autres jeux du catalogue (ajout manuel progressif après les soirées test).
-- Non-goal: Multijoueur temps réel par QR code / **Le 99** (`E04`).
+- Consomme `E01` : catalogue statique typé (`packages/shared/src/catalog/`), *Fiche Jeu* (slot CTA), pré-cache PWA hors-ligne, wrapper `storage`, coquille partie plein écran, primitive *hold-to-reveal* (`ST-5`) et `POST /api/telemetry`.
+- Consomme `E02` : contrat `packages/shared/src/contracts/session.ts` et file de synchronisation hors-ligne.
+- Non-goal: Extension aux 23 autres jeux du catalogue (ajout manuel progressif après soirées test).
+- Non-goal: Multijoueur temps réel QR / **Le 99** (`E04`).
 
 ## References
 
@@ -67,4 +86,5 @@ La bande joue hors-ligne sur un seul téléphone une manche complète de chacun 
 ## Notes
 
 - Decision: [2026-12-21] Choix 1-A — `E03` dépend d'`E02` pour consommer `packages/shared/src/contracts/session.ts` et la file hors-ligne livrés une seule fois.
-- Decision: [2026-12-21] Choix 3-Oui — `E03` réutilise le socle partagé d'`E01` (wrapper `storage`, slot CTA Fiche Jeu, coquille partie plein écran et primitive *hold-to-reveal* `ST-5`) afin de pouvoir avancer en parallèle d'`E04`.
+- Decision: [2026-12-21] Choix 3-Oui — `E03` réutilise le socle partagé d'`E01` (wrapper `storage`, slot CTA Fiche Jeu, coquille partie plein écran et *hold-to-reveal* `ST-5`).
+- Decision: [2026-12-21] **Séquencement `3.1 → 3.2`** — voie unique sur `apps/web/src/features/local-games` et `packages/shared/src/games/` (parallélisable avec `E04` après `1.3` et `2.2`).
