@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { CATALOG_GAMES } from '@cdi/shared/catalog';
 import {
+  challengeDuelsTarget,
   createChiffouState,
   createDuelsState,
   createFinitoState,
@@ -40,6 +41,7 @@ import {
   readActiveLocalGame,
   readLocalGameFinishMeta,
   readLocalGameState,
+  updateActiveLocalGameDifficulty,
   saveActiveLocalGame,
   saveLocalGameState,
 } from './localGamePersistence.js';
@@ -311,14 +313,18 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02..06)', () => {
     expect(nicoHtml).toContain('bg-surface-felt');
     expect(nicoHtml).toContain('Lancer 2 dés (Joueur 1)');
 
-    // Triple null cul sec banner displays loser label and pot sips charged
+    // Triple null cul sec banner displays loser label and pot sips charged (in challenging phase)
     let c = 0;
     const seqNull = () => (c++ % 2 === 0 ? 0.01 : 0.2);
     let triple = createDuelsState({ difficulty: 'nico', playerCount: 3 });
-    triple = rollDuelsTurn(triple, seqNull);
-    triple = rollDuelsTurn(triple, seqNull);
-    triple = rollDuelsTurn(triple, seqNull);
+    triple = rollDuelsTurn(triple, () => 0.9); // pair of 6 -> potSips > 0
+    expect(triple.phase).toBe('choosing_target');
+    expect(triple.potSips).toBe(12);
+    triple = challengeDuelsTarget(triple, 1);
+    triple = { ...triple, consecutiveNullRolls: 2 };
+    triple = rollDuelsTurn(triple, seqNull); // 3rd consecutive null in challenging phase
     expect(triple.lastOutcome?.kind).toBe('triple_null_cul_sec');
+    expect(triple.lastOutcome?.sips).toBe(12);
     const tripleHtml = renderToStaticMarkup(
       createElement(DuelsView, {
         initialDifficulty: 'nico',
@@ -326,8 +332,9 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02..06)', () => {
         onRequestExit: () => {},
       }),
     );
-    expect(tripleHtml).toContain('Joueur 1 — ');
+    expect(tripleHtml).toContain('Joueur 2 — ');
     expect(tripleHtml).toContain('cul sec immédiat');
+    expect(tripleHtml).toContain('(+12 gorgées)');
 
     // Difficulty buttons locked during active duel
     const midDuel = rollDuelsTurn(
@@ -467,6 +474,10 @@ describe('sessionStorage persistence (E03-REQ-07)', () => {
     );
     expect(html).toContain('Maintenir pour voir le gobelet');
     expect(html).toContain('Gobelet fermé');
+    expect(html).not.toContain('Paire de 6');
+    expect(html).not.toContain('Dé face 6');
+    expect(html).not.toContain('Annoncer 66');
+    expect(html).not.toContain('Score suffisant');
 
     clearActiveLocalGame(session);
     clearLocalGameState('kinito', session);
@@ -552,6 +563,105 @@ describe('sessionStorage persistence (E03-REQ-07)', () => {
         playerStats: Array.from({ length: 3 }, () => ({ sips: 0, culSec: 0 })),
       }),
     ).toBe(false);
+
+    // Cross-field phase x difficulty guard (prevents 5×dnull soft-lock)
+    expect(
+      isValidLocalGameStateShape('chifoudoigt-v2', {
+        variantSlug: 'chifoudoigt-v2',
+        difficulty: 'india',
+        playerCount: 3,
+        phase: 'awaiting_penalty_roll',
+        roundNumber: 1,
+        activePlayerIndices: [0],
+        eliminatedPlayerIndices: [1, 2],
+        loserIndex: 0,
+        playerStats: Array.from({ length: 3 }, () => ({
+          exits: 0,
+          losses: 0,
+          sipsDrunk: 0,
+          sipsGiven: 0,
+        })),
+      }),
+    ).toBe(false);
+
+    expect(
+      isValidLocalGameStateShape('chiffou-doigts', {
+        variantSlug: 'chiffou-doigts',
+        difficulty: 'souka',
+        playerCount: 3,
+        phase: 'awaiting_penalty_roll',
+        roundNumber: 1,
+        activePlayerIndices: [0],
+        eliminatedPlayerIndices: [1, 2],
+        loserIndex: 0,
+        playerStats: Array.from({ length: 3 }, () => ({
+          exits: 0,
+          losses: 0,
+          sipsDrunk: 0,
+          sipsGiven: 0,
+        })),
+      }),
+    ).toBe(false);
+
+    // Nested shapes that views/engines dereference on restore
+    expect(
+      isValidLocalGameStateShape('finito', {
+        difficulty: 'india',
+        playerCount: 3,
+        phase: 'duel',
+        roundNumber: 1,
+        turnQueue: [0, 1, 2],
+        activeQueuePosition: 0,
+        roundRolls: {},
+        duelRolls: {},
+        duelParticipants: 'invalid',
+        kinitoEvents: [],
+        playerStats: Array.from({ length: 3 }, () => ({ sips: 0, culSec: 0, kinitosRolled: 0 })),
+      }),
+    ).toBe(false);
+
+    expect(
+      isValidLocalGameStateShape('wizz-wazz-wouzz', {
+        difficulty: 'india',
+        playerCount: 4,
+        phase: 'playing',
+        roundNumber: 1,
+        turnCount: 1,
+        currentPlayerIndex: 0,
+        direction: 'cw',
+        citedAnimals: [],
+        lastPenaltyEvent: { playerIndex: 0, faultKind: 'animal', penalty: null },
+        history: [],
+        playerStats: Array.from({ length: 4 }, () => ({ faults: 0, sips: 0, culSec: 0 })),
+      }),
+    ).toBe(false);
+
+    expect(
+      isValidLocalGameStateShape('kinito', {
+        difficulty: 'unique',
+        playerCount: 3,
+        phase: 'secret_roll',
+        roundNumber: 1,
+        announcerIndex: 0,
+        receiverIndex: 1,
+        previousAnnouncement: 99,
+        currentRoll: { die1: 6, die2: 6 }, // missing score
+        playerStats: Array.from({ length: 3 }, () => ({ sips: 0, culSec: 0 })),
+      }),
+    ).toBe(false);
+
+    // updateActiveLocalGameDifficulty syncs only when active slug matches
+    const syncStorage = createMemoryKeyValue();
+    updateActiveLocalGameDifficulty('jeu-des-duels', 'nico', syncStorage);
+    expect(readActiveLocalGame(syncStorage)).toBeNull();
+    saveActiveLocalGame(
+      { slug: 'jeu-des-duels', difficulty: 'india', startedAtMs: 1_700_000_000_000 },
+      syncStorage,
+    );
+    updateActiveLocalGameDifficulty('finito', 'nico', syncStorage);
+    expect(readActiveLocalGame(syncStorage)?.difficulty).toBe('india');
+    updateActiveLocalGameDifficulty('jeu-des-duels', 'nico', syncStorage);
+    expect(readActiveLocalGame(syncStorage)?.difficulty).toBe('nico');
 
     // Real meta reader returns real difficulty/playerCount and suppresses abandonnee on finished state
     const session = createMemoryKeyValue();
@@ -640,6 +750,45 @@ describe('WakeLock controller (E03-REQ-07)', () => {
     await startPromise;
     expect(lateRelease).toHaveBeenCalledTimes(1);
     expect(late.isActive()).toBe(false);
+
+    // Concurrent acquire while releasing previous sentinel must not leak intermediate sentinel
+    let resolvePrevRelease!: () => void;
+    const prevRelease = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvePrevRelease = resolve;
+        }),
+    );
+    const secondRelease = vi.fn(async () => {});
+    const thirdRelease = vi.fn(async () => {});
+    const sentinels = [
+      { released: false, release: prevRelease },
+      { released: false, release: secondRelease },
+      { released: false, release: thirdRelease },
+    ];
+    let callIdx = 0;
+    const concurrentDoc = {
+      visibilityState: 'visible',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const concurrent = createWakeLockController({
+      wakeLock: {
+        request: async () => sentinels[callIdx++]!,
+      },
+      doc: concurrentDoc,
+    });
+    await concurrent.start(); // acquires sentinels[0]
+    const vis1 = concurrent.handleVisibilityChange(); // starts releasing sentinels[0]
+    const vis2 = concurrent.handleVisibilityChange(); // acquires sentinels[1]
+    resolvePrevRelease();
+    await Promise.all([vis1, vis2]);
+    // vis1 must have aborted after generation bump instead of acquiring sentinels[2]
+    expect(callIdx).toBe(2);
+    expect(concurrent.isActive()).toBe(true);
+    await concurrent.stop();
+    expect(secondRelease).toHaveBeenCalledTimes(1);
+    expect(thirdRelease).toHaveBeenCalledTimes(0);
   });
 });
 

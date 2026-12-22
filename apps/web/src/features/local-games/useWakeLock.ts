@@ -62,15 +62,15 @@ export function createWakeLockController(options?: {
     if (!forceReplace && sentinel && !sentinel.released) {
       return;
     }
+    const reqGen = ++generation;
     const previous = sentinel;
     sentinel = null;
     if (previous) {
       await releaseSentinel(previous);
     }
-    if (stopped) {
+    if (stopped || reqGen !== generation) {
       return;
     }
-    const reqGen = ++generation;
     try {
       const next = await wakeLock.request('screen');
       if (stopped || reqGen !== generation) {

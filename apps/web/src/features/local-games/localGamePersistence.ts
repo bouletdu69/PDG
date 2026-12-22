@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DifficultyLevel } from '@cdi/shared/catalog';
-import type { SupportedLocalGameSlug } from '@cdi/shared/games';
+import { isValidKinitoScore, type SupportedLocalGameSlug } from '@cdi/shared/games';
 import type { KeyValueStorage } from '../../lib/storage.js';
 import { isSupportedLocalGameSlug } from './localGameRegistry.js';
 
@@ -213,7 +213,41 @@ function isValidTwoDiceRecord(value: unknown): boolean {
   if (!isPlainStateRecord(value)) {
     return false;
   }
-  return isValidDieValue(value.die1, 6) && isValidDieValue(value.die2, 6);
+  return (
+    isValidDieValue(value.die1, 6) &&
+    isValidDieValue(value.die2, 6) &&
+    typeof value.score === 'number' &&
+    isValidKinitoScore(value.score)
+  );
+}
+
+function isValidKinitoPenalty(value: unknown): boolean {
+  if (!isPlainStateRecord(value)) {
+    return false;
+  }
+  if (value.kind === 'cul_sec') {
+    return value.reason === 'kinito' || value.reason === 'faute';
+  }
+  if (value.kind === 'sips') {
+    return (
+      isNonNegativeFinite(value.count) &&
+      (value.reason === 'normal' || value.reason === 'pair')
+    );
+  }
+  return false;
+}
+
+function isValidWizzPenalty(value: unknown): boolean {
+  if (!isPlainStateRecord(value) || typeof value.label !== 'string') {
+    return false;
+  }
+  if (value.kind === 'cul_sec') {
+    return true;
+  }
+  if (value.kind === 'sips') {
+    return isNonNegativeFinite(value.count);
+  }
+  return false;
 }
 
 function isValidDifficultyForSlug(slug: SupportedLocalGameSlug, value: unknown): boolean {
@@ -240,7 +274,7 @@ const ALLOWED_PHASES: Readonly<Record<SupportedLocalGameSlug, ReadonlySet<string
   finito: new Set(['rolling', 'kinito_distribution', 'duel', 'round_over', 'finished']),
   'jeu-des-duels': new Set(['rolling', 'choosing_target', 'challenging', 'round_over', 'finished']),
   'chiffou-doigts': new Set(['playing', 'awaiting_penalty_roll', 'round_over', 'finished']),
-  'chifoudoigt-v2': new Set(['playing', 'awaiting_penalty_roll', 'round_over', 'finished']),
+  'chifoudoigt-v2': new Set(['playing', 'round_over', 'finished']),
   'wizz-wazz-wouzz': new Set(['playing', 'finished']),
 };
 
@@ -299,6 +333,21 @@ export function isValidLocalGameStateShape(
   switch (slug) {
     case 'kinito': {
       if (playerCount < 2 || playerCount > 12) return false;
+      if (
+        value.previousAnnouncement !== null &&
+        value.previousAnnouncement !== undefined &&
+        (typeof value.previousAnnouncement !== 'number' ||
+          !isValidKinitoScore(value.previousAnnouncement))
+      ) {
+        return false;
+      }
+      if (
+        value.announcedScore !== null &&
+        value.announcedScore !== undefined &&
+        (typeof value.announcedScore !== 'number' || !isValidKinitoScore(value.announcedScore))
+      ) {
+        return false;
+      }
       if (value.currentRoll !== null && value.currentRoll !== undefined) {
         if (!isValidTwoDiceRecord(value.currentRoll)) return false;
       }
@@ -306,7 +355,10 @@ export function isValidLocalGameStateShape(
         if (
           !isPlainStateRecord(value.lastResolution) ||
           !isValidTwoDiceRecord(value.lastResolution.actualRoll) ||
-          !isIndexInRange(value.lastResolution.loserIndex, playerCount)
+          !isIndexInRange(value.lastResolution.loserIndex, playerCount) ||
+          !isValidKinitoPenalty(value.lastResolution.penalty) ||
+          typeof value.lastResolution.announcedScore !== 'number' ||
+          !isValidKinitoScore(value.lastResolution.announcedScore)
         ) {
           return false;
         }
@@ -353,6 +405,47 @@ export function isValidLocalGameStateShape(
       if (
         !Array.isArray(value.turnQueue) ||
         !value.turnQueue.every((idx) => isIndexInRange(idx, playerCount))
+      ) {
+        return false;
+      }
+      if (
+        !Array.isArray(value.duelParticipants) ||
+        !value.duelParticipants.every((idx) => isIndexInRange(idx, playerCount))
+      ) {
+        return false;
+      }
+      if (
+        value.loserIndex !== null &&
+        value.loserIndex !== undefined &&
+        !isIndexInRange(value.loserIndex, playerCount)
+      ) {
+        return false;
+      }
+      if (
+        value.pendingKinitoFromIndex !== null &&
+        value.pendingKinitoFromIndex !== undefined &&
+        !isIndexInRange(value.pendingKinitoFromIndex, playerCount)
+      ) {
+        return false;
+      }
+      if (
+        value.pendingKinitoScore !== null &&
+        value.pendingKinitoScore !== undefined &&
+        (typeof value.pendingKinitoScore !== 'number' ||
+          !isValidKinitoScore(value.pendingKinitoScore))
+      ) {
+        return false;
+      }
+      if (
+        !Array.isArray(value.kinitoEvents) ||
+        !value.kinitoEvents.every(
+          (ev) =>
+            isPlainStateRecord(ev) &&
+            isIndexInRange(ev.fromPlayerIndex, playerCount) &&
+            isIndexInRange(ev.toPlayerIndex, playerCount) &&
+            typeof ev.score === 'number' &&
+            isValidKinitoScore(ev.score),
+        )
       ) {
         return false;
       }
@@ -411,6 +504,13 @@ export function isValidLocalGameStateShape(
     case 'chifoudoigt-v2': {
       if (playerCount < 3 || playerCount > 16) return false;
       if (value.variantSlug !== slug) return false;
+      if (
+        slug === 'chiffou-doigts' &&
+        value.difficulty === 'souka' &&
+        value.phase === 'awaiting_penalty_roll'
+      ) {
+        return false;
+      }
       const maxDieSides: 6 | 12 =
         slug === 'chiffou-doigts' && value.difficulty === 'nico' ? 12 : 6;
       if (
@@ -453,6 +553,28 @@ export function isValidLocalGameStateShape(
       ) {
         return false;
       }
+      if (value.lastPenaltyEvent !== null && value.lastPenaltyEvent !== undefined) {
+        if (
+          !isPlainStateRecord(value.lastPenaltyEvent) ||
+          !isIndexInRange(value.lastPenaltyEvent.playerIndex, playerCount) ||
+          !isValidWizzPenalty(value.lastPenaltyEvent.penalty)
+        ) {
+          return false;
+        }
+      }
+      if (
+        !Array.isArray(value.history) ||
+        !value.history.every(
+          (entry) =>
+            isPlainStateRecord(entry) &&
+            isNonNegativeFinite(entry.turnNumber) &&
+            isIndexInRange(entry.actorIndex, playerCount) &&
+            typeof entry.action === 'string' &&
+            (entry.penalty === undefined || isValidWizzPenalty(entry.penalty)),
+        )
+      ) {
+        return false;
+      }
       return (
         isNonNegativeFinite(value.roundNumber) &&
         isNonNegativeFinite(value.turnCount) &&
@@ -491,6 +613,18 @@ export function readLocalGameFinishMeta(
   };
 }
 
+export function updateActiveLocalGameDifficulty(
+  slug: SupportedLocalGameSlug,
+  difficulty: DifficultyLevel,
+  storage?: KeyValueStorage,
+): void {
+  const active = readActiveLocalGame(storage);
+  if (!active || active.slug !== slug || active.difficulty === difficulty) {
+    return;
+  }
+  saveActiveLocalGame({ ...active, difficulty }, storage);
+}
+
 export function usePersistedLocalGameState<T>(
   slug: SupportedLocalGameSlug,
   initialOverride: T | undefined,
@@ -507,15 +641,21 @@ export function usePersistedLocalGameState<T>(
     return restored ?? createInitial();
   });
 
-  // Skip persisting when an explicit SSR/test initialOverride was passed without mounting.
-  const isTestOverrideRef = useRef(initialOverride !== undefined);
+  // Skip persisting an explicit SSR/test initialOverride even under React 19 StrictMode double-effects.
+  const initialOverrideRef = useRef(initialOverride);
 
   useEffect(() => {
-    if (isTestOverrideRef.current) {
-      isTestOverrideRef.current = false;
+    if (initialOverrideRef.current !== undefined && state === initialOverrideRef.current) {
       return;
     }
     saveLocalGameState(slug, state);
+    if (
+      isPlainStateRecord(state) &&
+      typeof state.difficulty === 'string' &&
+      isValidDifficultyForSlug(slug, state.difficulty)
+    ) {
+      updateActiveLocalGameDifficulty(slug, state.difficulty as DifficultyLevel);
+    }
   }, [slug, state]);
 
   return [state, setState] as const;

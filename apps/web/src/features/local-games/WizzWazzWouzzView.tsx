@@ -361,7 +361,7 @@ export function WizzWazzWouzzView({
             <button
               type="button"
               onClick={() => setState((prev) => clearWizzAnimals(prev))}
-              className="inline-flex min-h-[44px] cursor-pointer items-center rounded-[10px] border-2 border-ink-outline bg-surface-night px-2.5 font-mono text-[12px] font-bold text-ink-light uppercase"
+              className="inline-flex min-h-[48px] cursor-pointer items-center rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 font-mono text-[12px] font-bold text-ink-light uppercase"
             >
               Vider
             </button>

@@ -12,7 +12,7 @@ review: quick
 review_source: pinned
 lenses_ran: ['quick']
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '_bmad-output/ux-system-appli-jeux-soiree/DESIGN.md'
   - '_bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md'
@@ -121,6 +121,17 @@ deferred: []
   - `[medium]` `[patch]` `playWouzz` et la grille `Wouzz` de `WizzWazzWouzzView.tsx` autorisaient à cibler le joueur actif lui-même — auto-ciblage rejeté dans `playWouzz` et exclu de la grille UI.
   - `[medium]` `[patch]` Assertions `3.1` affaiblies ou retirées dans `localGames.test.ts` (`game_launch` fields, SSR `FinitoView`/`PrechoView`) — assertions restaurées et nouveaux tests ciblés ajoutés pour tous les correctifs.
 
+### 2026-12-22 — Follow-up review pass (quick)
+- verdicts: 7 findings — high 0, medium 4, low 3, false 0, maybe-false 0
+- findings:
+  - `[medium]` `[patch]` `localGamePersistence.ts` autorisait `awaiting_penalty_roll` sur `chifoudoigt-v2` et sur `chiffou-doigts` `souka` (soft-lock `5×dnull`) — `'awaiting_penalty_roll'` retiré de `ALLOWED_PHASES['chifoudoigt-v2']` et couple `chiffou-doigts` + `souka` + `awaiting_penalty_roll` rejeté dans `isValidLocalGameStateShape`.
+  - `[medium]` `[patch]` `isValidLocalGameStateShape` laissait non validés des champs imbriqués déréférencés à la restauration (`finito.duelParticipants`/`loserIndex`/`pendingKinitoFromIndex`/`pendingKinitoScore`/`kinitoEvents`, `wizz-wazz-wouzz.lastPenaltyEvent`/`history`, `kinito.lastResolution.penalty`/`announcedScore`/`previousAnnouncement`/`twoDice.score`) — validateurs ajoutés (`isValidKinitoPenalty`, `isValidWizzPenalty`, `isValidKinitoScore` dans `isValidTwoDiceRecord`, tableaux et index).
+  - `[medium]` `[patch]` `createWakeLockController.acquire` incrémentait `generation` après `await releaseSentinel(previous)` (fuite possible d'un sentinel lors de deux `acquire()` concurrents) — `const reqGen = ++generation` déplacé avant `await releaseSentinel(previous)` avec garde `if (stopped || reqGen !== generation) return;`.
+  - `[low]` `[patch]` Bouton `Vider` dans `WizzWazzWouzzView.tsx` à `min-h-[44px]` dans la zone de contenu principale (exigence `DESIGN.md` / plan `>= 48px`) — passé à `min-h-[48px]`.
+  - `[low]` `[patch]` `cdi_local_game_active_v1.difficulty` restait figé sur `initialDifficulty` après un changement de difficulté en cours de partie ou une restauration `isRestored` — `updateActiveLocalGameDifficulty` appelé depuis `usePersistedLocalGameState` (uniquement si l'enregistrement actif correspond au slug) et `LocalGameHost` lit `readLocalGameFinishMeta(slug)?.difficulty ?? initialDifficulty` lors d'une restauration.
+  - `[low]` `[patch]` `usePersistedLocalGameState` basculait `isTestOverrideRef.current = false` au 1er effet, persistant `initialOverride` sous React 19 StrictMode — remplacé par comparaison `initialOverrideRef.current !== undefined && state === initialOverrideRef.current`.
+  - `[medium]` `[patch]` Tests `localGames.test.ts` ne vérifiaient pas la branche `(+N gorgées)` de `triple_null_cul_sec` en phase `challenging` ni l'absence du score réel (`Paire de 6` / `Dé face 6` / `Annoncer 66`) sur `KinitoView` restauré (`ST-5`) — tests renforcés + cas de régression ajoutés pour tous les patchs ci-dessus.
+
 ## Design Notes
 
 - **Pas d'import circulaire `INV-7` :** `inv7-audit.ts` accepte un 5e argument optionnel `readonly { readonly id: string; readonly field: string; readonly text: string }[] = []`, évitant que `catalog/` dépende de `games/` alors que `games/` importe `DifficultyLevel` depuis `catalog/types.ts`.
@@ -168,17 +179,16 @@ Implémentation complète de `ticket 3.2` : moteurs purs déterministes client-s
 
 ### Review Findings Breakdown
 - Passe initiale (`quick`) — Patched: 9 (`high`: 1, `medium`: 6, `low`: 2), Deferred: 0, Rejected: 0.
+- Passe de suivi (`quick`, `followup_pass: true`) — Patched: 7 (`high`: 0, `medium`: 4, `low`: 3), Deferred: 0, Rejected: 0.
 
 ### Follow-up Review Recommendation
-- `followup_review_recommended: true` — 1 finding `high` et 6 `medium` ont été patchés en 1re passe (`setChiffouDifficulty`, `setDuelsDifficulty`, restauration/sortie `LocalGameHost`, validation stricte `localGamePersistence`, réutilisation `E03_TEXTS`, auto-ciblage `Wouzz`, restauration assertions `localGames.test.ts`) ; une seconde passe indépendante rapide est recommandée pour vérifier ces correctifs.
+- `followup_review_recommended: false` — Aucun finding `high` patché sur cette passe de suivi (`high`: 0, `medium`: 4, `low`: 3) ; convergence atteinte.
 
 ### Verification
-- `pnpm build` : OK (`@cdi/shared`, `@cdi/server`, `@cdi/web`, `index-QFmMaFx6.js` `469.10 kB`, PWA precache 25 entries, `851.74 KiB`).
+- `pnpm build` : OK (`@cdi/shared`, `@cdi/server`, `@cdi/web`, `index-CrKvTZ1t.js` `470.85 kB`, PWA precache 25 entries, `853.45 KiB`).
 - `pnpm typecheck` : OK (0 erreur sur les 3 paquets).
-- `pnpm test` : OK — `@cdi/shared` 58/58, `@cdi/server` 25/25, `@cdi/web` 62/62 (total **145/145**).
-- `PUBLIC_RELEASE=true` (`inv7.test.ts` avec liste noire fictive temporaire) : OK (7/7).
-- Live dev Fastify (`127.0.0.1:37405`) + audit bundle : `GET /` `200`, `GET /assets/index-QFmMaFx6.js` `200`, 7 slugs présents, zéro `zod` / `node:fs` / `fonts.googleapis.com` / `fonts.gstatic.com`.
+- `pnpm test` : OK — `@cdi/shared` 58/58 (7 fichiers), `@cdi/server` 25/25 (3 fichiers), `@cdi/web` 62/62 (10 fichiers), total **145/145**.
+- Audit bundle (`index-CrKvTZ1t.js`) : `BUNDLE_CLEAN` (zéro `zod`, `node:fs`, `fonts.googleapis.com`, `fonts.gstatic.com`).
 
 ### Residual Risks
-- Seconde passe de revue recommandée sur les 9 patchs post-revue (`followup_review_recommended: true`).
 - Vérification E2E interactive sur mobile réel (`WakeLock`, rechargement d'onglet en cours de manche, appel `/api/profile/sessions` avec `cdi-db` réel) et audit `INV-7` avec la liste noire locale privée hors Git restent à exécuter avant ouverture publique.

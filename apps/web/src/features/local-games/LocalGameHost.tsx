@@ -166,9 +166,12 @@ export function LocalGameHost({
 
   // E03-REQ-07 / E03-REQ-09 / OKR-1: persister le jeu actif et enregistrer `game_launch` au montage (sauf restauration).
   useEffect(() => {
+    const activeDifficulty = isRestored
+      ? (readLocalGameFinishMeta(slug)?.difficulty ?? initialDifficulty)
+      : initialDifficulty;
     saveActiveLocalGame({
       slug,
-      difficulty: initialDifficulty,
+      difficulty: activeDifficulty,
       startedAtMs: startedAtRef.current,
     });
     if (launchedRef.current) return;
