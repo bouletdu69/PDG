@@ -1,9 +1,11 @@
 import { createApiError } from '@cdi/shared';
 import {
+  favoriteGameSlugSchema,
   sanitizeReturnTo,
   updateProfileSchema,
   type ProfileData,
 } from '@cdi/shared/profile';
+import { gameSessionInputSchema } from '@cdi/shared/session';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { isDbUnavailableError } from './db.js';
 import type { ProfileService } from './profileService.js';
@@ -383,6 +385,172 @@ export async function registerAuthProfilesRoutes(
         return reply
           .code(500)
           .send(createApiError('PROFILE_ERROR', 'Impossible de supprimer le compte.'));
+      }
+    },
+  );
+
+  app.get(
+    '/api/profile/favorites',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        const favorites = await controller.profileService.listFavorites(user.id);
+        return reply.code(200).send({ favorites });
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('PROFILE_ERROR', 'Impossible de charger les favoris.'));
+      }
+    },
+  );
+
+  app.put<{ Params: { gameSlug: string } }>(
+    '/api/profile/favorites/:gameSlug',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        const parsedSlug = favoriteGameSlugSchema.safeParse(request.params.gameSlug);
+        if (!parsedSlug.success) {
+          const message = parsedSlug.error.issues[0]?.message ?? 'Jeu inconnu du catalogue.';
+          return reply.code(400).send(createApiError('INVALID_FAVORITE', message));
+        }
+        const favorites = await controller.profileService.addFavorite(user.id, parsedSlug.data);
+        return reply.code(200).send({ favorites });
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('PROFILE_ERROR', 'Impossible de mettre à jour les favoris.'));
+      }
+    },
+  );
+
+  app.delete<{ Params: { gameSlug: string } }>(
+    '/api/profile/favorites/:gameSlug',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        const parsedSlug = favoriteGameSlugSchema.safeParse(request.params.gameSlug);
+        if (!parsedSlug.success) {
+          const message = parsedSlug.error.issues[0]?.message ?? 'Jeu inconnu du catalogue.';
+          return reply.code(400).send(createApiError('INVALID_FAVORITE', message));
+        }
+        const favorites = await controller.profileService.removeFavorite(user.id, parsedSlug.data);
+        return reply.code(200).send({ favorites });
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('PROFILE_ERROR', 'Impossible de supprimer le favori.'));
+      }
+    },
+  );
+
+  app.get(
+    '/api/profile/sessions',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        const sessions = await controller.profileService.listFinishedSessions(user.id);
+        return reply.code(200).send({ sessions });
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('PROFILE_ERROR', "Impossible de charger l'historique."));
+      }
+    },
+  );
+
+  app.post(
+    '/api/profile/sessions',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        const parsed = gameSessionInputSchema.safeParse(request.body);
+        if (!parsed.success) {
+          const message = parsed.error.issues[0]?.message ?? 'Données de partie invalides.';
+          return reply.code(400).send(createApiError('INVALID_SESSION', message));
+        }
+        if (parsed.data.status !== 'terminee') {
+          return reply.code(200).send({
+            archived: false,
+            reason: 'SESSION_IGNORED',
+          });
+        }
+        const result = await controller.profileService.archiveFinishedSession(user.id, parsed.data);
+        return reply.code(result.archived ? 201 : 200).send(result);
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('PROFILE_ERROR', "Impossible d'enregistrer la partie."));
       }
     },
   );

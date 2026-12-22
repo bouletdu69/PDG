@@ -74,3 +74,35 @@ export function findGameById(gameId: string | null): GameEntry | null {
   }
   return CATALOG_GAMES.find((game) => game.id === gameId) ?? null;
 }
+
+/**
+ * Épingle en tête de liste les jeux favoris présents dans `items`,
+ * dans l'ordre des favoris, sans jamais dupliquer d'entrée (`E02-REQ-07`).
+ */
+export function pinFavoriteGames(
+  items: readonly GameEntry[],
+  favoriteSlugs: readonly string[],
+): readonly GameEntry[] {
+  if (items.length <= 1 || favoriteSlugs.length === 0) {
+    return items;
+  }
+  const bySlug = new Map<string, GameEntry>();
+  for (const game of items) {
+    bySlug.set(game.slug, game);
+  }
+  const pinned: GameEntry[] = [];
+  const pinnedSlugs = new Set<string>();
+  for (const slug of favoriteSlugs) {
+    if (pinnedSlugs.has(slug)) continue;
+    const match = bySlug.get(slug);
+    if (match) {
+      pinned.push(match);
+      pinnedSlugs.add(slug);
+    }
+  }
+  if (pinned.length === 0) {
+    return items;
+  }
+  const rest = items.filter((game) => !pinnedSlugs.has(game.slug));
+  return [...pinned, ...rest];
+}

@@ -6,9 +6,12 @@ import {
   validatePseudoClient,
   type ProfileData,
 } from '@cdi/shared/profile-client';
+import { CATALOG_GAMES, getGameModeBadge, getVariantShortLabel } from '@cdi/shared/catalog';
+import type { ArchivedGameSession } from '@cdi/shared/session-client';
 import {
   CheckIcon,
   FileTextIcon,
+  HistoryIcon,
   LogOutIcon,
   ShieldIcon,
   TrashIcon,
@@ -17,8 +20,20 @@ import {
 import { AvatarArtwork } from './AvatarArtwork.js';
 import { LegalPrivacyView } from './LegalPrivacyView.js';
 
+const GAME_NAME_BY_SLUG = new Map(CATALOG_GAMES.map((game) => [game.slug, game.name]));
+
+function formatSessionDate(isoDate: string): string {
+  const parsed = new Date(isoDate);
+  if (!Number.isFinite(parsed.getTime())) {
+    return '';
+  }
+  return parsed.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+}
+
 interface ProfileDrawerProps {
   profile: ProfileData | null;
+  sessions?: readonly ArchivedGameSession[];
+  pendingSyncCount?: number;
   authLoading: boolean;
   isOnline: boolean;
   dbUnavailable: boolean;
@@ -36,6 +51,8 @@ interface ProfileDrawerProps {
 
 export function ProfileDrawer({
   profile,
+  sessions = [],
+  pendingSyncCount = 0,
   authLoading,
   isOnline,
   dbUnavailable,
@@ -328,6 +345,67 @@ export function ProfileDrawer({
           <span>{isSaving ? 'Enregistrement...' : 'Valider'}</span>
         </button>
       </form>
+
+      <section
+        aria-labelledby="profile-history-title"
+        className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-night p-3.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <HistoryIcon size={17} className="text-primary-amber" />
+            <h3
+              id="profile-history-title"
+              className="font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+            >
+              Historique des parties
+            </h3>
+          </div>
+          {pendingSyncCount > 0 ? (
+            <span className="rounded-[8px] border-2 border-ink-outline bg-diff-india px-2 py-0.5 font-mono text-[12px] font-bold text-ink-on-amber tabular-nums">
+              {pendingSyncCount} en file
+            </span>
+          ) : null}
+        </div>
+
+        {pendingSyncCount > 0 ? (
+          <p className="text-[14px] font-medium text-ink-muted">
+            Synchronisation automatique au retour du réseau.
+          </p>
+        ) : null}
+
+        {sessions.length > 0 ? (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {sessions.slice(0, 10).map((session) => (
+              <li
+                key={session.id}
+                className="flex items-center justify-between gap-2 rounded-[10px] border-2 border-ink-outline bg-surface-slate-hi px-3 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-[14px] font-black text-ink-light uppercase">
+                    {GAME_NAME_BY_SLUG.get(session.gameSlug) ?? session.gameSlug}
+                  </p>
+                  <p className="text-[14px] font-medium text-ink-muted tabular-nums">
+                    {getVariantShortLabel(session.difficulty)}
+                    {formatSessionDate(session.playedAt)
+                      ? ` · ${formatSessionDate(session.playedAt)}`
+                      : ''}
+                    {session.duration_s !== null
+                      ? ` · ${Math.max(1, Math.round(session.duration_s / 60))} min`
+                      : ''}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-[8px] border-2 border-ink-outline bg-surface-night px-2 py-0.5 font-mono text-[12px] font-bold text-primary-amber uppercase">
+                  {getGameModeBadge(session.mode)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[14px] font-medium text-ink-muted">
+            Aucune partie terminée pour le moment.
+          </p>
+        )}
+      </section>
 
       <div className="flex flex-col gap-2">
         <button

@@ -1,0 +1,11 @@
+[Unit]
+Description=Planification quotidienne de la sauvegarde pg_dump cdi-db (rétention 14 jours)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=10m
+Unit=cdi-db-backup.service
+
+[Install]
+WantedBy=timers.target

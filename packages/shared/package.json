@@ -32,6 +32,14 @@
     "./profile-client": {
       "types": "./dist/profile/avatars.d.ts",
       "import": "./dist/profile/avatars.js"
+    },
+    "./session": {
+      "types": "./dist/contracts/session.d.ts",
+      "import": "./dist/contracts/session.js"
+    },
+    "./session-client": {
+      "types": "./dist/contracts/session-client.d.ts",
+      "import": "./dist/contracts/session-client.js"
     }
   },
   "scripts": {

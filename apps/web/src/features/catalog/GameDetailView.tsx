@@ -8,7 +8,14 @@ import {
   type DifficultyLevel,
   type GameEntry,
 } from '@cdi/shared/catalog';
-import { ArrowLeftIcon, DiceIcon, QrCodeIcon, UsersIcon, WifiOffIcon } from '../../components/Icons.js';
+import {
+  ArrowLeftIcon,
+  DiceIcon,
+  QrCodeIcon,
+  StarIcon,
+  UsersIcon,
+  WifiOffIcon,
+} from '../../components/Icons.js';
 import { OFFLINE_ROOM_MESSAGE } from '../pwa/networkState.js';
 import { parseJoinCodeSubmission, resolveSelectedVariant } from './catalogViewState.js';
 
@@ -21,6 +28,11 @@ interface GameDetailViewProps {
   game: GameEntry;
   totalCount: number;
   isOnline?: boolean;
+  isAuthenticated?: boolean;
+  isFavorite?: boolean;
+  pendingSyncCount?: number;
+  favoriteError?: string | null;
+  onToggleFavorite?: (gameSlug: string) => void;
   onBack: () => void;
   onNavigateRoom: (roomCode: string) => void;
   renderCta?: (context: GameDetailCtaContext) => ReactNode;
@@ -37,6 +49,11 @@ export function GameDetailView({
   game,
   totalCount,
   isOnline = true,
+  isAuthenticated = false,
+  isFavorite = false,
+  pendingSyncCount = 0,
+  favoriteError = null,
+  onToggleFavorite,
   onBack,
   onNavigateRoom,
   renderCta,
@@ -72,16 +89,58 @@ export function GameDetailView({
 
   return (
     <div className="flex flex-col gap-3.5">
-      {/* Return button */}
-      <button
-        ref={backButtonRef}
-        type="button"
-        onClick={onBack}
-        className="cel-outline-sm cel-press inline-flex min-h-[48px] self-start cursor-pointer items-center gap-2 rounded-[12px] bg-surface-slate-hi px-3.5 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase tabular-nums"
-      >
-        <ArrowLeftIcon size={17} />
-        <span>{totalCount} Jeux</span>
-      </button>
+      {/* Return & favorite row */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          ref={backButtonRef}
+          type="button"
+          onClick={onBack}
+          className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-[12px] bg-surface-slate-hi px-3.5 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase tabular-nums"
+        >
+          <ArrowLeftIcon size={17} />
+          <span>{totalCount} Jeux</span>
+        </button>
+
+        {isAuthenticated && onToggleFavorite ? (
+          <button
+            type="button"
+            aria-pressed={isFavorite}
+            aria-label={
+              isFavorite
+                ? `Retirer ${game.name} des favoris`
+                : `Ajouter ${game.name} aux favoris`
+            }
+            onClick={() => onToggleFavorite(game.slug)}
+            className={`cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-[12px] px-3 font-display text-[14px] font-extrabold tracking-[0.02em] uppercase ${
+              isFavorite
+                ? 'bg-primary-amber text-ink-on-amber'
+                : 'bg-surface-slate-hi text-ink-light'
+            }`}
+          >
+            <StarIcon size={18} filled={isFavorite} />
+            <span>{isFavorite ? 'Favori' : 'Épingler'}</span>
+          </button>
+        ) : null}
+      </div>
+
+      {favoriteError ? (
+        <p
+          role="alert"
+          className="cel-outline-sm rounded-[10px] bg-diff-nico px-3 py-2 text-[14px] font-semibold text-white"
+        >
+          {favoriteError}
+        </p>
+      ) : null}
+
+      {isAuthenticated && pendingSyncCount > 0 ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="cel-outline-sm rounded-[10px] bg-surface-night px-3 py-2 text-[14px] font-medium text-ink-muted"
+        >
+          {pendingSyncCount} action{pendingSyncCount > 1 ? 's' : ''} en attente de synchronisation.
+        </p>
+      ) : null}
 
       {/* Metadata strip */}
       <div className="flex flex-wrap items-center gap-2">

@@ -227,3 +227,24 @@ export function FileTextIcon(props: IconProps) {
     </SvgBase>
   );
 }
+
+export function StarIcon({ filled = false, ...props }: IconProps & { filled?: boolean }) {
+  return (
+    <SvgBase {...props}>
+      <path
+        d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.9L12 3.2Z"
+        fill={filled ? 'currentColor' : 'none'}
+      />
+    </SvgBase>
+  );
+}
+
+export function HistoryIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7v5l3 2" />
+    </SvgBase>
+  );
+}

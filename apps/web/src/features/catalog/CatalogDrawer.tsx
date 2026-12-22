@@ -6,32 +6,44 @@ import {
   type CatalogFilter,
   type GameEntry,
 } from '@cdi/shared/catalog';
-import { CloseIcon, SearchIcon } from '../../components/Icons.js';
-import { getCatalogEmptyState } from './catalogViewState.js';
+import { CloseIcon, SearchIcon, StarIcon } from '../../components/Icons.js';
+import { getCatalogEmptyState, pinFavoriteGames } from './catalogViewState.js';
 
 interface CatalogDrawerProps {
   games: readonly GameEntry[];
   query: string;
   filter: CatalogFilter;
+  isAuthenticated?: boolean;
+  favoriteSlugs?: readonly string[];
+  pendingSyncCount?: number;
+  favoriteError?: string | null;
   restoreFocusGameId?: string | null;
   onFocusRestored?: () => void;
   onQueryChange: (next: string) => void;
   onFilterChange: (next: CatalogFilter) => void;
   onSelectGame: (game: GameEntry) => void;
+  onToggleFavorite?: (gameSlug: string) => void;
 }
 
 export function CatalogDrawer({
   games,
   query,
   filter,
+  isAuthenticated = false,
+  favoriteSlugs = [],
+  pendingSyncCount = 0,
+  favoriteError = null,
   restoreFocusGameId,
   onFocusRestored,
   onQueryChange,
   onFilterChange,
   onSelectGame,
+  onToggleFavorite,
 }: CatalogDrawerProps) {
   const { totalCount, playableCount } = getCatalogCounts(games);
-  const { items } = filterCatalogGames(games, query, filter);
+  const { items: filteredItems } = filterCatalogGames(games, query, filter);
+  const items = isAuthenticated ? pinFavoriteGames(filteredItems, favoriteSlugs) : filteredItems;
+  const favoriteSet = new Set(isAuthenticated ? favoriteSlugs : []);
   const emptyState = getCatalogEmptyState(games, query, filter);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const gameBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -119,41 +131,82 @@ export function CatalogDrawer({
       </div>
 
       {/* Results list or ST-2 empty state */}
+      {favoriteError ? (
+        <p
+          role="alert"
+          className="cel-outline-sm rounded-[10px] bg-diff-nico px-3 py-2 text-[14px] font-semibold text-white"
+        >
+          {favoriteError}
+        </p>
+      ) : null}
+
+      {isAuthenticated && pendingSyncCount > 0 ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="cel-outline-sm rounded-[10px] bg-surface-night px-3 py-2 text-[14px] font-medium text-ink-muted"
+        >
+          {pendingSyncCount} action{pendingSyncCount > 1 ? 's' : ''} en attente de synchronisation.
+        </p>
+      ) : null}
+
       {items.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {items.map((game) => (
-            <li key={game.id}>
-              <button
-                ref={(node) => {
-                  if (node) {
-                    gameBtnRefs.current.set(game.id, node);
-                  } else {
-                    gameBtnRefs.current.delete(game.id);
-                  }
-                }}
-                type="button"
-                onClick={() => onSelectGame(game)}
-                className="cel-outline-sm cel-press flex min-h-[64px] w-full cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-surface-paper px-3.5 py-3 text-left text-ink-paper"
-              >
-                <div className="min-w-0 flex-1">
-                  <span className="block truncate font-display text-[16px] font-black tracking-[0.02em] text-ink-paper uppercase">
-                    {game.name}
-                  </span>
-                  <span className="mt-0.5 block line-clamp-2 text-[14px] font-medium leading-[1.35] text-ink-paper-soft">
-                    {game.shortDescription}
-                  </span>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="rounded-[8px] border-2 border-ink-outline bg-surface-night px-2 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber uppercase whitespace-nowrap">
-                    {getGameModeBadge(game.mode)}
-                  </span>
-                  <span className="font-mono text-[12px] font-bold text-ink-paper-soft uppercase">
-                    {game.zone === 'table_de_jeu' ? 'Table' : 'Canapé'}
-                  </span>
-                </div>
-              </button>
-            </li>
-          ))}
+          {items.map((game) => {
+            const isFavorite = favoriteSet.has(game.slug);
+            return (
+              <li key={game.id} className="flex items-stretch gap-2">
+                <button
+                  ref={(node) => {
+                    if (node) {
+                      gameBtnRefs.current.set(game.id, node);
+                    } else {
+                      gameBtnRefs.current.delete(game.id);
+                    }
+                  }}
+                  type="button"
+                  onClick={() => onSelectGame(game)}
+                  className="cel-outline-sm cel-press flex min-h-[64px] min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-surface-paper px-3.5 py-3 text-left text-ink-paper"
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate font-display text-[16px] font-black tracking-[0.02em] text-ink-paper uppercase">
+                      {game.name}
+                    </span>
+                    <span className="mt-0.5 block line-clamp-2 text-[14px] font-medium leading-[1.35] text-ink-paper-soft">
+                      {game.shortDescription}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="rounded-[8px] border-2 border-ink-outline bg-surface-night px-2 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber uppercase whitespace-nowrap">
+                      {getGameModeBadge(game.mode)}
+                    </span>
+                    <span className="font-mono text-[12px] font-bold text-ink-paper-soft uppercase">
+                      {game.zone === 'table_de_jeu' ? 'Table' : 'Canapé'}
+                    </span>
+                  </div>
+                </button>
+                {isAuthenticated && onToggleFavorite ? (
+                  <button
+                    type="button"
+                    aria-pressed={isFavorite}
+                    aria-label={
+                      isFavorite
+                        ? `Retirer ${game.name} des favoris`
+                        : `Ajouter ${game.name} aux favoris`
+                    }
+                    onClick={() => onToggleFavorite(game.slug)}
+                    className={`cel-outline-sm cel-press grid min-h-[48px] w-12 shrink-0 cursor-pointer place-items-center rounded-[14px] ${
+                      isFavorite
+                        ? 'bg-primary-amber text-ink-on-amber'
+                        : 'bg-surface-slate-hi text-ink-muted'
+                    }`}
+                  >
+                    <StarIcon size={20} filled={isFavorite} />
+                  </button>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <div

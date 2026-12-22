@@ -13,8 +13,10 @@ import {
   SYNC_QUEUE_CACHE_KEY,
   consumePendingReturnTo,
   purgeAccountLocalCache,
+  readCachedFavorites,
   readCachedProfile,
   savePendingReturnTo,
+  writeCachedFavorites,
   writeCachedProfile,
 } from './profileCache.js';
 
@@ -80,6 +82,19 @@ describe('profileCache (E02-REQ-04, E02-REQ-05, E02-REQ-06)', () => {
 
     expect(savePendingReturnTo('https://evil.test/phish', storage)).toBe('/');
     expect(consumePendingReturnTo(storage)).toBe('/');
+  });
+
+  it('caches deduplicated favorites and drops corrupted entries', () => {
+    const storage = createMemoryBackedStorage();
+    writeCachedFavorites(['le-99', 'kinito', 'le-99'], storage);
+    expect(readCachedFavorites(storage)).toEqual(['le-99', 'kinito']);
+
+    storage.setItem(FAVORITES_CACHE_KEY, '{not-json');
+    expect(readCachedFavorites(storage)).toEqual([]);
+    expect(storage.getItem(FAVORITES_CACHE_KEY)).toBeNull();
+
+    writeCachedFavorites([], storage);
+    expect(storage.getItem(FAVORITES_CACHE_KEY)).toBeNull();
   });
 });
 

@@ -2,6 +2,10 @@ import type { FastifyRequest } from 'fastify';
 import { createAuth, type CreateAuthOptions } from './auth.js';
 import { createDatabase, type CreateDatabaseOptions, type DatabaseHandle } from './db.js';
 import { createProfileService } from './profileService.js';
+import {
+  createAuthProfilesInternalService,
+  type AuthProfilesInternalService,
+} from './service.js';
 import type { AuthProfilesController, AuthSessionUser } from './routes.js';
 
 export { createDatabase, DEFAULT_MIGRATIONS_DIR, isDbUnavailableError } from './db.js';
@@ -10,6 +14,11 @@ export { createAuth } from './auth.js';
 export type { AppAuth } from './auth.js';
 export { createProfileService } from './profileService.js';
 export type { ProfileService } from './profileService.js';
+export {
+  createAuthProfilesInternalService,
+  type AuthProfilesInternalService,
+  type ConnectedProfileSummary,
+} from './service.js';
 export {
   DB_UNAVAILABLE_MESSAGE,
   UNAUTHENTICATED_MESSAGE,
@@ -21,6 +30,7 @@ export * from './schema.js';
 export interface AuthProfilesRuntime {
   readonly database: DatabaseHandle;
   readonly controller: AuthProfilesController;
+  readonly internalService: AuthProfilesInternalService;
   readonly close: () => Promise<void>;
 }
 
@@ -72,6 +82,7 @@ export function createAuthProfilesRuntime(
   });
 
   const profileService = createProfileService(database.db);
+  const internalService = createAuthProfilesInternalService(profileService);
 
   const googleEnabled =
     options.googleClientId.trim().length > 0 && options.googleClientSecret.trim().length > 0;
@@ -122,6 +133,7 @@ export function createAuthProfilesRuntime(
   return {
     database,
     controller,
+    internalService,
     close: () => database.close(),
   };
 }

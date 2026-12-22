@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CATALOG_GAMES } from '../catalog/games.js';
 import {
   DEFAULT_AVATAR_ID,
   DEFAULT_GUEST_PSEUDO,
@@ -80,5 +81,22 @@ export const returnToSchema = z
   .optional()
   .transform((value) => sanitizeReturnTo(value));
 
+const VALID_FAVORITE_SLUGS = new Set(CATALOG_GAMES.map((game) => game.slug));
+
+export const favoriteGameSlugSchema = z
+  .string()
+  .trim()
+  .min(1, 'Jeu requis.')
+  .refine((slug) => VALID_FAVORITE_SLUGS.has(slug), {
+    message: 'Jeu inconnu du catalogue.',
+  });
+
+export const favoritesResponseSchema = z
+  .object({
+    favorites: z.array(favoriteGameSlugSchema),
+  })
+  .strict();
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ProfileResponse = z.infer<typeof profileResponseSchema>;
+export type FavoritesResponse = z.infer<typeof favoritesResponseSchema>;

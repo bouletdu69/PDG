@@ -5,7 +5,39 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../app.js';
 import { isDbUnavailableError } from './db.js';
+import type { ProfileService } from './profileService.js';
 import type { AuthProfilesController } from './routes.js';
+import { createAuthProfilesInternalService } from './service.js';
+
+function createMockProfileService(overrides: Partial<ProfileService> = {}): ProfileService {
+  return {
+    getOrCreateProfile: async () => null,
+    updateProfile: async () => null,
+    deleteAccountAndData: async () => false,
+    listFavorites: async () => [],
+    addFavorite: async () => [],
+    removeFavorite: async () => [],
+    listFinishedSessions: async () => [],
+    archiveFinishedSession: async (_userId, input) =>
+      input.status === 'terminee'
+        ? {
+            archived: true,
+            session: {
+              id: '00000000-0000-4000-8000-000000000001',
+              clientSessionId: input.clientSessionId,
+              gameSlug: input.gameSlug,
+              mode: input.mode,
+              difficulty: input.difficulty,
+              outcome: input.outcome,
+              duration_s: input.duration_s ?? null,
+              playerCount: input.playerCount ?? null,
+              playedAt: input.playedAt,
+            },
+          }
+        : { archived: false, reason: 'SESSION_IGNORED' },
+    ...overrides,
+  };
+}
 
 function createMockController(overrides: Partial<AuthProfilesController> = {}): AuthProfilesController {
   return {
@@ -20,11 +52,7 @@ function createMockController(overrides: Partial<AuthProfilesController> = {}): 
     getSignOutSetCookies: async () => [
       'better-auth.session_token=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax',
     ],
-    profileService: {
-      getOrCreateProfile: async () => null,
-      updateProfile: async () => null,
-      deleteAccountAndData: async () => false,
-    },
+    profileService: createMockProfileService(),
     googleEnabled: true,
     rateLimitMax: 50,
     ...overrides,
@@ -96,6 +124,23 @@ describe('auth-profiles routes (E02-REQ-02, E02-REQ-04, E02-REQ-05, E02-REQ-06)'
         { method: 'GET' as const, url: '/api/profile' },
         { method: 'PATCH' as const, url: '/api/profile', payload: { pseudo: 'Sam' } },
         { method: 'DELETE' as const, url: '/api/profile' },
+        { method: 'GET' as const, url: '/api/profile/favorites' },
+        { method: 'PUT' as const, url: '/api/profile/favorites/le-99' },
+        { method: 'DELETE' as const, url: '/api/profile/favorites/le-99' },
+        { method: 'GET' as const, url: '/api/profile/sessions' },
+        {
+          method: 'POST' as const,
+          url: '/api/profile/sessions',
+          payload: {
+            clientSessionId: 's-1',
+            gameSlug: 'le-99',
+            mode: 'jouable_multi',
+            difficulty: 'india',
+            status: 'terminee',
+            outcome: 'terminee',
+            playedAt: '2026-12-22T00:00:00.000Z',
+          },
+        },
         { method: 'GET' as const, url: '/api/auth/providers' },
         { method: 'GET' as const, url: '/api/auth/get-session' },
       ]) {
@@ -383,5 +428,254 @@ describe('auth-profiles routes (E02-REQ-02, E02-REQ-04, E02-REQ-05, E02-REQ-06)'
     } finally {
       await app.close();
     }
+  });
+});
+
+describe('favorites, sessions & internal service (E02-REQ-07, E02-REQ-08, E02-REQ-10)', () => {
+  let tmpDir: string;
+
+  beforeAll(async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cdi-e02-22-test-'));
+    await fs.writeFile(
+      path.join(tmpDir, 'index.html'),
+      '<!doctype html><html lang="fr"><body>La Taverne</body></html>',
+    );
+  });
+
+  afterAll(async () => {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  it('requires auth, validates catalog slugs, toggles favorites idempotently, and ignores abandonnee sessions', async () => {
+    const storedFavorites = new Set<string>();
+    const storedSessions = new Map<
+      string,
+      {
+        id: string;
+        clientSessionId: string;
+        gameSlug: string;
+        mode: 'jouable_local' | 'jouable_multi';
+        difficulty: 'souka' | 'india' | 'nico' | 'unique';
+        outcome: string;
+        duration_s: number | null;
+        playerCount: number | null;
+        playedAt: string;
+      }
+    >();
+    let authedUser: { id: string } | null = null;
+    const archiveSpy = vi.fn(async (_userId: string, input: Parameters<ProfileService['archiveFinishedSession']>[1]) => {
+      if (input.status !== 'terminee') {
+        return { archived: false as const, reason: 'SESSION_IGNORED' as const };
+      }
+      if (!storedSessions.has(input.clientSessionId)) {
+        storedSessions.set(input.clientSessionId, {
+          id: `00000000-0000-4000-8000-00000000000${storedSessions.size + 1}`,
+          clientSessionId: input.clientSessionId,
+          gameSlug: input.gameSlug,
+          mode: input.mode,
+          difficulty: input.difficulty,
+          outcome: input.outcome,
+          duration_s: input.duration_s ?? null,
+          playerCount: input.playerCount ?? null,
+          playedAt: input.playedAt,
+        });
+      }
+      return {
+        archived: true as const,
+        session: storedSessions.get(input.clientSessionId)!,
+      };
+    });
+
+    const profileService = createMockProfileService({
+      listFavorites: async () => Array.from(storedFavorites),
+      addFavorite: async (_userId, slug) => {
+        storedFavorites.add(slug);
+        return Array.from(storedFavorites);
+      },
+      removeFavorite: async (_userId, slug) => {
+        storedFavorites.delete(slug);
+        return Array.from(storedFavorites);
+      },
+      listFinishedSessions: async () => Array.from(storedSessions.values()),
+      archiveFinishedSession: archiveSpy,
+    });
+
+    const app = await buildApp({
+      webDistDir: tmpDir,
+      logger: false,
+      authProfiles: createMockController({
+        getSessionUser: async () => authedUser,
+        profileService,
+      }),
+    });
+    await app.ready();
+
+    try {
+      // Guest -> 401 on all new routes
+      for (const req of [
+        { method: 'GET' as const, url: '/api/profile/favorites' },
+        { method: 'PUT' as const, url: '/api/profile/favorites/le-99' },
+        { method: 'DELETE' as const, url: '/api/profile/favorites/le-99' },
+        { method: 'GET' as const, url: '/api/profile/sessions' },
+        { method: 'POST' as const, url: '/api/profile/sessions', payload: {} },
+      ]) {
+        const res = await app.inject(req);
+        expect(res.statusCode).toBe(401);
+        expect(res.json().error.code).toBe('UNAUTHENTICATED');
+      }
+
+      authedUser = { id: 'u-1' };
+
+      // Invalid favorite slug -> 400
+      const badFav = await app.inject({
+        method: 'PUT',
+        url: '/api/profile/favorites/not-a-game',
+      });
+      expect(badFav.statusCode).toBe(400);
+      expect(badFav.json().error.code).toBe('INVALID_FAVORITE');
+
+      // Idempotent add twice -> single entry
+      const add1 = await app.inject({ method: 'PUT', url: '/api/profile/favorites/le-99' });
+      const add2 = await app.inject({ method: 'PUT', url: '/api/profile/favorites/le-99' });
+      expect(add1.statusCode).toBe(200);
+      expect(add2.statusCode).toBe(200);
+      expect(add2.json()).toEqual({ favorites: ['le-99'] });
+
+      // Remove
+      const del = await app.inject({ method: 'DELETE', url: '/api/profile/favorites/le-99' });
+      expect(del.statusCode).toBe(200);
+      expect(del.json()).toEqual({ favorites: [] });
+
+      // Invalid session -> 400
+      const badSession = await app.inject({
+        method: 'POST',
+        url: '/api/profile/sessions',
+        payload: { gameSlug: 'le-99', status: 'terminee' },
+      });
+      expect(badSession.statusCode).toBe(400);
+      expect(badSession.json().error.code).toBe('INVALID_SESSION');
+
+      // Abandoned session -> ignored without invoking persistence
+      const abandoned = await app.inject({
+        method: 'POST',
+        url: '/api/profile/sessions',
+        payload: {
+          clientSessionId: 's-abandoned',
+          gameSlug: 'kinito',
+          mode: 'jouable_local',
+          difficulty: 'souka',
+          status: 'abandonnee',
+          outcome: 'abandonnee',
+          playedAt: '2026-12-22T01:00:00.000Z',
+        },
+      });
+      expect(abandoned.statusCode).toBe(200);
+      expect(abandoned.json()).toEqual({ archived: false, reason: 'SESSION_IGNORED' });
+      expect(archiveSpy).not.toHaveBeenCalled();
+
+      // Finished session -> archived idempotently twice
+      const finishedPayload = {
+        clientSessionId: 's-finished-1',
+        gameSlug: 'le-99',
+        mode: 'jouable_multi',
+        difficulty: 'nico',
+        status: 'terminee',
+        outcome: 'terminee',
+        duration_s: 360,
+        playerCount: 5,
+        playedAt: '2026-12-22T01:10:00.000Z',
+      };
+      const fin1 = await app.inject({
+        method: 'POST',
+        url: '/api/profile/sessions',
+        payload: finishedPayload,
+      });
+      const fin2 = await app.inject({
+        method: 'POST',
+        url: '/api/profile/sessions',
+        payload: finishedPayload,
+      });
+      expect(fin1.statusCode).toBe(201);
+      expect(fin2.statusCode).toBe(201);
+      expect(fin1.json().archived).toBe(true);
+      expect(storedSessions.size).toBe(1);
+
+      const history = await app.inject({ method: 'GET', url: '/api/profile/sessions' });
+      expect(history.statusCode).toBe(200);
+      expect(history.json().sessions).toHaveLength(1);
+      expect(history.json().sessions[0].gameSlug).toBe('le-99');
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('exposes typed internal service without email or SQL leaks and ignores abandonnee sessions', async () => {
+    const archiveSpy = vi.fn(async () => ({
+      archived: true as const,
+      session: {
+        id: '00000000-0000-4000-8000-000000000010',
+        clientSessionId: 'room-1',
+        gameSlug: 'le-99',
+        mode: 'jouable_multi' as const,
+        difficulty: 'india' as const,
+        outcome: 'terminee',
+        duration_s: 300,
+        playerCount: 4,
+        playedAt: '2026-12-22T02:00:00.000Z',
+      },
+    }));
+
+    const internalService = createAuthProfilesInternalService(
+      createMockProfileService({
+        getOrCreateProfile: async (userId) =>
+          userId === 'u-1'
+            ? {
+                userId: 'u-1',
+                pseudo: 'Sam',
+                avatarId: 'renard-bar',
+                status: 'actif',
+                email: 'private@example.com',
+                updatedAt: '2026-12-22T02:00:00.000Z',
+              }
+            : null,
+        archiveFinishedSession: archiveSpy,
+      }),
+    );
+
+    const summary = await internalService.getConnectedProfile('u-1');
+    expect(summary).toEqual({
+      userId: 'u-1',
+      pseudo: 'Sam',
+      avatarId: 'renard-bar',
+      status: 'actif',
+    });
+    expect('email' in (summary ?? {})).toBe(false);
+    expect(await internalService.getConnectedProfile('missing')).toBeNull();
+
+    const ignored = await internalService.archiveFinishedSession('u-1', {
+      clientSessionId: 'room-abandon',
+      gameSlug: 'le-99',
+      mode: 'jouable_multi',
+      difficulty: 'india',
+      status: 'abandonnee',
+      outcome: 'abandonnee',
+      playedAt: '2026-12-22T02:00:00.000Z',
+    });
+    expect(ignored).toEqual({ archived: false, reason: 'SESSION_IGNORED' });
+    expect(archiveSpy).not.toHaveBeenCalled();
+
+    const saved = await internalService.archiveFinishedSession('u-1', {
+      clientSessionId: 'room-1',
+      gameSlug: 'le-99',
+      mode: 'jouable_multi',
+      difficulty: 'india',
+      status: 'terminee',
+      outcome: 'terminee',
+      duration_s: 300,
+      playerCount: 4,
+      playedAt: '2026-12-22T02:00:00.000Z',
+    });
+    expect(saved.archived).toBe(true);
+    expect(archiveSpy).toHaveBeenCalledTimes(1);
   });
 });

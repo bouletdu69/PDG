@@ -60,6 +60,41 @@ export function writeCachedProfile(
   storage.setItem(PROFILE_CACHE_KEY, JSON.stringify(cachePayload));
 }
 
+export function readCachedFavorites(
+  storage: KeyValueStorage = safeStorage,
+): readonly string[] {
+  const raw = storage.getItem(FAVORITES_CACHE_KEY);
+  if (!raw) {
+    return [];
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      storage.removeItem(FAVORITES_CACHE_KEY);
+      return [];
+    }
+    const unique = Array.from(
+      new Set(parsed.filter((item): item is string => typeof item === 'string' && item.length > 0)),
+    );
+    return unique;
+  } catch {
+    storage.removeItem(FAVORITES_CACHE_KEY);
+    return [];
+  }
+}
+
+export function writeCachedFavorites(
+  favorites: readonly string[],
+  storage: KeyValueStorage = safeStorage,
+): void {
+  const unique = Array.from(new Set(favorites.filter((item) => item.length > 0)));
+  if (unique.length === 0) {
+    storage.removeItem(FAVORITES_CACHE_KEY);
+    return;
+  }
+  storage.setItem(FAVORITES_CACHE_KEY, JSON.stringify(unique));
+}
+
 /**
  * Purge le cache profil, favoris et file de synchro locale lors de la déconnexion
  * ou de la suppression de compte (téléphone partagé).

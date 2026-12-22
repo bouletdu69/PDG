@@ -66,6 +66,7 @@ export function AppShell({
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [restoreFocusGameId, setRestoreFocusGameId] = useState<string | null>(null);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [viewportMetrics, setViewportMetrics] = useState<{
     vvHeight: number;
     bottomOffset: number;
@@ -80,8 +81,14 @@ export function AppShell({
   const { totalCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
   const isGameActive = useIsGameActive();
+  const syncQueueRef = useRef<
+    ((
+      forceOnline?: boolean,
+    ) => Promise<'ok' | 'busy' | 'offline' | 'db_unavailable' | 'unauthenticated' | 'skipped'>) | null
+  >(null);
   const handleReconnect = useCallback(() => {
     void flushTelemetryBuffer({ isOnline: true });
+    void syncQueueRef.current?.(true);
   }, []);
   const { isOnline, justReconnected, recheck: recheckOnline } = useOnlineStatus(handleReconnect);
 
@@ -97,6 +104,7 @@ export function AppShell({
     ...(onNavigatePath ? { onRestoreReturnTo: onNavigatePath } : {}),
     onOAuthError: handleOAuthErrorOpen,
   });
+  syncQueueRef.current = profileAuth.syncOfflineQueue;
 
   const { profile, oauthError, clearOAuthError } = profileAuth;
   const closeDrawer = useCallback(
@@ -114,6 +122,7 @@ export function AppShell({
       setActiveDrawer(null);
       setSelectedGameId(null);
       setRestoreFocusGameId(null);
+      setFavoriteError(null);
     },
     [activeDrawer, profile, oauthError, clearOAuthError],
   );
@@ -537,6 +546,16 @@ export function AppShell({
                       game={selectedGame}
                       totalCount={totalCount}
                       isOnline={isOnline}
+                      isAuthenticated={Boolean(profileAuth.profile)}
+                      isFavorite={profileAuth.favorites.includes(selectedGame.slug)}
+                      pendingSyncCount={profileAuth.pendingSyncCount}
+                      favoriteError={favoriteError}
+                      onToggleFavorite={(slug) => {
+                        setFavoriteError(null);
+                        void profileAuth.toggleFavorite(slug).then((result) => {
+                          if (!result.ok) setFavoriteError(result.message);
+                        });
+                      }}
                       onBack={() => {
                         setRestoreFocusGameId(selectedGame.id);
                         setSelectedGameId(null);
@@ -548,11 +567,21 @@ export function AppShell({
                       games={CATALOG_GAMES}
                       query={catalogQuery}
                       filter={catalogFilter}
+                      isAuthenticated={Boolean(profileAuth.profile)}
+                      favoriteSlugs={profileAuth.favorites}
+                      pendingSyncCount={profileAuth.pendingSyncCount}
+                      favoriteError={favoriteError}
                       restoreFocusGameId={restoreFocusGameId}
                       onFocusRestored={() => setRestoreFocusGameId(null)}
                       onQueryChange={setCatalogQuery}
                       onFilterChange={setCatalogFilter}
                       onSelectGame={handleSelectGame}
+                      onToggleFavorite={(slug) => {
+                        setFavoriteError(null);
+                        void profileAuth.toggleFavorite(slug).then((result) => {
+                          if (!result.ok) setFavoriteError(result.message);
+                        });
+                      }}
                     />
                   )
                 ) : activeDrawer === 'bar' ? (
@@ -566,6 +595,8 @@ export function AppShell({
                 ) : (
                   <ProfileDrawer
                     profile={profileAuth.profile}
+                    sessions={profileAuth.sessions}
+                    pendingSyncCount={profileAuth.pendingSyncCount}
                     authLoading={profileAuth.authLoading}
                     isOnline={isOnline}
                     dbUnavailable={profileAuth.dbUnavailable}
