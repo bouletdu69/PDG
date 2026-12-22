@@ -129,6 +129,7 @@ export function AppShell({
 
   const drawerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const qgJoinInputRef = useRef<HTMLInputElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const prevDrawerRef = useRef<ActiveDrawer>(null);
   const authEndedInDrawerRef = useRef(false);
@@ -266,6 +267,8 @@ export function AppShell({
   }, [activeDrawer, isGameActive, closeDrawer]);
 
   const openCatalog = (filter: CatalogFilter) => {
+    setQgJoinOpen(false);
+    setQgJoinError(null);
     setSelectedGameId(null);
     setRestoreFocusGameId(null);
     setCatalogFilter(filter);
@@ -274,6 +277,8 @@ export function AppShell({
 
   const handleOpenZone = (zone: TavernZoneId) => {
     if (zone === 'bar') {
+      setQgJoinOpen(false);
+      setQgJoinError(null);
       setSelectedGameId(null);
       setActiveDrawer('bar');
       return;
@@ -331,6 +336,12 @@ export function AppShell({
 
   const isRoomRoute = route.kind === 'room';
   const isLe99SurfaceOpen = isRoomRoute || le99CreateDifficulty !== null;
+
+  useEffect(() => {
+    if (qgJoinOpen && !activeDrawer && !isGameActive && !isLe99SurfaceOpen) {
+      qgJoinInputRef.current?.focus();
+    }
+  }, [qgJoinOpen, activeDrawer, isGameActive, isLe99SurfaceOpen]);
   const showRoomOffline = shouldShowRoomOfflineScreen({
     isRoomRoute: isLe99SurfaceOpen,
     isOnline,
@@ -427,6 +438,8 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => {
+                  setQgJoinOpen(false);
+                  setQgJoinError(null);
                   setSelectedGameId(null);
                   guideStepRef.current = 0;
                   setActiveDrawer('guide');
@@ -439,6 +452,8 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => {
+                  setQgJoinOpen(false);
+                  setQgJoinError(null);
                   setSelectedGameId(null);
                   setActiveDrawer('profile');
                 }}
@@ -481,83 +496,73 @@ export function AppShell({
           </div>
         ) : null}
 
-        {/* Quick "Rejoindre avec un code" access from QG (E04-REQ-01) */}
-        {!isLe99SurfaceOpen && !activeDrawer && !isGameActive ? (
+        {/* Inline "Rejoindre avec un code" panel opened by the bottom dock Code QR button */}
+        {!isLe99SurfaceOpen && !activeDrawer && !isGameActive && qgJoinOpen ? (
           <div
-            className="pointer-events-none absolute right-3.5 left-3.5 z-[19] flex flex-col items-end gap-2"
+            className="pointer-events-none absolute right-3.5 left-3.5 z-[19] flex flex-col gap-2"
             style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 72px)' }}
           >
-            {qgJoinOpen ? (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const parsed = parseJoinCodeSubmission(qgJoinCode);
-                  if (!parsed.ok) {
-                    setQgJoinError(parsed.message);
-                    return;
-                  }
-                  setQgJoinError(null);
-                  setQgJoinOpen(false);
-                  setQgJoinCode('');
-                  onNavigateRoom(parsed.code);
-                }}
-                className="cel-outline-md pointer-events-auto flex w-full flex-col gap-2 rounded-[14px] bg-surface-slate p-3"
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    inputMode="text"
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    value={qgJoinCode}
-                    onChange={(event) => {
-                      setQgJoinCode(
-                        event.target.value
-                          .toUpperCase()
-                          .replace(/[^A-Z0-9]/g, '')
-                          .slice(0, 6),
-                      );
-                      if (qgJoinError) setQgJoinError(null);
-                    }}
-                    placeholder="Code (ex. K9PX)"
-                    aria-label="Code du salon QR"
-                    className="h-12 flex-1 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 font-mono text-[15px] font-bold tracking-[0.14em] text-primary-amber uppercase placeholder:tracking-normal placeholder:text-ink-muted/70"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!isOnline}
-                    className="cel-outline-sm cel-press inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-3.5 font-display text-[14px] font-black text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    Entrer
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Fermer"
-                    onClick={() => {
-                      setQgJoinOpen(false);
-                      setQgJoinError(null);
-                    }}
-                    className="cel-outline-sm cel-press grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-[12px] bg-surface-slate-hi text-ink-light"
-                  >
-                    <CloseIcon size={17} />
-                  </button>
-                </div>
-                {qgJoinError ? (
-                  <p role="alert" className="text-[13px] font-semibold text-primary-amber">
-                    {qgJoinError}
-                  </p>
-                ) : null}
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setQgJoinOpen(true)}
-                className="cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-surface-slate px-3.5 font-display text-[12px] font-black tracking-[0.03em] text-ink-light uppercase"
-              >
-                <QrCodeIcon size={15} className="text-primary-amber" />
-                <span>Rejoindre avec un code</span>
-              </button>
-            )}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const parsed = parseJoinCodeSubmission(qgJoinCode);
+                if (!parsed.ok) {
+                  setQgJoinError(parsed.message);
+                  return;
+                }
+                setQgJoinError(null);
+                setQgJoinOpen(false);
+                setQgJoinCode('');
+                onNavigateRoom(parsed.code);
+              }}
+              className="cel-outline-md pointer-events-auto flex w-full flex-col gap-2 rounded-[14px] bg-surface-slate p-3"
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  ref={qgJoinInputRef}
+                  type="text"
+                  inputMode="text"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  value={qgJoinCode}
+                  onChange={(event) => {
+                    setQgJoinCode(
+                      event.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, '')
+                        .slice(0, 6),
+                    );
+                    if (qgJoinError) setQgJoinError(null);
+                  }}
+                  placeholder="Code (ex. K9PX)"
+                  aria-label="Code du salon QR"
+                  className="h-12 flex-1 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 font-mono text-[15px] font-bold tracking-[0.14em] text-primary-amber uppercase placeholder:tracking-normal placeholder:text-ink-muted/70"
+                />
+                <button
+                  type="submit"
+                  disabled={!isOnline}
+                  className="cel-outline-sm cel-press inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-3.5 font-display text-[14px] font-black text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Entrer
+                </button>
+                <button
+                  type="button"
+                  aria-label="Fermer"
+                  onClick={() => {
+                    setQgJoinOpen(false);
+                    setQgJoinError(null);
+                  }}
+                  className="cel-outline-sm cel-press grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-[12px] bg-surface-slate-hi text-ink-light"
+                >
+                  <CloseIcon size={17} />
+                </button>
+              </div>
+              {qgJoinError ? (
+                <p role="alert" className="text-[14px] font-semibold text-primary-amber">
+                  {qgJoinError}
+                </p>
+              ) : null}
+            </form>
           </div>
         ) : null}
 
@@ -622,26 +627,44 @@ export function AppShell({
             inert={Boolean(activeDrawer)}
             aria-hidden={activeDrawer ? true : undefined}
             aria-label="Navigation principale"
-            className="absolute right-3.5 left-3.5 z-20 grid grid-cols-[1fr_1.5fr_1fr] gap-2"
+            className="absolute right-3.5 left-3.5 z-20 grid grid-cols-[1.1fr_1.45fr_0.95fr] gap-2"
             style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}
           >
-            <button
-              type="button"
-              onClick={() => {
-                closeDrawer();
-                setLe99CreateDifficulty(null);
-                if (isRoomRoute) onNavigateHome();
-              }}
-              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
-            >
-              <HomeIcon size={17} />
-              <span>QG</span>
-            </button>
+            {isLe99SurfaceOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  closeDrawer();
+                  setLe99CreateDifficulty(null);
+                  if (isRoomRoute) onNavigateHome();
+                }}
+                className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+              >
+                <HomeIcon size={17} />
+                <span>Taverne</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-expanded={qgJoinOpen}
+                aria-label="Rejoindre un salon avec un code"
+                onClick={() => {
+                  setQgJoinError(null);
+                  setQgJoinOpen((prev) => !prev);
+                }}
+                className={`cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase ${
+                  qgJoinOpen ? 'bg-surface-slate-hi' : 'bg-surface-slate'
+                }`}
+              >
+                <QrCodeIcon size={17} className="text-primary-amber" />
+                <span>Code QR</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => openCatalog('all')}
-              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase tabular-nums"
+              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-primary-amber px-3 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase tabular-nums"
             >
               <GridIcon size={18} />
               <span>{totalCount} Jeux</span>
@@ -650,10 +673,12 @@ export function AppShell({
             <button
               type="button"
               onClick={() => {
+                setQgJoinOpen(false);
+                setQgJoinError(null);
                 setSelectedGameId(null);
                 setActiveDrawer('bar');
               }}
-              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
             >
               <BeerIcon size={17} />
               <span>Bar</span>
