@@ -188,3 +188,42 @@ export function EyeOffIcon(props: IconProps) {
     </SvgBase>
   );
 }
+
+export function LogOutIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </SvgBase>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M3 6h18" />
+      <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+    </SvgBase>
+  );
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M20 6L9 17l-5-5" />
+    </SvgBase>
+  );
+}
+
+export function FileTextIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 2v6h6" />
+      <path d="M8 13h8M8 17h5" />
+    </SvgBase>
+  );
+}

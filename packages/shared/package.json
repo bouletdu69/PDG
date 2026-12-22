@@ -24,6 +24,14 @@
     "./telemetry": {
       "types": "./dist/contracts/telemetry.d.ts",
       "import": "./dist/contracts/telemetry.js"
+    },
+    "./profile": {
+      "types": "./dist/contracts/profile.d.ts",
+      "import": "./dist/contracts/profile.js"
+    },
+    "./profile-client": {
+      "types": "./dist/profile/avatars.d.ts",
+      "import": "./dist/profile/avatars.js"
     }
   },
   "scripts": {

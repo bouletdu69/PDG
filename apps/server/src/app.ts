@@ -3,6 +3,10 @@ import fastifyRateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { createApiError } from '@cdi/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
+import {
+  registerAuthProfilesRoutes,
+  type AuthProfilesController,
+} from './modules/auth-profiles/routes.js';
 import { registerTelemetryRoute } from './modules/telemetry/telemetryRoute.js';
 import { createTelemetryStore } from './modules/telemetry/telemetryStore.js';
 
@@ -14,6 +18,7 @@ export interface BuildAppOptions {
   telemetryRateLimitMax?: number;
   telemetryRetentionDays?: number;
   telemetryNow?: () => Date;
+  authProfiles?: AuthProfilesController;
 }
 
 const NO_CACHE_FILES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'registerSW.js']);
@@ -107,6 +112,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       ? { rateLimitMax: options.telemetryRateLimitMax }
       : {}),
   });
+
+  if (options.authProfiles) {
+    await registerAuthProfilesRoutes(app, options.authProfiles);
+  }
 
   const resolvedWebDist = path.resolve(options.webDistDir);
 

@@ -24,9 +24,16 @@ import {
 import { UpdateBanner } from '../features/pwa/UpdateBanner.js';
 import { useOnlineStatus } from '../features/pwa/useOnlineStatus.js';
 import type { PwaUpdateController } from '../features/pwa/usePwaUpdate.js';
+import { AvatarArtwork } from '../features/profile/AvatarArtwork.js';
+import { ProfileDrawer } from '../features/profile/ProfileDrawer.js';
+import { useProfileAuth } from '../features/profile/useProfileAuth.js';
 import type { AppRoute } from '../lib/routeParser.js';
 import type { TavernZoneId } from '../lib/sceneProjection.js';
-import { flushTelemetryBuffer, recordGameLaunch } from '../lib/telemetry.js';
+import {
+  flushTelemetryBuffer,
+  recordAuthDrawerDismissed,
+  recordGameLaunch,
+} from '../lib/telemetry.js';
 import {
   ArrowLeftIcon,
   BeerIcon,
@@ -44,9 +51,16 @@ interface AppShellProps {
   pwaUpdate: PwaUpdateController;
   onNavigateHome: () => void;
   onNavigateRoom: (roomCode: string) => void;
+  onNavigatePath?: (path: string) => void;
 }
 
-export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: AppShellProps) {
+export function AppShell({
+  route,
+  pwaUpdate,
+  onNavigateHome,
+  onNavigateRoom,
+  onNavigatePath,
+}: AppShellProps) {
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
@@ -61,6 +75,7 @@ export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: A
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const wasDrawerOpenRef = useRef(false);
+  const authEndedInDrawerRef = useRef(false);
 
   const { totalCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
@@ -70,11 +85,38 @@ export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: A
   }, []);
   const { isOnline, justReconnected, recheck: recheckOnline } = useOnlineStatus(handleReconnect);
 
-  const closeDrawer = useCallback(() => {
-    setActiveDrawer(null);
-    setSelectedGameId(null);
-    setRestoreFocusGameId(null);
-  }, []);
+  const handleOAuthErrorOpen = useCallback(() => {
+    if (!isGameActive) {
+      setSelectedGameId(null);
+      setActiveDrawer('profile');
+    }
+  }, [isGameActive]);
+
+  const profileAuth = useProfileAuth({
+    isOnline,
+    ...(onNavigatePath ? { onRestoreReturnTo: onNavigatePath } : {}),
+    onOAuthError: handleOAuthErrorOpen,
+  });
+
+  const { profile, oauthError, clearOAuthError } = profileAuth;
+  const closeDrawer = useCallback(
+    (dismissContext?: 'profile_drawer' | 'oauth_error' | 'guest_continue') => {
+      if (activeDrawer === 'profile') {
+        if (!profile && !authEndedInDrawerRef.current) {
+          recordAuthDrawerDismissed(
+            dismissContext ?? (oauthError ? 'oauth_error' : 'profile_drawer'),
+          );
+          void flushTelemetryBuffer();
+        }
+        clearOAuthError();
+      }
+      authEndedInDrawerRef.current = false;
+      setActiveDrawer(null);
+      setSelectedGameId(null);
+      setRestoreFocusGameId(null);
+    },
+    [activeDrawer, profile, oauthError, clearOAuthError],
+  );
 
   // Track mobile virtual keyboard height and offset so drawer stays inside visualViewport.
   useEffect(() => {
@@ -179,6 +221,9 @@ export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: A
       return { title: 'Le Bar', subtitle: 'Ardoise maison' };
     }
     if (activeDrawer === 'profile') {
+      if (profileAuth.profile) {
+        return { title: profileAuth.profile.pseudo, subtitle: 'Profil et confidentialité' };
+      }
       return { title: 'Invité · Tout est ouvert', subtitle: 'Connexion optionnelle' };
     }
     if (activeDrawer === 'games') {
@@ -291,11 +336,28 @@ export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: A
                 setSelectedGameId(null);
                 setActiveDrawer('profile');
               }}
-              aria-label="Ouvrir le tiroir Invité et Profil"
-              className="cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[13px] font-black tracking-[0.03em] text-ink-on-amber uppercase"
+              aria-label={
+                profileAuth.profile
+                  ? `Ouvrir le profil de ${profileAuth.profile.pseudo}`
+                  : 'Ouvrir le tiroir Invité et Profil'
+              }
+              className={`cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] max-w-[168px] cursor-pointer items-center gap-1.5 rounded-[14px] px-2.5 font-display text-[14px] font-black tracking-[0.03em] uppercase ${
+                profileAuth.profile
+                  ? 'bg-surface-slate text-ink-light'
+                  : 'bg-primary-amber text-ink-on-amber'
+              }`}
             >
-              <UserIcon size={17} />
-              <span>INVITÉ</span>
+              {profileAuth.profile ? (
+                <>
+                  <AvatarArtwork avatarId={profileAuth.profile.avatarId} size={26} />
+                  <span className="truncate">{profileAuth.profile.pseudo}</span>
+                </>
+              ) : (
+                <>
+                  <UserIcon size={17} />
+                  <span>INVITÉ</span>
+                </>
+              )}
             </button>
           ) : null}
         </header>
@@ -429,7 +491,7 @@ export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: A
             <button
               type="button"
               aria-label="Fermer le tiroir"
-              onClick={closeDrawer}
+              onClick={() => closeDrawer()}
               className="absolute inset-0 z-30 cursor-pointer border-0 bg-ink-outline/55"
             />
             <section
@@ -459,7 +521,7 @@ export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: A
                 <button
                   ref={closeBtnRef}
                   type="button"
-                  onClick={closeDrawer}
+                  onClick={() => closeDrawer()}
                   aria-label="Fermer"
                   className="cel-outline-sm cel-press grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[12px] bg-diff-nico text-white"
                 >
@@ -502,24 +564,32 @@ export function AppShell({ route, pwaUpdate, onNavigateHome, onNavigateRoom }: A
                     }}
                   />
                 ) : (
-                  <div className="flex flex-col gap-3">
-                    <div className="cel-outline-sm rounded-[14px] bg-surface-night p-4">
-                      <p className="font-display text-[16px] font-extrabold text-primary-amber">
-                        Connecte-toi bientôt pour garder ton perso et tes favoris.
-                      </p>
-                      <p className="mt-1.5 text-[14px] font-medium leading-[1.42] text-ink-muted">
-                        Aucun compte n&apos;est requis pour parcourir La Taverne, les règles ou
-                        rejoindre un salon QR.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={closeDrawer}
-                      className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
-                    >
-                      Continuer en Invité
-                    </button>
-                  </div>
+                  <ProfileDrawer
+                    profile={profileAuth.profile}
+                    authLoading={profileAuth.authLoading}
+                    isOnline={isOnline}
+                    dbUnavailable={profileAuth.dbUnavailable}
+                    googleEnabled={profileAuth.googleEnabled}
+                    oauthError={profileAuth.oauthError}
+                    onStartGoogleAuth={() => {
+                      void profileAuth.startGoogleAuth();
+                    }}
+                    onSaveProfile={profileAuth.saveProfile}
+                    onSignOut={async () => {
+                      authEndedInDrawerRef.current = true;
+                      await profileAuth.signOut();
+                    }}
+                    onDeleteAccount={async () => {
+                      const result = await profileAuth.deleteAccount();
+                      if (result.ok) {
+                        authEndedInDrawerRef.current = true;
+                      }
+                      return result;
+                    }}
+                    onContinueAsGuest={() => {
+                      closeDrawer('guest_continue');
+                    }}
+                  />
                 )}
               </div>
             </section>

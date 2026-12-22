@@ -24,11 +24,13 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
     WEB_DIST_DIR=/app/public \
-    TELEMETRY_DIR=/app/data/telemetry
+    TELEMETRY_DIR=/app/data/telemetry \
+    MIGRATIONS_DIR=/app/drizzle
 
 WORKDIR /app
 
 COPY --from=build --chown=node:node /prod/server ./
+COPY --from=build --chown=node:node /app/apps/server/drizzle ./drizzle
 COPY --from=build --chown=node:node /app/apps/web/dist ./public
 
 RUN mkdir -p /app/data/telemetry && chown -R node:node /app/data

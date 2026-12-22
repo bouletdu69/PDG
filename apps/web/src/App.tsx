@@ -75,6 +75,12 @@ export function App() {
     setRoute(nextRoute);
   };
 
+  const handleNavigatePath = (path: string) => {
+    const parsed = parseAppRoute(path);
+    window.history.replaceState({}, '', path);
+    setRoute(parsed);
+  };
+
   if (gateState !== 'verified') {
     return (
       <AgeGate
@@ -93,6 +99,7 @@ export function App() {
       pwaUpdate={pwaUpdate}
       onNavigateHome={handleNavigateHome}
       onNavigateRoom={handleNavigateRoom}
+      onNavigatePath={handleNavigatePath}
     />
   );
 }

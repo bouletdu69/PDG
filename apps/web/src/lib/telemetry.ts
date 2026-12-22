@@ -1,12 +1,20 @@
 import type { GameMode, GameZone } from '@cdi/shared/catalog';
 import type {
+  AuthDrawerDismissedEvent,
+  AuthStateEvent,
   GameLaunchEvent,
   SessionStartEvent,
   TelemetryEvent,
 } from '@cdi/shared/telemetry';
 import { safeStorage, type KeyValueStorage } from './storage.js';
 
-export type { GameLaunchEvent, SessionStartEvent, TelemetryEvent };
+export type {
+  AuthDrawerDismissedEvent,
+  AuthStateEvent,
+  GameLaunchEvent,
+  SessionStartEvent,
+  TelemetryEvent,
+};
 
 export const TELEMETRY_BUFFER_KEY = 'cdi_telemetry_buffer_v1';
 export const TELEMETRY_BUFFER_MAX = 200;
@@ -252,6 +260,40 @@ export function recordGameLaunch(
     zone: payload.zone,
     mode: payload.mode,
   };
+  appendTelemetryEvent(event, storage);
+  return event;
+}
+
+export function recordAuthState(
+  state: AuthStateEvent['state'],
+  storage: KeyValueStorage = safeStorage,
+  now: Date = new Date(),
+): AuthStateEvent {
+  const event: AuthStateEvent = {
+    event: 'auth_state',
+    timestamp: now.toISOString(),
+    state,
+  };
+  appendTelemetryEvent(event, storage);
+  return event;
+}
+
+export function recordAuthDrawerDismissed(
+  context?: AuthDrawerDismissedEvent['context'],
+  storage: KeyValueStorage = safeStorage,
+  now: Date = new Date(),
+): AuthDrawerDismissedEvent {
+  const event: AuthDrawerDismissedEvent =
+    context !== undefined
+      ? {
+          event: 'auth_drawer_dismissed',
+          timestamp: now.toISOString(),
+          context,
+        }
+      : {
+          event: 'auth_drawer_dismissed',
+          timestamp: now.toISOString(),
+        };
   appendTelemetryEvent(event, storage);
   return event;
 }

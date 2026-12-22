@@ -1,9 +1,10 @@
 import { normalizeSearchText } from './search.js';
 import type { GameEntry, RecipeEntry } from './types.js';
+import type { AvatarEntry } from '../profile/avatars.js';
 
 export interface Inv7Violation {
   readonly kind: 'not_public_safe' | 'blacklisted_term';
-  readonly entityType: 'game' | 'recipe';
+  readonly entityType: 'game' | 'recipe' | 'avatar';
   readonly entityId: string;
   readonly field: string;
   readonly message: string;
@@ -55,13 +56,14 @@ function containsNormalizedPhrase(haystack: string, needle: string): boolean {
 }
 
 /**
- * Audite le catalogue complet (jeux, slugs, variantes, recettes) pour `PUBLIC_RELEASE=true` (`AD-8` / `INV-7`).
+ * Audite le catalogue complet (jeux, slugs, variantes, recettes et avatars) pour `PUBLIC_RELEASE=true` (`AD-8` / `INV-7`).
  * Ne doit jamais être réexporté depuis le barrel client `@cdi/shared/catalog`.
  */
 export function auditCatalogForPublicRelease(
   games: readonly GameEntry[],
   recipes: readonly RecipeEntry[],
   blacklistTerms: readonly string[],
+  avatars: readonly AvatarEntry[] = [],
 ): Inv7AuditResult {
   const normalizedTerms = blacklistTerms
     .map((term) => normalizeSearchText(term))
@@ -76,7 +78,7 @@ export function auditCatalogForPublicRelease(
   const violations: Inv7Violation[] = [];
 
   const checkField = (
-    entityType: 'game' | 'recipe',
+    entityType: 'game' | 'recipe' | 'avatar',
     entityId: string,
     field: string,
     rawValue: string,
@@ -138,6 +140,21 @@ export function auditCatalogForPublicRelease(
     recipe.ingredients.forEach((ingredient, idx) => {
       checkField('recipe', recipe.id, `ingredients[${idx}]`, ingredient);
     });
+  }
+
+  for (const avatar of avatars) {
+    if (!avatar.publicSafe) {
+      violations.push({
+        kind: 'not_public_safe',
+        entityType: 'avatar',
+        entityId: avatar.id,
+        field: 'publicSafe',
+        message: `INV-7 : l'avatar "${avatar.id}" est marqué publicSafe: false.`,
+      });
+    }
+
+    checkField('avatar', avatar.id, 'id', avatar.id);
+    checkField('avatar', avatar.id, 'label', avatar.label);
   }
 
   return {

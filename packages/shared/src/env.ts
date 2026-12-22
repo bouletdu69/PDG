@@ -64,6 +64,7 @@ export const serverEnvSchema = z.object({
   PUBLIC_RELEASE: optionalBooleanStringSchema,
   INV7_BLACKLIST_PATH: z.string().optional(),
   TELEMETRY_DIR: z.string().optional(),
+  MIGRATIONS_DIR: z.string().trim().min(1, 'Chemin des migrations non vide requis').optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

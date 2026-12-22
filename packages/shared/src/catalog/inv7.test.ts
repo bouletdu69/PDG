@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CATALOG_GAMES, CATALOG_RECIPES, type GameEntry, type RecipeEntry } from './index.js';
+import { STATIC_AVATARS, type AvatarEntry } from '../profile/avatars.js';
 import { auditCatalogForPublicRelease, parseBlacklistContent } from './inv7-audit.js';
 
 function loadBlacklistFailClosed(blacklistPath: string | undefined): readonly string[] {
@@ -70,7 +71,12 @@ describe('INV-7 public release guardrail (E01-REQ-12, E01-REQ-12.1)', () => {
     }
 
     const blacklistTerms = loadBlacklistFailClosed(process.env.INV7_BLACKLIST_PATH);
-    const result = auditCatalogForPublicRelease(CATALOG_GAMES, CATALOG_RECIPES, blacklistTerms);
+    const result = auditCatalogForPublicRelease(
+      CATALOG_GAMES,
+      CATALOG_RECIPES,
+      blacklistTerms,
+      STATIC_AVATARS,
+    );
     expect(result.violations.map((v) => v.message)).toEqual([]);
     expect(result.ok).toBe(true);
   });
@@ -199,11 +205,51 @@ describe('INV-7 public release guardrail (E01-REQ-12, E01-REQ-12.1)', () => {
         'utf8',
       );
       const terms = loadBlacklistFailClosed(blacklistFile);
-      const result = auditCatalogForPublicRelease(CATALOG_GAMES, CATALOG_RECIPES, terms);
+      const result = auditCatalogForPublicRelease(
+        CATALOG_GAMES,
+        CATALOG_RECIPES,
+        terms,
+        STATIC_AVATARS,
+      );
       expect(result.violations.map((v) => v.message)).toEqual([]);
       expect(result.ok).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('negative case 4: fails when an avatar is not publicSafe or contains a blacklisted name', () => {
+    const unsafeAvatar: AvatarEntry = {
+      id: 'avatar-prive',
+      label: 'Masque Test',
+      bgHex: '#32294A',
+      accentHex: '#FFB800',
+      publicSafe: false,
+    };
+    const safeFail = auditCatalogForPublicRelease([], [], ['dupont-fictif'], [unsafeAvatar]);
+    expect(safeFail.ok).toBe(false);
+    expect(safeFail.violations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'not_public_safe',
+          entityType: 'avatar',
+          entityId: 'avatar-prive',
+        }),
+      ]),
+    );
+
+    const namedAvatar: AvatarEntry = {
+      id: 'avatar-dupont-fictif',
+      label: 'Le Dupont Fictif',
+      bgHex: '#32294A',
+      accentHex: '#FFB800',
+      publicSafe: true,
+    };
+    const termFail = auditCatalogForPublicRelease([], [], ['dupont-fictif'], [namedAvatar]);
+    expect(termFail.ok).toBe(false);
+    expect(termFail.violations.some((v) => v.entityType === 'avatar' && v.field === 'id')).toBe(true);
+    expect(termFail.violations.some((v) => v.entityType === 'avatar' && v.field === 'label')).toBe(
+      true,
+    );
   });
 });
