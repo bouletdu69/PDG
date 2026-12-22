@@ -14,11 +14,10 @@ export const TABLETOP_GAME_SLUGS = [
   '421',
   'jeu-des-des',
   'le-jeu-du-de',
-  // Jeux de 52 cartes (13)
+  // Jeux de 52 cartes (12)
   'la-fleure',
   'plu-ou-moin',
   'la-gay-guerre',
-  'le-podeck',
   'le-dealeur',
   'l-autobus',
   'dutch',
@@ -196,14 +195,6 @@ export function getTabletopPreset(
         deckType: 'standard52',
         layout: 'secret_draw',
         showRankTracker: true,
-      };
-    case 'le-podeck':
-      return {
-        kind: 'cards',
-        deckType: 'standard52',
-        layout: 'free',
-        allowSecretHand: true,
-        defaultHandSize: 7,
       };
     case 'dutch':
       return {

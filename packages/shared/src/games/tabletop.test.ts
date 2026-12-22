@@ -52,7 +52,7 @@ function createSeqRng(values: readonly number[]): () => number {
 }
 
 describe('tabletop registry & catalog alignment', () => {
-  it('matches every non-E03 non-Le99 non-oral catalog game exactly (19 slugs)', () => {
+  it('matches every non-E03 non-Le99 non-oral catalog game exactly (18 slugs)', () => {
     const e03Slugs = new Set([
       'kinito',
       'precho',
@@ -74,8 +74,9 @@ describe('tabletop registry & catalog alignment', () => {
       .map((game) => game.slug)
       .sort();
 
-    expect(TABLETOP_GAME_SLUGS).toHaveLength(19);
+    expect(TABLETOP_GAME_SLUGS).toHaveLength(18);
     expect([...TABLETOP_GAME_SLUGS].sort()).toEqual(expected);
+    expect(isTabletopGameSlug('le-podeck')).toBe(false);
 
     for (const slug of TABLETOP_GAME_SLUGS) {
       expect(isTabletopGameSlug(slug)).toBe(true);

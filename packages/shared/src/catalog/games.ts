@@ -1,7 +1,7 @@
 import type { GameEntry } from './types.js';
 
 /**
- * Catalogue des 30 jeux Discord de La Taverne (import S2 / E01-REQ-07).
+ * Catalogue des 29 jeux Discord de La Taverne (import S2 / E01-REQ-07, Le podeck retiré).
  * Aucun nom civil d'auteur Discord n'est inclus ici (`INV-7`).
  * Les étiquettes `souka` / `india` / `nico` sont conservées pour la V1 entre amis (`OQ-4`).
  * Corrections `OQ-2` intégrées : doublon *India* sur *Dutch* corrigé en `nico`,
@@ -155,6 +155,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
           'Il faut enchaîner au moins 3 cartes justes pour pouvoir passer la main au suivant (qui garde la pile).',
           'Erreur : le joueur boit autant de gorgées que de cartes retournées sur la pile.',
           'Égalité sur une annonce plus/moins : cul sec et on repart de zéro.',
+          'Annonce groupée (combo) : tu peux annoncer plusieurs cartes d’affilée d’un coup (ex. « rouge, noir, plus ») et le croupier les retourne à la suite. Erreur = tu bois la pile et tu rejoues ; tout juste = tu passes ton tour (bonus optionnel à distribuer selon l’accord de la table).',
         ],
       },
       {
@@ -162,6 +163,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         summary: '5 cartes d’affilée exigées avant de pouvoir passer la main.',
         rules: [
           'Mêmes règles que la version India (rouge/noir autorisé à tout moment, erreur = nombre de cartes de la pile, égalité sur plus/moins = cul sec et retour à zéro).',
+          'Annonce groupée (combo) autorisée : enchaîne plusieurs annonces d’un coup. Erreur = tu bois la pile et rejoues ; tout juste = tu passes ton tour (bonus optionnel selon la table).',
           'Pour passer son tour au joueur suivant, il faut cette fois réussir 5 cartes d’affilée.',
         ],
       },
@@ -248,47 +250,6 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         rules: [
           'Mêmes règles et même barème que India (1 à 20 gorgées).',
           'À chaque relance ou surenchère (ex. paire de 4 puis paire de 6), les gorgées s’accumulent dans le pot jusqu’à la révélation.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'le-podeck',
-    slug: 'le-podeck',
-    name: 'Le podeck',
-    zone: 'table_de_jeu',
-    mode: 'jouable_local',
-    playable: true,
-    shortDescription: '7 cartes en main pour former la meilleure combinaison poker de 5 cartes avant le STOP.',
-    material: 'Jeu de 52 cartes',
-    minPlayers: 2,
-    maxPlayers: 7,
-    publicSafe: true,
-    variants: [
-      {
-        level: 'souka',
-        summary: 'La main la plus faible boit la différence avec la plus forte.',
-        rules: [
-          'Chaque joueur reçoit 7 cartes. À son tour, il défausse obligatoirement 1 carte et en pioche 1.',
-          'Après au moins 3 tours de table, un joueur peut dire « Stop » à son tour (sans piocher) : tout le monde joue une dernière fois.',
-          'À la révélation, on garde sa meilleure main de 5 cartes (valeurs : carte haute = 2 · paire = 3 · double paire = 4 · brelan = 5 · suite = 6 · couleur = 7 · full = 8 · quinte flush = 9).',
-          'Le joueur ayant la main la plus faible boit la différence entre la valeur de la meilleure main et celle de la sienne.',
-        ],
-      },
-      {
-        level: 'india',
-        summary: 'La main la plus faible boit directement la valeur de la meilleure main.',
-        rules: [
-          'Mêmes règles de distribution, d’échange et de « Stop » après 3 tours que Souka.',
-          'À la révélation, le joueur le plus faible boit la valeur complète de la main gagnante (ex. couleur = 7 gorgées).',
-        ],
-      },
-      {
-        level: 'nico',
-        summary: 'La main la plus faible boit le cumul de toutes les mains supérieures.',
-        rules: [
-          'Mêmes règles et valeurs de mains que Souka.',
-          'À la révélation, le joueur le plus faible boit la somme cumulée des valeurs de toutes les mains plus fortes que la sienne.',
         ],
       },
     ],
