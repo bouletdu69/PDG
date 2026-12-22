@@ -1,0 +1,43 @@
+# Découpage de l'initiative La Taverne en épiques (repris verbatim de la Carte des épiques du PRD).
+# L'ordre des tables est l'ordre de construction.
+
+[[epic]]
+id = 1
+slug = "epic-taverne-catalogue-bar"
+title = "E01 — Taverne 2.5D, Catalogue des 30 règles et Le Bar"
+description = "Un joueur ouvre la PWA en invité sur mobile et consulte n'importe laquelle des 30 fiches de règles (Souka / India / Nico) ou une recette du Bar en moins de 15 s, y compris hors-ligne, avec cdi-app seul derrière Caddy, télémétrie JSON rotative (>= 30 j) et socle partagé E03/E04 (storage, slot CTA, coquille partie plein écran, hold-to-reveal)."
+covers = ["CAP-1", "CAP-2"]
+okrs = ["OKR-1", "OKR-2"]
+
+[[epic]]
+id = 2
+slug = "epic-comptes-personnage-historique"
+title = "E02 — Comptes optionnels, Personnage et Historique"
+description = "Un joueur crée un compte jeu ou se connecte via Google depuis le tiroir Profil pour garder son personnage, ses favoris et son historique (avec cdi-db PostgreSQL 18 + Drizzle + pg_dump, contrat session.ts, file hors-ligne et mentions RGPD), tandis que les invités accèdent à tout sans compte."
+covers = ["CAP-3"]
+okrs = ["OKR-4"]
+after = [{ epic = 1, needs = "le socle PWA/Fastify, le catalogue statique typé (Jeu), le bouton Profil HUD et l'endpoint de télémétrie OKR" }]
+
+[[epic]]
+id = 3
+slug = "epic-jeux-locaux-1-telephone"
+title = "E03 — Jeux arbitrés sur 1 téléphone (6 jeux phares)"
+description = "La bande joue hors-ligne sur un téléphone partagé (ou aide de table) une manche complète de chacun des 6 jeux phares (Kinito, Wizz Wazz Wouzz, Jeu des duels, Précho, Chiffou-doigts (et v2), Finito), avec archivage optionnel dans l'historique si connecté."
+covers = ["CAP-4"]
+okrs = ["OKR-1", "OKR-2"]
+after = [
+  { epic = 1, needs = "le catalogue statique typé, la Fiche Jeu (slot CTA), le pré-cache PWA hors-ligne, le wrapper storage, la coquille partie plein écran (gel reload SW + confirmation sortie) et la primitive hold-to-reveal (ST-5)" },
+  { epic = 2, needs = "le contrat d'enregistrement de session (packages/shared/src/contracts/session.ts) et la file hors-ligne pour archiver optionnellement les parties terminées" },
+]
+
+[[epic]]
+id = 4
+slug = "epic-salon-qr-le-99"
+title = "E04 — Salon multijoueur QR code et Le 99"
+description = "Un hôte crée un salon temps réel Le 99 par QR code, au moins 3 amis rejoignent en invité ou connecté et terminent une partie à mains cachées avec reconnexion auto (< 5 s) et relais hôte sans fuite de carte ni blocage."
+covers = ["CAP-5"]
+okrs = ["OKR-2", "OKR-3"]
+after = [
+  { epic = 1, needs = "le socle Fastify/Caddy WS, la Fiche Jeu (slot CTA), le portail 18+ conservant /room/:code, la télémétrie OKR, le wrapper storage, la coquille partie plein écran (gel reload SW + confirmation sortie) et la primitive hold-to-reveal (ST-5)" },
+  { epic = 2, needs = "l'interface interne auth-profiles pour lire les profils connectés et le contrat d'enregistrement de session (packages/shared/src/contracts/session.ts) pour archiver les parties terminées dans l'historique" },
+]

@@ -1,0 +1,16 @@
+[Unit]
+Description=Sauvegarde quotidienne pg_dump de la base cdi-db (La Taverne)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=boule
+Group=boule
+WorkingDirectory=/home/boule/cdi
+Environment=CONTAINER_NAME=cdi-db
+Environment=BACKUP_DIR=/home/boule/backups/cdi
+Environment=RETENTION_DAYS=14
+ExecStart=/home/boule/cdi/scripts/backup-cdi-db.sh
+NoNewPrivileges=true
+PrivateTmp=true

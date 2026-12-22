@@ -1,0 +1,31 @@
+{
+  "name": "@cdi/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cdi/shared": "workspace:*",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "better-auth": "^1.7.0",
+    "drizzle-orm": "^0.45.0",
+    "fastify": "^5.12.0",
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "socket.io-client": "^4.8.4",
+    "typescript": "^7.1.0",
+    "vitest": "^5.1.0"
+  }
+}
