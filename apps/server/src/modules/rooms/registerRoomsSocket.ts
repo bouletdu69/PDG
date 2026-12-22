@@ -297,9 +297,14 @@ export function registerRoomsSocket(
       return cachedProfilePromise;
     };
 
-    const emitLeaveBroadcast = (left: ReturnType<RoomManager['detachSocketFromPreviousRoom']>) => {
+    const emitLeaveBroadcast = (
+      left: ReturnType<RoomManager['detachSocketFromPreviousRoom']>,
+      skipSocketLeaveRoomCode?: string,
+    ) => {
       if (!left) return;
-      void socket.leave(left.roomCode);
+      if (left.roomCode !== skipSocketLeaveRoomCode) {
+        void socket.leave(left.roomCode);
+      }
       if (!left.roomDeleted && left.publicState) {
         io.to(left.roomCode).emit(LE99_SERVER_EVENTS.ROOM_STATE, left.publicState);
         for (const item of left.handsBySocket) {
@@ -338,7 +343,7 @@ export function registerRoomsSocket(
         return;
       }
 
-      emitLeaveBroadcast(result.data.previousLeave);
+      emitLeaveBroadcast(result.data.previousLeave, result.data.room.roomCode);
       await socket.join(result.data.room.roomCode);
       const currentBinding = roomManager.getSocketBinding(socket.id);
       const latestState = roomManager.getPublicState(result.data.room.roomCode);
@@ -391,7 +396,7 @@ export function registerRoomsSocket(
         return;
       }
 
-      emitLeaveBroadcast(result.data.previousLeave);
+      emitLeaveBroadcast(result.data.previousLeave, result.data.room.roomCode);
       await socket.join(result.data.room.roomCode);
       const currentBinding = roomManager.getSocketBinding(socket.id);
       const latestState = roomManager.getPublicState(result.data.room.roomCode);
@@ -443,18 +448,40 @@ export function registerRoomsSocket(
           return;
         }
 
+        // Validation en lecture seule avant await socket.join : aucune mutation d'état,
+        // aucune expulsion multi-onglets, aucun reset de grâce 120 s ni télémétrie OKR-3
+        // si le socket coupe ou est supplanté pendant la jointure.
+        const check = roomManager.canReconnect({
+          roomCode: parsed.data.roomCode,
+          reconnectToken: parsed.data.reconnectToken,
+        });
+        if (!check.ok) {
+          sendAckError(ack, check.code, check.message);
+          return;
+        }
+        if (!socket.connected) {
+          return;
+        }
+
+        await socket.join(check.data.roomCode);
+        if (!socket.connected) {
+          void socket.leave(check.data.roomCode);
+          return;
+        }
+
         const result = roomManager.reconnectPlayer({
           roomCode: parsed.data.roomCode,
           reconnectToken: parsed.data.reconnectToken,
           socketId: socket.id,
         });
         if (!result.ok) {
+          void socket.leave(check.data.roomCode);
           sendAckError(ack, result.code, result.message);
           return;
         }
 
-        // Expulsion immédiate de l'ancien socket (avant await socket.join) afin qu'il ne reste jamais
-        // orphelin dans la room si le nouvel onglet coupe ou est remplacé pendant la jointure.
+        // Toutes les étapes ci-dessous sont synchrones : aucun await entre mutation,
+        // expulsion de l'ancien onglet, ack, main privée et diffusion room:state.
         if (result.data.evictedSocketId) {
           const oldSocket = io.sockets.sockets.get(result.data.evictedSocketId);
           if (oldSocket) {
@@ -468,37 +495,21 @@ export function registerRoomsSocket(
           }
         }
 
-        emitLeaveBroadcast(result.data.previousLeave);
-        await socket.join(result.data.room.roomCode);
-        const currentBinding = roomManager.getSocketBinding(socket.id);
-        const latestState = roomManager.getPublicState(result.data.room.roomCode);
-        const latestHand = roomManager.getPrivateHand(
-          result.data.room.roomCode,
-          result.data.player.playerId,
-        );
-        if (
-          !socket.connected ||
-          !currentBinding ||
-          currentBinding.roomCode !== result.data.room.roomCode ||
-          currentBinding.playerId !== result.data.player.playerId ||
-          !latestState
-        ) {
-          return;
-        }
+        emitLeaveBroadcast(result.data.previousLeave, result.data.room.roomCode);
 
         sendAckOk(ack, {
           roomCode: result.data.room.roomCode,
           playerId: result.data.player.playerId,
           reconnectToken: result.data.player.reconnectToken,
           pseudo: result.data.player.pseudo,
-          state: latestState,
-          hand: latestHand,
+          state: result.data.publicState,
+          hand: result.data.hand,
           reconnect_ms: result.data.reconnect_ms,
         });
-        if (latestHand) {
-          socket.emit(LE99_SERVER_EVENTS.HAND, latestHand);
+        if (result.data.hand) {
+          socket.emit(LE99_SERVER_EVENTS.HAND, result.data.hand);
         }
-        io.to(result.data.room.roomCode).emit(LE99_SERVER_EVENTS.ROOM_STATE, latestState);
+        io.to(result.data.room.roomCode).emit(LE99_SERVER_EVENTS.ROOM_STATE, result.data.publicState);
       },
     );
 

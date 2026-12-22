@@ -543,6 +543,124 @@ describe('rooms / roomManager resilience state machine (INV-4, INV-5, AD-6, OKR-
     expect(finishes[0]!.playerCount).toBe(2);
     expect(finishes[0]!.reason).toBe('host_kick');
   });
+
+  it('bounds expiredTokens, deduplicates grace_expired failed reconnect telemetry, and skips leave/kick pollution', () => {
+    let clockMs = 7_000_000;
+    const reconnects: RoomReconnectTelemetryEvent[] = [];
+    const manager = createRoomManager({
+      now: () => clockMs,
+      rng: makeDeterministicRng(77),
+      onRoomReconnect: (ev) => reconnects.push(ev),
+    });
+
+    const host = manager.createRoom({ pseudo: 'Host', difficulty: 'india', socketId: 's-host' });
+    if (!host.ok) return;
+    const code = host.data.room.roomCode;
+
+    // 205 cycles join/leave : expiredTokens doit rester borné à 200
+    let lastLeftToken = '';
+    for (let i = 0; i < 205; i += 1) {
+      const joined = manager.joinRoom({ roomCode: code, pseudo: `Temp${i}`, socketId: `s-temp-${i}` });
+      expect(joined.ok).toBe(true);
+      if (!joined.ok) return;
+      lastLeftToken = joined.data.player.reconnectToken;
+      expect(manager.leaveRoom({ roomCode: code, playerId: joined.data.player.playerId }).ok).toBe(true);
+    }
+    expect(manager.getRoom(code)!.expiredTokens.size).toBe(200);
+
+    // Reconnexion après départ volontaire : SESSION_EXPIRED sans polluer room_reconnect
+    const leftRecon = manager.reconnectPlayer({
+      roomCode: code,
+      reconnectToken: lastLeftToken,
+      socketId: 's-after-leave',
+    });
+    expect(leftRecon.ok).toBe(false);
+    if (!leftRecon.ok) expect(leftRecon.code).toBe(LE99_ERROR_CODES.SESSION_EXPIRED);
+    expect(reconnects).toHaveLength(0);
+
+    // Expiration de grâce 120 s : 2 tentatives successives -> 1 seul room_reconnect { success: false }
+    const p2 = manager.joinRoom({ roomCode: code, pseudo: 'Ghost', socketId: 's-ghost' });
+    if (!p2.ok) return;
+    manager.handleSocketDisconnect('s-ghost');
+    clockMs += LE99_RECONNECT_GRACE_MS;
+    manager.sweepLifecycle();
+
+    expect(
+      manager.reconnectPlayer({
+        roomCode: code,
+        reconnectToken: p2.data.player.reconnectToken,
+        socketId: 's-ghost-1',
+      }).ok,
+    ).toBe(false);
+    expect(
+      manager.reconnectPlayer({
+        roomCode: code,
+        reconnectToken: p2.data.player.reconnectToken,
+        socketId: 's-ghost-2',
+      }).ok,
+    ).toBe(false);
+    expect(reconnects).toHaveLength(1);
+    expect(reconnects[0]!.success).toBe(false);
+  });
+
+  it('notifies host transfer on reconnect from null host and emits room_finish on room expiry while playing', () => {
+    let clockMs = 8_000_000;
+    const transfers: Le99HostTransferredPayload[] = [];
+    const finishes: RoomFinishTelemetryEvent[] = [];
+    const manager = createRoomManager({
+      now: () => clockMs,
+      rng: makeDeterministicRng(88),
+      onHostTransferred: (p) => transfers.push(p),
+      onRoomFinish: (ev) => finishes.push(ev),
+    });
+
+    const host = manager.createRoom({ pseudo: 'Host', difficulty: 'india', socketId: 's-h' });
+    if (!host.ok) return;
+    const code = host.data.room.roomCode;
+    const p2 = manager.joinRoom({ roomCode: code, pseudo: 'Sam', socketId: 's-2' });
+    const p3 = manager.joinRoom({ roomCode: code, pseudo: 'Lea', socketId: 's-3' });
+    if (!p2.ok || !p3.ok) return;
+
+    expect(manager.startGame({ roomCode: code, playerId: host.data.player.playerId }).ok).toBe(true);
+
+    // P2 et P3 coupent puis l'hôte part -> hostPlayerId === null
+    manager.handleSocketDisconnect('s-2');
+    manager.handleSocketDisconnect('s-3');
+    expect(manager.leaveRoom({ roomCode: code, playerId: host.data.player.playerId }).ok).toBe(true);
+    expect(manager.getPublicState(code)?.hostPlayerId).toBeNull();
+    expect(transfers).toHaveLength(0);
+
+    // canReconnect ne doit ni muter disconnectedAtMs ni transférer l'hôte
+    clockMs += 2_000;
+    const check = manager.canReconnect({ roomCode: code, reconnectToken: p2.data.player.reconnectToken });
+    expect(check.ok).toBe(true);
+    expect(manager.getPublicState(code)?.hostPlayerId).toBeNull();
+    expect(manager.getRoom(code)?.players.find((p) => p.playerId === p2.data.player.playerId)?.isConnected).toBe(false);
+
+    // Reconnexion réelle de P2 -> reprise d'hôte avec notification
+    const recon = manager.reconnectPlayer({
+      roomCode: code,
+      reconnectToken: p2.data.player.reconnectToken,
+      socketId: 's-2-new',
+    });
+    expect(recon.ok).toBe(true);
+    expect(manager.getPublicState(code)?.hostPlayerId).toBe(p2.data.player.playerId);
+    expect(transfers).toHaveLength(1);
+    expect(transfers[0]).toMatchObject({
+      roomCode: code,
+      previousHostPlayerId: null,
+      newHostPlayerId: p2.data.player.playerId,
+      reason: 'disconnect_timeout',
+    });
+
+    // Expiration d'inactivité pendant phase === 'playing' -> room_finish avec reason 'expired'
+    clockMs += 2 * 60 * 60 * 1_000;
+    manager.sweepExpiredRooms();
+    expect(manager.getRoom(code)).toBeNull();
+    expect(finishes).toHaveLength(1);
+    expect(finishes[0]!.reason).toBe('expired');
+    expect(finishes[0]!.playerCount).toBe(3);
+  });
 });
 
 describe('rooms / Socket.IO integration with telemetryStore JSONL', () => {

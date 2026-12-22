@@ -40,6 +40,9 @@ import { DEFAULT_AVATAR_ID, type AvatarId } from '@cdi/shared/profile-client';
 import type { AuthProfilesInternalService, ConnectedProfileSummary } from '../auth-profiles/service.js';
 
 export const MAX_PROCESSED_ACTIONS_PER_ROOM = 200;
+const MAX_EXPIRED_TOKENS_PER_ROOM = 200;
+
+type ExpiredTokenReason = 'leave' | 'host_kick' | 'grace_expired';
 
 export interface RoomPlayerRecord {
   readonly playerId: string;
@@ -73,13 +76,14 @@ export interface RoomRecord {
   finishedAtMs: number | null;
   expiryWarningSentReason: 'inactivity' | 'max_lifetime' | null;
   readonly processedActionIds: Set<string>;
-  readonly expiredTokens: Set<string>;
+  readonly expiredTokens: Map<string, ExpiredTokenReason>;
+  readonly reportedFailedReconnectTokens: Set<string>;
   roundInitialPlayerCount: number;
   lastFinishedTelemetryRound: number;
   hostRescueNotifiedTurnId: number | null;
 }
 
-export type RoomFinishReason = 'exact_99' | 'leave' | 'host_kick' | 'grace_expired';
+export type RoomFinishReason = 'exact_99' | 'leave' | 'host_kick' | 'grace_expired' | 'expired';
 
 export interface RoomFinishTelemetryEvent {
   readonly roomCode: string;
@@ -437,6 +441,31 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     return true;
   }
 
+  function rememberExpiredToken(room: RoomRecord, tokenHash: string, reason: ExpiredTokenReason): void {
+    room.expiredTokens.delete(tokenHash);
+    if (room.expiredTokens.size >= MAX_EXPIRED_TOKENS_PER_ROOM) {
+      const oldest = room.expiredTokens.keys().next().value;
+      if (oldest !== undefined) {
+        room.expiredTokens.delete(oldest);
+      }
+    }
+    room.expiredTokens.set(tokenHash, reason);
+  }
+
+  function markFailedReconnectReported(room: RoomRecord, tokenHash: string): boolean {
+    if (room.reportedFailedReconnectTokens.has(tokenHash)) {
+      return false;
+    }
+    if (room.reportedFailedReconnectTokens.size >= MAX_EXPIRED_TOKENS_PER_ROOM) {
+      const oldest = room.reportedFailedReconnectTokens.values().next().value;
+      if (oldest !== undefined) {
+        room.reportedFailedReconnectTokens.delete(oldest);
+      }
+    }
+    room.reportedFailedReconnectTokens.add(tokenHash);
+    return true;
+  }
+
   function touchActivity(room: RoomRecord, currentMs: number): void {
     room.lastActivityAtMs = currentMs;
     if (room.expiryWarningSentReason === 'inactivity') {
@@ -648,7 +677,8 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       finishedAtMs: null,
       expiryWarningSentReason: null,
       processedActionIds: new Set<string>(),
-      expiredTokens: new Set<string>(),
+      expiredTokens: new Map<string, ExpiredTokenReason>(),
+      reportedFailedReconnectTokens: new Set<string>(),
       roundInitialPlayerCount: 0,
       lastFinishedTelemetryRound: 0,
       hostRescueNotifiedTurnId: null,
@@ -1073,7 +1103,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
 
     const [removed] = room.players.splice(index, 1);
     if (removed) {
-      room.expiredTokens.add(hashToken(removed.reconnectToken));
+      rememberExpiredToken(room, hashToken(removed.reconnectToken), 'leave');
     }
     if (removed?.socketId) {
       const currentBinding = socketIndex.get(removed.socketId);
@@ -1192,11 +1222,16 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     };
   }
 
-  function reconnectPlayer(input: {
+  function resolveReconnectCandidate(input: {
     readonly roomCode: string;
     readonly reconnectToken: string;
-    readonly socketId: string;
-  }): RoomManagerResult<ReconnectPlayerResult> {
+    readonly emitExpiredTelemetry: boolean;
+  }): RoomManagerResult<{
+    readonly room: RoomRecord;
+    readonly player: RoomPlayerRecord;
+    readonly currentMs: number;
+    readonly timestamp: string;
+  }> {
     sweepLifecycle();
     const currentMs = now();
     const timestamp = new Date(currentMs).toISOString();
@@ -1208,8 +1243,16 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     }
     const room = roomRes.data;
 
-    if (room.expiredTokens.has(hashToken(input.reconnectToken))) {
-      options.onRoomReconnect?.({ roomCode: room.roomCode, success: false, timestamp });
+    const tokenHash = hashToken(input.reconnectToken);
+    const expiredReason = room.expiredTokens.get(tokenHash);
+    if (expiredReason !== undefined) {
+      if (
+        input.emitExpiredTelemetry &&
+        expiredReason === 'grace_expired' &&
+        markFailedReconnectReported(room, tokenHash)
+      ) {
+        options.onRoomReconnect?.({ roomCode: room.roomCode, success: false, timestamp });
+      }
       return {
         ok: false,
         code: LE99_ERROR_CODES.SESSION_EXPIRED,
@@ -1232,6 +1275,44 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       };
     }
 
+    return {
+      ok: true,
+      data: { room, player: matchedPlayer, currentMs, timestamp },
+    };
+  }
+
+  function canReconnect(input: {
+    readonly roomCode: string;
+    readonly reconnectToken: string;
+  }): RoomManagerResult<{ readonly roomCode: string; readonly playerId: string }> {
+    const resolved = resolveReconnectCandidate({ ...input, emitExpiredTelemetry: true });
+    if (!resolved.ok) {
+      return resolved;
+    }
+    return {
+      ok: true,
+      data: {
+        roomCode: resolved.data.room.roomCode,
+        playerId: resolved.data.player.playerId,
+      },
+    };
+  }
+
+  function reconnectPlayer(input: {
+    readonly roomCode: string;
+    readonly reconnectToken: string;
+    readonly socketId: string;
+  }): RoomManagerResult<ReconnectPlayerResult> {
+    const resolved = resolveReconnectCandidate({
+      roomCode: input.roomCode,
+      reconnectToken: input.reconnectToken,
+      emitExpiredTelemetry: true,
+    });
+    if (!resolved.ok) {
+      return resolved;
+    }
+    const { room, player: matchedPlayer, currentMs, timestamp } = resolved.data;
+
     const wasDisconnected = matchedPlayer.disconnectedAtMs !== null;
     const reconnect_ms = wasDisconnected
       ? Math.max(
@@ -1240,7 +1321,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
         )
       : 0;
 
-    // Détache l'éventuel autre salon lié à ce nouveau socket.
+    // Détache l'éventuel autre salon (ou autre joueur) lié à ce nouveau socket.
     const prevBinding = socketIndex.get(input.socketId) ?? null;
     let previousLeave: LeaveRoomResult | null = null;
     if (
@@ -1271,8 +1352,18 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     matchedPlayer.disconnectedAtMs = null;
     matchedPlayer.graceExpiresAtMs = null;
     matchedPlayer.hostTransferAtMs = null;
+    let pendingHostTransfer: Le99HostTransferredPayload | null = null;
     if (room.hostPlayerId === null) {
       room.hostPlayerId = matchedPlayer.playerId;
+      pendingHostTransfer = {
+        roomCode: room.roomCode,
+        previousHostPlayerId: null,
+        previousHostPseudo: null,
+        newHostPlayerId: matchedPlayer.playerId,
+        newHostPseudo: matchedPlayer.pseudo,
+        reason: 'disconnect_timeout',
+        timestamp,
+      };
     }
     if (room.engine && getCurrentPlayerId(room.engine) === matchedPlayer.playerId) {
       room.hostRescueNotifiedTurnId = null;
@@ -1283,6 +1374,17 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
 
     const publicState = projectState(room, currentMs);
     const hand = projectPrivateHands(room, [matchedPlayer.playerId])[0]?.payload ?? null;
+    if (previousLeave && previousLeave.roomCode === room.roomCode && !previousLeave.roomDeleted) {
+      previousLeave = {
+        ...previousLeave,
+        publicState,
+        handsBySocket: projectPrivateHands(room),
+      };
+    }
+
+    if (pendingHostTransfer) {
+      options.onHostTransferred?.(pendingHostTransfer);
+    }
 
     if (wasDisconnected) {
       options.onRoomReconnect?.({
@@ -1465,7 +1567,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
         socketIndex.delete(evictedSocketId);
       }
     }
-    room.expiredTokens.add(hashToken(target.reconnectToken));
+    rememberExpiredToken(room, hashToken(target.reconnectToken), 'host_kick');
     room.players.splice(targetIndex, 1);
     touchActivity(room, currentMs);
 
@@ -1540,7 +1642,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
         const idx = room.players.findIndex((p) => p.playerId === expiredPlayer.playerId);
         if (idx === -1) continue;
         room.players.splice(idx, 1);
-        room.expiredTokens.add(hashToken(expiredPlayer.reconnectToken));
+        rememberExpiredToken(room, hashToken(expiredPlayer.reconnectToken), 'grace_expired');
         if (expiredPlayer.socketId) {
           const binding = socketIndex.get(expiredPlayer.socketId);
           if (binding && binding.playerId === expiredPlayer.playerId) {
@@ -1637,6 +1739,9 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
           reason,
           message: "Ce salon n'est plus actif.",
         };
+        if (room.engine && room.phase === 'playing') {
+          emitRoomFinishTelemetryOnce(room, 'expired', currentMs);
+        }
         deleteRoom(room.roomCode);
         options.onRoomExpired?.(expiredPayload);
         continue;
@@ -1657,6 +1762,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
   return {
     createRoom,
     joinRoom,
+    canReconnect,
     reconnectPlayer,
     setDifficulty,
     startGame: (input: { readonly roomCode: string; readonly playerId: string }) =>

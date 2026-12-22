@@ -166,6 +166,7 @@ export function Le99RoomHost({
       sessionStoppedRef.current = false;
       initialRestoreForRef.current = null;
       clearReconnectTimers();
+      clearFeedbackTimers();
       resetSessionRefs();
       teardownClient();
       launchedRoundRef.current = 0;
@@ -177,6 +178,7 @@ export function Le99RoomHost({
       sessionStoppedRef.current = false;
       initialRestoreForRef.current = null;
       clearReconnectTimers();
+      clearFeedbackTimers();
       resetSessionRefs();
       teardownClient();
       launchedRoundRef.current = 0;
@@ -193,17 +195,23 @@ export function Le99RoomHost({
     sessionStoppedRef.current = false;
     initialRestoreForRef.current = null;
     clearReconnectTimers();
+    clearFeedbackTimers();
     resetSessionRefs();
+    teardownClient();
+    launchedRoundRef.current = 0;
+    setBusy(false);
     setView((prev) => ({
       ...prev,
       connectionStatus: 'connected',
       showManualRetry: false,
+      statusToast: null,
+      hostTransferNotice: null,
       inlineError: null,
       terminalError: null,
       ...(prev.status === 'terminal_error' ? { status: 'prompt' } : {}),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomCode, teardownClient, clearReconnectTimers, resetSessionRefs]);
+  }, [roomCode, teardownClient, clearReconnectTimers, clearFeedbackTimers, resetSessionRefs]);
 
   useEffect(() => {
     return () => {
@@ -376,13 +384,15 @@ export function Le99RoomHost({
       }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setView((prev) => ({ ...prev, connectionStatus: 'offline' }));
-        if (!immediate) {
-          const delay = RECONNECT_BACKOFF_MS[RECONNECT_BACKOFF_MS.length - 1];
-          retryTimerRef.current = window.setTimeout(() => {
-            retryTimerRef.current = null;
-            void attemptReconnect(targetCode, token);
-          }, delay);
+        if (retryTimerRef.current !== null) {
+          window.clearTimeout(retryTimerRef.current);
+          retryTimerRef.current = null;
         }
+        const delay = RECONNECT_BACKOFF_MS[RECONNECT_BACKOFF_MS.length - 1];
+        retryTimerRef.current = window.setTimeout(() => {
+          retryTimerRef.current = null;
+          void attemptReconnect(targetCode, token);
+        }, delay);
         return;
       }
 
@@ -408,7 +418,8 @@ export function Le99RoomHost({
       if (!response.ok) {
         if (
           TERMINAL_ERROR_CODES.has(response.error.code) ||
-          response.error.code === 'INVALID_PAYLOAD'
+          response.error.code === 'INVALID_PAYLOAD' ||
+          response.error.code === 'INVALID_ROOM_CODE'
         ) {
           sessionStoppedRef.current = true;
           clearReconnectTimers();
@@ -626,8 +637,21 @@ export function Le99RoomHost({
       return;
     }
 
+    initialRestoreForRef.current = roomCode;
+    sessionStoppedRef.current = false;
+    clearReconnectTimers();
+    resetSessionRefs();
+    teardownClient();
+
     setBusy(true);
-    setView((prev) => ({ ...prev, status: 'connecting', inlineError: null, terminalError: null }));
+    setView((prev) => ({
+      ...prev,
+      status: 'connecting',
+      connectionStatus: 'connected',
+      showManualRetry: false,
+      inlineError: null,
+      terminalError: null,
+    }));
 
     const client = ensureClient();
     const requestGen = sessionGenRef.current;

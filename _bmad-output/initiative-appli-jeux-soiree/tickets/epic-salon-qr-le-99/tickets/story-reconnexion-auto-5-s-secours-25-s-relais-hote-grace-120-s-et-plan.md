@@ -119,10 +119,24 @@ deferred: []
   - `[low]` `[patch]` `roomStore.ts` (`shouldClearRoomTokenOnFinished`) — purge prématurée du jeton du joueur restant lors d'une coupure transitoire de l'adversaire — vérifie `state.players.length < state.minPlayers`.
   - `[low]` `[patch]` `rooms-resilience.test.ts` — assertions de secours `25 s` conditionnelles sous un `if` — remplace le `if` par `expect(...)` inconditionnels et ajoute des tests pour départ hors tour, cohérence `onHostTransferred`, non-pollution `room_reconnect` et `shouldClearRoomTokenOnFinished`.
 
+### 2026-12-22 — Follow-up review pass (quick)
+- verdicts: 10 findings — high 4, medium 4, low 2, false 0, maybe-false 0
+- findings:
+  - `[high]` `[patch]` `registerRoomsSocket.ts` / `roomManager.ts` (RECONNECT même salon) — `emitLeaveBroadcast` appelait `socket.leave(R)` sans ignorer le salon cible et `previousLeave.handsBySocket` était projeté avant rattachement du nouveau socket — ajoute `skipSocketLeaveRoomCode` sur `emitLeaveBroadcast` (utilisé sur `CREATE_ROOM`, `JOIN_ROOM`, `RECONNECT`) et rafraîchit `previousLeave` après liaison du nouveau socket dans `reconnectPlayer`.
+  - `[high]` `[patch]` `registerRoomsSocket.ts` / `roomManager.ts` (`RECONNECT` avant `await socket.join`) — validation/expulsion/`room_reconnect`/`onPlayerReconnected`/reset de grâce exécutés avant `await socket.join` — ajoute `canReconnect` en lecture seule avant `await socket.join`, vérifie `socket.connected` après jointure puis exécute `reconnectPlayer`, expulsion `oldSocket`, `ack`, `HAND` et `ROOM_STATE` de façon synchrone.
+  - `[high]` `[patch]` `Le99RoomHost.tsx` (effet `roomCode`) — la branche de repli (`prompt`/`terminal_error`) ne coupait ni `teardownClient()` ni `launchedRoundRef`/`busy`, et `clearFeedbackTimers()` manquait sur toutes les branches — ajoute `clearFeedbackTimers()` partout et `teardownClient()`/`launchedRoundRef.current = 0`/`setBusy(false)` + purge `statusToast`/`hostTransferNotice` sur la branche de repli.
+  - `[high]` `[patch]` `Le99RoomHost.tsx` (`handleSubmitEntry`) — soumettre le formulaire pendant l'auto-reconnexion au montage entrait en collision avec `reconnectRoom` sur le même socket — annule proprement la reconnexion en vol (`initialRestoreForRef.current = roomCode`, `clearReconnectTimers()`, `resetSessionRefs()`, `teardownClient()`, reset `connectionStatus`/`showManualRetry`) avant `ensureClient()`.
+  - `[medium]` `[patch]` `Le99RoomHost.tsx` (`attemptReconnect` / `handleManualRetry`) — clic sur « Réessayer maintenant » avec `navigator.onLine === false` stoppait définitivement la boucle de retry — replanifie systématiquement `retryTimerRef` hors ligne (après clear éventuel).
+  - `[medium]` `[patch]` `Le99RoomHost.tsx` (`attemptReconnect`) — boucle infinie sur `INVALID_ROOM_CODE` absent des codes terminaux — traite `INVALID_ROOM_CODE` comme terminal en reconnexion.
+  - `[medium]` `[patch]` `roomManager.ts` (`expiredTokens` / `OKR-3`) — `Set` non borné et pollution `room_reconnect { success: false }` sur `leave`/`host_kick`/tentatives répétées — remplace par `Map<string, ExpiredTokenReason>` et `reportedFailedReconnectTokens` bornés à `200`, et n'émet `success: false` qu'une fois par jeton expiré pour `grace_expired`.
+  - `[medium]` `[patch]` `roomManager.ts` (`reconnectPlayer`) — reprise silencieuse du rôle d'hôte quand `room.hostPlayerId === null` — émet `options.onHostTransferred` (`reason: 'disconnect_timeout'`, `previousHostPlayerId: null`) lors de la reprise.
+  - `[low]` `[patch]` `roomManager.ts` (`sweepExpiredRooms`) — absence de `room_finish` à l'expiration d'un salon `'playing'` — ajoute `'expired'` à `RoomFinishReason` et appelle `emitRoomFinishTelemetryOnce(room, 'expired', currentMs)` avant suppression.
+  - `[low]` `[patch]` `story-...-plan.md` (*Design Notes*) — note obsolète sur l'ordre d'expulsion multi-onglets — alignée sur la validation lecture seule `canReconnect` + `await socket.join` puis mutation/expulsion/ack synchrones.
+
 ## Design Notes
 
 - **Horloge serveur déterministe (`AD-6`, `ST-4`)** : `hostRescueReady` est calculé côté serveur avec `absentAtTurnSinceMs = Math.max(disconnectedAtMs, turnStartedAtMs ?? disconnectedAtMs)`. Le ticker `lifecycleIntervalMs` (défaut `1000 ms`) appelle `sweepLifecycle()` qui pousse les transitions (`host_transfer`, `host_rescue_ready`, `grace_expired`) au fil de l'eau, sans dépendre de l'horloge mobile du client.
-- **Multi-onglets sans course critique** : `reconnectPlayer` compare le jeton en temps constant (`crypto.timingSafeEqual`), détache l'ancien `socketId` de `socketIndex` *avant* de lier le nouveau, puis le serveur émet `room:session_evicted` (`multi_tab`) et déconnecte l'ancien socket après `await socket.join` + vérification de propriété du binding. Le client ne purge pas `room_token:{roomCode}` sur `multi_tab` pour préserver le nouvel onglet actif.
+- **Multi-onglets sans course critique** : `canReconnect` valide le jeton en lecture seule (`crypto.timingSafeEqual`) avant `await socket.join(roomCode)` ; après jointure et vérification de `socket.connected`, `reconnectPlayer`, le détachement de l'ancien `socketId`, l'expulsion `room:session_evicted` (`multi_tab`), l'`ack`, la main privée `HAND` et la diffusion `ROOM_STATE` s'enchaînent de façon synchrone (aucun `await` intermédiaire). Le client ne purge pas `room_token:{roomCode}` sur `multi_tab` pour préserver le nouvel onglet actif.
 - **Purge `room_token:{roomCode}`** : effacé sur départ volontaire, `ROOM_EXPIRED`, `SESSION_EXPIRED`, `SESSION_EVICTED` (`kicked`/`grace_expired`), et dès que `phase === 'finished'` avec `connectedCount < minPlayers` (aucune revanche possible). En revanche, conservé brièvement tant qu'une revanche reste possible sur `phase === 'finished'` afin de survivre à un rafraîchissement accidentel.
 - **`playerCount` pour `room_finish` (`OKR-3`)** : `room.roundInitialPlayerCount` est capturé au lancement de manche (`2..10`) afin que les fins causées par retrait (`2 → 1` joueur) respectent toujours la contrainte Zod `min(2).max(10)`.
 
@@ -151,14 +165,15 @@ deferred: []
   - `apps/web/src/features/le99/Le99RoomHost.tsx`, `Le99TableView.tsx`, `Le99LobbyView.tsx` -- Reconnexion auto `< 5 s` + bouton manuel `> 5 s`, verrou `acquireActiveGameLock`, re-masquage zéro-frame `pendingCard`/`HoldToReveal`, bandeaux `ST-4`, relais hôte et contrôles « Passer son tour » / « Retirer du salon ».
   - `apps/web/src/features/le99/le99.test.ts` -- Tests unitaires des helpers `ST-4`, `SESSION_EXPIRED`, `shouldClearRoomTokenOnFinished`.
 - Review findings breakdown:
-  - Pass `quick` : `14` constats — `6 high`, `5 medium`, `3 low`, `0 false`, `0 maybe-false` (`14` patchés, `0` différés, `0` rejetés).
-- Follow-up review recommendation: `true` (`6 high`, `5 medium`, `3 low` patchés en 1re passe). Risques non re-inspectés : courses réelles `tab2`/`tab3` + `restartGame` concurrent pendant `await socket.join`, comportement `offline`/`online` + bouton « Réessayer maintenant » sur navigateur mobile réel et rendu des bandeaux `ST-4` / boutons hôte `25 s` sur écran `375px`.
+  - Pass `quick` (1re passe) : `14` constats — `6 high`, `5 medium`, `3 low`, `0 false`, `0 maybe-false` (`14` patchés, `0` différés, `0` rejetés).
+  - Pass `quick` (`followup_pass`) : `10` constats — `4 high`, `4 medium`, `2 low`, `0 false`, `0 maybe-false` (`10` patchés, `0` différés, `0` rejetés).
+- Follow-up review recommendation: `true` (`followup_pass` : `4 high`, `4 medium`, `2 low` patchés). Risques non vérifiés mécaniquement : courses réseau réelles `tab2`/`tab3` + changement de joueur dans le même salon via Socket.IO live, comportement `offline`/`online` + bouton « Réessayer maintenant » / changement de route `/room/:code` en vol sur navigateur mobile réel, et rendu `375px` des bandeaux `ST-4` / boutons hôte `25 s`.
 - Verification performed:
-  - `pnpm build` : OK (`shared`, `server`, `web`, pré-cache PWA `25 entries`, `955.07 KiB`).
+  - `pnpm build` : OK (`shared`, `server`, `web`, pré-cache PWA `25 entries`, `955.32 KiB`).
   - `pnpm typecheck` : OK (`0` erreur TypeScript sur les 3 paquets).
-  - `pnpm test` : OK — `@cdi/shared` `68/68`, `@cdi/server` `39/39`, `@cdi/web` `68/68`.
+  - `pnpm test` : OK — `@cdi/shared` `68/68`, `@cdi/server` `41/41` (dont `rooms-resilience.test.ts` `10/10`), `@cdi/web` `68/68`.
   - Audit bundle `apps/web/dist/assets/*.js` : `BUNDLE_CLEAN` (zéro `node:fs`, `zod` ni URL CDN).
-  - Test live Socket.IO local (`127.0.0.1`, port éphémère, `TELEMETRY_DIR=/tmp/cdi-tel-42`) : OK (`roomCode: Z7XG`, `reconnect_ms: 9`, main 4 cartes intacte, `evictionReason: multi_tab`, `newHostPseudo: Sam`, `1` événement `room_reconnect` JSONL sans pollution multi-onglets, arrêt propre et nettoyage `/tmp/cdi-tel-42`).
+  - Test live Socket.IO local (1re passe, `127.0.0.1`, port éphémère, `TELEMETRY_DIR=/tmp/cdi-tel-42`) : OK (`roomCode: Z7XG`, `reconnect_ms: 9`, main 4 cartes intacte, `evictionReason: multi_tab`, `newHostPseudo: Sam`, `1` événement `room_reconnect` JSONL sans pollution multi-onglets, arrêt propre et nettoyage `/tmp/cdi-tel-42`).
 - Residual risks:
   - Avertissement Vite taille bundle (`index-DOeXbfN9.js` : `572.04 kB`, `154.05 kB` gzip) non bloquant.
   - Validation E2E navigateur mobile réel (coupure 4G DevTools/smartphone, `pointercancel`, affichage boutons `25 s`, retour en ligne `2 s`) à exécuter en dev avant merge prod.
