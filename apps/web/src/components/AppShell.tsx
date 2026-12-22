@@ -296,6 +296,7 @@ export function AppShell({
   const showRoomOffline = shouldShowRoomOfflineScreen({
     isRoomRoute: isLe99SurfaceOpen,
     isOnline,
+    isGameActive,
   });
   const showLocalOfflinePill = shouldShowLocalOfflineBadge({
     isRoomRoute: isLe99SurfaceOpen,

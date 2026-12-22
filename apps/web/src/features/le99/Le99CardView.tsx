@@ -62,7 +62,6 @@ export function Le99CardView({
   if (showBack) {
     return (
       <div
-        data-card-id={card?.id}
         aria-hidden="true"
         className={`${baseClass} items-center justify-center`}
         style={{

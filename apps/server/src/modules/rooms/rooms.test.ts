@@ -255,6 +255,38 @@ describe('rooms / roomManager unit guarantees (AD-5, E04-REQ-02, E04-REQ-03, E04
     expect(left.data.publicState.hostPlayerId).toBe(p2.data.player.playerId);
   });
 
+  it('rejoins same room in-place for sole occupant without losing room and rejects contest before first move', () => {
+    const manager = createRoomManager({ rng: makeDeterministicRng(7) });
+    const created = manager.createRoom({ pseudo: 'Sam', difficulty: 'india', socketId: 's-sole' });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const code = created.data.room.roomCode;
+
+    const rejoined = manager.joinRoom({ roomCode: code, pseudo: 'Sam', socketId: 's-sole' });
+    expect(rejoined.ok).toBe(true);
+    if (!rejoined.ok) return;
+    expect(rejoined.data.player.pseudo).toBe('Sam');
+    expect(rejoined.data.previousLeave).toBeNull();
+    expect(rejoined.data.publicState.hostPlayerId).toBe(rejoined.data.player.playerId);
+    expect(manager.getPublicState(code)).not.toBeNull();
+    expect(manager.getRoomCount()).toBe(1);
+
+    const p2 = manager.joinRoom({ roomCode: code, pseudo: 'Alex', socketId: 's-2' });
+    expect(p2.ok).toBe(true);
+    if (!p2.ok) return;
+
+    const started = manager.startGame({ roomCode: code, playerId: rejoined.data.player.playerId });
+    expect(started.ok).toBe(true);
+
+    const earlyContest = manager.contestScore({
+      roomCode: code,
+      playerId: rejoined.data.player.playerId,
+      actionId: 'early-contest',
+    });
+    expect(earlyContest.ok).toBe(false);
+    if (!earlyContest.ok) expect(earlyContest.code).toBe(LE99_ERROR_CODES.GAME_NOT_PLAYING);
+  });
+
   it('archives finished rounds as terminee for authenticated players and swallows DB errors cleanly', async () => {
     const failingArchive = vi.fn(async () => {
       throw new Error('cdi-db down');
@@ -390,15 +422,7 @@ describe('rooms / roomManager unit guarantees (AD-5, E04-REQ-02, E04-REQ-03, E04
     const started = manager.startGame({ roomCode: code, playerId: p1.data.player.playerId });
     expect(started.ok).toBe(true);
 
-    // Same raw actionId across different players/kinds must not collide.
-    const c1 = manager.contestScore({ roomCode: code, playerId: p1.data.player.playerId, actionId: 'same-id' });
-    const c2 = manager.contestScore({ roomCode: code, playerId: p2.data.player.playerId, actionId: 'same-id' });
-    expect(c1.ok).toBe(true);
-    expect(c2.ok).toBe(true);
-    const c1Dup = manager.contestScore({ roomCode: code, playerId: p1.data.player.playerId, actionId: 'same-id' });
-    expect(c1Dup.ok).toBe(false);
-    if (!c1Dup.ok) expect(c1Dup.code).toBe(LE99_ERROR_CODES.DUPLICATE_ACTION);
-
+    // Play first card with actionId 'same-id', then contest from both players with the same raw actionId.
     const p1Card = manager.getRoom(code)!.engine!.hands[p1.data.player.playerId]![0]!;
     const playRes = manager.playCard({
       roomCode: code,
@@ -409,6 +433,15 @@ describe('rooms / roomManager unit guarantees (AD-5, E04-REQ-02, E04-REQ-03, E04
       ...(p1Card.rank === 'J' ? { jackChoice: 'plus10' } : {}),
     });
     expect(playRes.ok).toBe(true);
+
+    // Same raw actionId across different players/kinds must not collide.
+    const c1 = manager.contestScore({ roomCode: code, playerId: p1.data.player.playerId, actionId: 'same-id' });
+    const c2 = manager.contestScore({ roomCode: code, playerId: p2.data.player.playerId, actionId: 'same-id' });
+    expect(c1.ok).toBe(true);
+    expect(c2.ok).toBe(true);
+    const c1Dup = manager.contestScore({ roomCode: code, playerId: p1.data.player.playerId, actionId: 'same-id' });
+    expect(c1Dup.ok).toBe(false);
+    if (!c1Dup.ok) expect(c1Dup.code).toBe(LE99_ERROR_CODES.DUPLICATE_ACTION);
 
     // p2 leaves -> round drops below minPlayers -> phase finished and archived as 'finish'.
     const left = manager.leaveRoom({ roomCode: code, playerId: p2.data.player.playerId });

@@ -254,14 +254,18 @@ export function registerRoomsSocket(
 
       emitLeaveBroadcast(result.data.previousLeave);
       await socket.join(result.data.room.roomCode);
+      const latestState = roomManager.getPublicState(result.data.room.roomCode);
+      if (!socket.connected || !latestState) {
+        return;
+      }
       sendAckOk(ack, {
         roomCode: result.data.room.roomCode,
         playerId: result.data.player.playerId,
         reconnectToken: result.data.player.reconnectToken,
         pseudo: result.data.player.pseudo,
-        state: result.data.publicState,
+        state: latestState,
       });
-      io.to(result.data.room.roomCode).emit(LE99_SERVER_EVENTS.ROOM_STATE, result.data.publicState);
+      io.to(result.data.room.roomCode).emit(LE99_SERVER_EVENTS.ROOM_STATE, latestState);
     });
 
     socket.on(LE99_CLIENT_EVENTS.JOIN_ROOM, async (rawPayload: unknown, ack?: (res: Le99Ack<Le99SessionData>) => void) => {
@@ -296,14 +300,18 @@ export function registerRoomsSocket(
 
       emitLeaveBroadcast(result.data.previousLeave);
       await socket.join(result.data.room.roomCode);
+      const latestState = roomManager.getPublicState(result.data.room.roomCode);
+      if (!socket.connected || !latestState) {
+        return;
+      }
       sendAckOk(ack, {
         roomCode: result.data.room.roomCode,
         playerId: result.data.player.playerId,
         reconnectToken: result.data.player.reconnectToken,
         pseudo: result.data.player.pseudo,
-        state: result.data.publicState,
+        state: latestState,
       });
-      io.to(result.data.room.roomCode).emit(LE99_SERVER_EVENTS.ROOM_STATE, result.data.publicState);
+      io.to(result.data.room.roomCode).emit(LE99_SERVER_EVENTS.ROOM_STATE, latestState);
     });
 
     socket.on(LE99_CLIENT_EVENTS.SET_DIFFICULTY, (rawPayload: unknown, ack?: (res: Le99Ack<{ ok: true }>) => void) => {

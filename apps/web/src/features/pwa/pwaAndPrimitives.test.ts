@@ -126,6 +126,9 @@ describe('networkState (E01-REQ-15 / ST-3)', () => {
     expect(getOfflineBadgeText(42)).toBe('Hors-ligne · Les 42 règles et le Bar restent prêts.');
 
     expect(shouldShowRoomOfflineScreen({ isRoomRoute: true, isOnline: false })).toBe(true);
+    expect(
+      shouldShowRoomOfflineScreen({ isRoomRoute: true, isOnline: false, isGameActive: true }),
+    ).toBe(false);
     expect(shouldShowRoomOfflineScreen({ isRoomRoute: true, isOnline: true })).toBe(false);
     expect(shouldShowRoomOfflineScreen({ isRoomRoute: false, isOnline: false })).toBe(false);
 

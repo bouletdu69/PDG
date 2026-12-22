@@ -16,6 +16,10 @@ import {
 } from './gameShellState.js';
 import { ArrowLeftIcon } from './Icons.js';
 
+export interface GameShellRenderContext {
+  exitImmediately: () => void;
+}
+
 export interface GameShellProps {
   title: string;
   subtitle?: string;
@@ -23,7 +27,7 @@ export interface GameShellProps {
   exitConfirmTitle?: string;
   exitConfirmDescription?: string;
   onExit: () => void;
-  children: ReactNode;
+  children: ReactNode | ((ctx: GameShellRenderContext) => ReactNode);
 }
 
 function mergeGuardState(base: unknown): Record<string, unknown> {
@@ -257,7 +261,9 @@ export function GameShell({
           aria-hidden={isConfirmingExit ? true : undefined}
           className="flex-1 overflow-y-auto overscroll-contain p-3.5"
         >
-          {children}
+          {typeof children === 'function'
+            ? children({ exitImmediately: handleConfirmExit })
+            : children}
         </main>
 
         {isConfirmingExit ? (

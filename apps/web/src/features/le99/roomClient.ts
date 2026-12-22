@@ -52,10 +52,34 @@ function emitWithAck<T>(
 ): Promise<Le99Ack<T>> {
   return new Promise((resolve) => {
     let settled = false;
-    const timer = globalThis.setTimeout(() => {
+    const finish = (response: Le99Ack<T>) => {
       if (settled) return;
       settled = true;
-      resolve({
+      globalThis.clearTimeout(timer);
+      socket.off('connect_error', onConnectError);
+      socket.off('disconnect', onDisconnect);
+      resolve(response);
+    };
+    const onConnectError = () => {
+      finish({
+        ok: false,
+        error: {
+          code: 'INVALID_PAYLOAD',
+          message: 'Connexion temps réel impossible pour le moment.',
+        },
+      });
+    };
+    const onDisconnect = () => {
+      finish({
+        ok: false,
+        error: {
+          code: 'INVALID_PAYLOAD',
+          message: 'Connexion temps réel interrompue. Réessaie.',
+        },
+      });
+    };
+    const timer = globalThis.setTimeout(() => {
+      finish({
         ok: false,
         error: {
           code: 'INVALID_PAYLOAD',
@@ -64,11 +88,11 @@ function emitWithAck<T>(
       });
     }, timeoutMs);
 
+    socket.once('connect_error', onConnectError);
+    socket.once('disconnect', onDisconnect);
+
     socket.emit(event, payload, (response: Le99Ack<T>) => {
-      if (settled) return;
-      settled = true;
-      globalThis.clearTimeout(timer);
-      resolve(response);
+      finish(response);
     });
   });
 }

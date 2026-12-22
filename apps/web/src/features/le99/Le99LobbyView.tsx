@@ -100,13 +100,17 @@ export function Le99LobbyView({
       {/* Live players list */}
       <div className="flex flex-col gap-2">
         <span className="font-mono text-[12px] font-bold tracking-[0.3px] text-ink-muted uppercase">
-          À la table ({roomState.players.length})
+          {connectedCount < roomState.players.length
+            ? `À la table (${connectedCount}/${roomState.players.length})`
+            : `À la table (${roomState.players.length})`}
         </span>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {roomState.players.map((player) => (
             <li
               key={player.playerId}
-              className="cel-outline-sm flex items-center justify-between gap-2 rounded-[12px] bg-surface-slate-hi px-3 py-2"
+              className={`cel-outline-sm flex items-center justify-between gap-2 rounded-[12px] bg-surface-slate-hi px-3 py-2 ${
+                player.isConnected ? '' : 'opacity-65'
+              }`}
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <AvatarArtwork avatarId={player.avatarId} size={32} />
@@ -117,6 +121,11 @@ export function Le99LobbyView({
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                {!player.isConnected ? (
+                  <span className="rounded-[8px] border-2 border-ink-outline bg-diff-nico px-2 py-0.5 font-mono text-[12px] font-bold text-white uppercase">
+                    Déconnecté
+                  </span>
+                ) : null}
                 {player.isHost ? (
                   <span className="inline-flex items-center gap-1 rounded-[8px] border-2 border-ink-outline bg-primary-amber px-2 py-0.5 font-mono text-[12px] font-bold text-ink-on-amber uppercase">
                     <CrownIcon size={13} />

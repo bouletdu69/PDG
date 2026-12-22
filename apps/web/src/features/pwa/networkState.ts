@@ -21,8 +21,9 @@ export function getOfflineBadgeText(totalCount: number): string {
 export function shouldShowRoomOfflineScreen(input: {
   readonly isRoomRoute: boolean;
   readonly isOnline: boolean;
+  readonly isGameActive?: boolean;
 }): boolean {
-  return input.isRoomRoute && !input.isOnline;
+  return input.isRoomRoute && !input.isOnline && !input.isGameActive;
 }
 
 export function shouldShowLocalOfflineBadge(input: {

@@ -480,6 +480,14 @@ export function computeContestPenalty(
       penaltyLabel: 'Erreur de calcul : 3 gorgées',
     };
   }
+  if (safeTotal === 0) {
+    return {
+      actualTotal: 0,
+      difficulty,
+      penaltySips: 0,
+      penaltyLabel: 'Total à 0 : aucune pénalité (dizaine)',
+    };
+  }
   const ten = Math.max(1, Math.floor(safeTotal / 10));
   return {
     actualTotal: safeTotal,

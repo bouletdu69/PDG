@@ -131,6 +131,21 @@ deferred: []
   - `[low]` `[patch]` `roomManager.ts` — `processedActionIds` global au salon sans cloisonnement `playerId`/action — préfixer `${kind}:${playerId}:${actionId}`.
   - `[low]` `[patch]` `Le99TableView.tsx` — microcopy codée en dur `"Les 3 autres restent cachées"` + ternaire mort `found.rank === 'J' ? null : null` — rendre le compteur dynamique et simplifier en `setJackChoice(null)`.
 
+### 2026-12-22 — Review pass (quick, followup_pass)
+- verdicts: 11 findings — high 4, medium 5, low 2, false 0, maybe-false 0
+- findings:
+  - `[high]` `[patch]` `apps/server/src/modules/rooms/roomManager.ts` — `joinRoom` sur le même salon depuis le même socket déduplique le pseudo avant suppression et supprime le salon si le socket est seul occupant (référence détachée + `socketIndex` pendant) — remplacé en place quand `prevBinding.roomCode === room.roomCode`, capacité et `deduplicatePseudo` calculés sur `existingPlayers`, `hostPlayerId` conservé sans appeler `rooms.delete`.
+  - `[high]` `[patch]` `apps/server/src/modules/rooms/registerRoomsSocket.ts` — après `await socket.join(...)`, `CREATE_ROOM` et `JOIN_ROOM` envoyaient `ack` et `ROOM_STATE` avec un instantané figé sans revérifier `socket.connected` — relit `roomManager.getPublicState(roomCode)` après `await socket.join` et abandonne si `!socket.connected || !latestState`.
+  - `[high]` `[patch]` `apps/web/src/components/AppShell.tsx` & `apps/web/src/features/pwa/networkState.ts` — `shouldShowRoomOfflineScreen` démontait `<Le99RoomHost>` sur toute micro-coupure réseau même en partie active (`isGameActive === true`), perdant l'état local — ajouté `isGameActive?: boolean` optionnel à `shouldShowRoomOfflineScreen` et transmis depuis `AppShell`.
+  - `[high]` `[patch]` `apps/web/src/features/le99/Le99CardView.tsx` & `apps/web/src/features/le99/Le99TableView.tsx` — `data-card-id` exposé sur le dos face cachée (`INV-4`) et `pendingCard` laissé face visible sur `blur`/`visibilitychange` (`ST-5`/`H-6`) — retiré `data-card-id` sur la branche `showBack` et ajouté des écouteurs `blur` et `visibilitychange` effaçant `pendingCard`/`jackChoice`.
+  - `[medium]` `[patch]` `apps/web/src/features/le99/Le99RoomHost.tsx` & `apps/web/src/features/le99/roomClient.ts` — après `connect_error`, le socket mort restait en cache (`reconnection: false`) et `emitWithAck` attendait `8000 ms` avant de rejeter — `emitWithAck` échoue immédiatement sur `connect_error`/`disconnect` (nettoyage des écouteurs) et `onConnectError` appelle `teardownClient()` tant que la session n'est pas `active`.
+  - `[medium]` `[patch]` `apps/web/src/features/le99/Le99RoomHost.tsx` — changement d'URL `/room/:code` ignoré pendant `view.status === 'connecting'` et `difficultyInput` non resynchronisé sur changement de `initialDifficulty` — réinitialisation et `teardownClient()` ajoutés pour `connecting`, garde `sessionGenRef` contre les acks obsolètes, et `useEffect` resynchronisant `difficultyInput` quand `roomCode === null`.
+  - `[medium]` `[patch]` `apps/web/src/features/le99/Le99TableView.tsx` — sélection clavier `ArrowLeft`/`ArrowRight` dépourvue d'écouteur `keyup` sur `Space`/`Enter` pour valider `hoveredCardId` (`ST-5`/`H-6`) — ajouté `hoveredCardIdRef` et un écouteur `window` `keyup` validant la carte sur relâchement de `Space`/`Spacebar`/`Enter`.
+  - `[medium]` `[patch]` `apps/web/src/features/le99/Le99LobbyView.tsx` — joueurs `!isConnected` affichés sans indicateur visuel dans la salle d'attente — ajouté le badge `Déconnecté`, opacité atténuée et compteur `connectedCount/players.length` (note : les timers actifs `25 s`/`120 s` évitant le soft-lock si l'hôte se déconnecte restent hors périmètre `4.1`, couverts par `ticket 4.2`).
+  - `[medium]` `[patch]` `apps/server/src/modules/rooms/roomManager.ts` & `packages/shared/src/games/le99/engine.ts` — `contestScore` autorisé avant la 1re carte (`lastMove === null`) et `computeContestPenalty(0, 'india'|'nico')` renvoyait `1` gorgée — rejet `GAME_NOT_PLAYING` si `!room.engine.lastMove` et retour `penaltySips: 0` quand `safeTotal === 0` (`safeTotal >= 1` inchangé).
+  - `[low]` `[patch]` `apps/web/src/features/le99/Le99TableView.tsx` & `apps/web/src/components/GameShell.tsx` — `"Retour à la Taverne"` en fin de manche appelait `onExit()` directement, laissant `__cdiGameShellGuard` dans l'historique — ajouté render-prop optionnel `children: (ctx: { exitImmediately }) => ReactNode` sur `GameShell` et branché le bouton de fin dessus.
+  - `[low]` `[patch]` `apps/web/src/features/le99/Le99RoomHost.tsx` — `lastContested` persistait lors d'une transition directe `playing` → `finished` causée par le départ d'un joueur non actif (`turnId` inchangé) — ajouté `(nextState.phase === 'finished' && prev.roomState?.phase === 'playing')` à `shouldClearContest`.
+
 ## Design Notes
 
 - **QR Code local pur TS (`qrCodeSvg.ts`)** : encode en byte mode Model 2 (versions `1–4`, correction d'erreur `M`, jusqu'à `62` octets, masque optimal) avec quiet zone `4` modules, zéro dépendance npm externe ni CDN.
@@ -163,17 +178,15 @@ deferred: []
   - `apps/web/src/components/{AppShell.tsx,Icons.tsx}`, `apps/web/src/features/catalog/GameDetailView.tsx` -- CTA création salon QR, accès code depuis QG, icônes SVG `2.4px` et montage stable `Le99RoomHost`.
   - `apps/web/src/features/le99/{qrCodeSvg.ts,roomStorage.ts,roomClient.ts,roomStore.ts,Le99CardView.tsx,QrCodeCard.tsx,Le99LobbyView.tsx,Le99TableView.tsx,Le99RoomHost.tsx,le99.test.ts}` -- QR SVG pur TS, client/store/storage, salle d'attente, table `H-6`/`ST-5` et tests (`5/5`).
 - Review findings breakdown:
-  - Pass `quick` (1re passe) : `14` constats — `2 high`, `8 medium`, `4 low`, `0 false`, `0 maybe-false`.
-  - Patches appliqués : `14` (tous les `2 high`, `8 medium` et `4 low` corrigés et re-vérifiés).
-  - Différés : `0`. Rejetés : `0`.
-- Follow-up review recommendation: `true` (`2 high` + `8 medium` patchés sur 1re passe). Risques non re-inspectés : validation sur seconde passe indépendante des `14` correctifs, scan caméra réel du QR SVG et geste tactile/clavier `H-6` sur mobile réel, comportement exact de `X-Forwarded-For` derrière Caddy en prod Netcup.
+  - Pass `quick` (1re passe) : `14` constats — `2 high`, `8 medium`, `4 low`, `0 false`, `0 maybe-false` (`14` patchés).
+  - Pass `quick` (suivi `followup_pass`) : `11` constats — `4 high`, `5 medium`, `2 low`, `0 false`, `0 maybe-false` (`11` patchés, `0` différés, `0` rejetés).
+- Follow-up review recommendation: `true` (`4 high`, `5 medium`, `2 low` patchés sur la passe de suivi). Risques non re-inspectés : enchaînement réel de `room:join` concurrents pendant `await socket.join`, comportement `blur`/`visibilitychange` et sélection clavier `ArrowLeft`/`ArrowRight` + relâchement `Space`/`Enter` sur navigateur mobile réel, et continuité réseau d'une partie active lors d'une coupure 4G transitoire (`ticket 4.2`).
 - Verification performed:
   - `pnpm build` : OK (`shared`, `server`, `web`, pré-cache PWA `25 entries`).
   - `pnpm typecheck` : OK (`0` erreur TypeScript sur les 3 paquets).
-  - `pnpm test` : OK — `@cdi/shared` `68/68`, `@cdi/server` `30/30`, `@cdi/web` `67/67`.
+  - `pnpm test` : OK — `@cdi/shared` `68/68`, `@cdi/server` `31/31`, `@cdi/web` `67/67`.
   - Audit bundle `apps/web/dist` : `BUNDLE_CLEAN` (zéro `zod`, `node:fs` ni URL CDN).
-  - Test live Socket.IO post-patch (`127.0.0.1`, port éphémère, 3 sockets) : `LIVE_POST_PATCH_OK` (`DUPLICATE_ACTION`, scoping `(kind, playerId, actionId)`, zéro fuite `room:state`/`le99:hand`, arrêt propre).
 - Residual risks:
-  - Les mécanismes `4.2` (reconnexion auto `< 5 s`, secours hôte `25 s`, relais hôte temporisé, grâce `120 s` et télémétrie `OKR-3`) sont volontairement différés au `ticket 4.2`.
-  - Chunk JS principal Vite `554.86 kB` (`150.36 kB` gzip) : avertissement taille non bloquant.
+  - Les mécanismes `4.2` (reconnexion auto `< 5 s`, secours hôte `25 s`, relais hôte temporisé, grâce `120 s` et télémétrie `OKR-3`) sont volontairement différés au `ticket 4.2` (inclut le cas où l'hôte quitte le salon d'attente via le dock `QG` sans cliquer « Quitter »).
+  - Chunk JS principal Vite `556.43 kB` (`150.70 kB` gzip) : avertissement taille non bloquant.
   - Validation optique caméra mobile et geste tactile `H-6` sur smartphone réel à exécuter en dev avant merge prod.

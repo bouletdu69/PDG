@@ -52,6 +52,18 @@ export function Le99RoomHost({
 
   const clientRef = useRef<Le99RoomClient | null>(null);
   const launchedRoundRef = useRef<number>(0);
+  const sessionGenRef = useRef<number>(0);
+  const viewStatusRef = useRef<Le99ClientViewState['status']>(view.status);
+
+  useEffect(() => {
+    viewStatusRef.current = view.status;
+  }, [view.status]);
+
+  useEffect(() => {
+    if (roomCode === null) {
+      setDifficultyInput(initialDifficulty);
+    }
+  }, [roomCode, initialDifficulty]);
 
   useEffect(() => {
     if (authenticatedPseudo && pseudoInput.trim().length === 0) {
@@ -60,12 +72,20 @@ export function Le99RoomHost({
   }, [authenticatedPseudo, pseudoInput]);
 
   const teardownClient = useCallback(() => {
+    sessionGenRef.current += 1;
     clientRef.current?.disconnect();
     clientRef.current = null;
   }, []);
 
   // Reset when switching between create / another room code.
   useEffect(() => {
+    if (view.status === 'connecting') {
+      teardownClient();
+      launchedRoundRef.current = 0;
+      setBusy(false);
+      setView(createInitialLe99ViewState(defaultPseudo));
+      return;
+    }
     if (view.status === 'active' && roomCode !== null && view.roomState?.roomCode !== roomCode) {
       teardownClient();
       launchedRoundRef.current = 0;
@@ -117,6 +137,7 @@ export function Le99RoomHost({
         setView((prev) => {
           const shouldClearContest =
             nextState.phase === 'waiting' ||
+            (nextState.phase === 'finished' && prev.roomState?.phase === 'playing') ||
             (prev.roomState !== null && nextState.turnId !== prev.roomState.turnId);
           return {
             ...prev,
@@ -161,6 +182,9 @@ export function Le99RoomHost({
         }));
       },
       onConnectError: () => {
+        if (viewStatusRef.current !== 'active') {
+          teardownClient();
+        }
         setView((prev) => ({
           ...prev,
           inlineError: 'Connexion temps réel impossible pour le moment.',
@@ -185,10 +209,15 @@ export function Le99RoomHost({
     setView((prev) => ({ ...prev, status: 'connecting', inlineError: null, terminalError: null }));
 
     const client = ensureClient();
+    const requestGen = sessionGenRef.current;
     const response =
       roomCode === null
         ? await client.createRoom(validation.pseudo, difficultyInput)
         : await client.joinRoom(roomCode, validation.pseudo);
+
+    if (sessionGenRef.current !== requestGen) {
+      return;
+    }
 
     setBusy(false);
 

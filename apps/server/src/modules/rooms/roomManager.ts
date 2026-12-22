@@ -545,7 +545,13 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       };
     }
 
-    if (room.players.length >= maxPlayers) {
+    const prevBinding = socketIndex.get(input.socketId) ?? null;
+    const isSameRoom = prevBinding !== null && prevBinding.roomCode === room.roomCode;
+    const existingPlayers = isSameRoom
+      ? room.players.filter((p) => p.playerId !== prevBinding.playerId)
+      : room.players;
+
+    if (existingPlayers.length >= maxPlayers) {
       return {
         ok: false,
         code: LE99_ERROR_CODES.ROOM_FULL,
@@ -554,7 +560,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     }
 
     const currentMs = now();
-    const dedupedPseudo = deduplicatePseudo(input.pseudo, room.players);
+    const dedupedPseudo = deduplicatePseudo(input.pseudo, existingPlayers);
     const playerId = crypto.randomUUID();
     const reconnectToken = crypto.randomBytes(24).toString('base64url');
     const profile = input.connectedProfile ?? null;
@@ -575,19 +581,32 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       hostTransferAtMs: null,
     };
 
-    const prevBinding = socketIndex.get(input.socketId) ?? null;
     let previousLeave: LeaveRoomResult | null = null;
-    if (prevBinding) {
-      const left = leaveRoom({ roomCode: prevBinding.roomCode, playerId: prevBinding.playerId });
-      if (left.ok) {
-        previousLeave = left.data;
+    if (isSameRoom && prevBinding) {
+      // Remplacement en place dans le même salon pour ne jamais supprimer un salon occupé par ce seul socket.
+      const prevIndex = room.players.findIndex((p) => p.playerId === prevBinding.playerId);
+      let wasHost = false;
+      if (prevIndex !== -1) {
+        const [removed] = room.players.splice(prevIndex, 1);
+        wasHost = removed !== undefined && room.hostPlayerId === removed.playerId;
+      }
+      room.players.push(player);
+      if (wasHost || !room.hostPlayerId) {
+        room.hostPlayerId = player.playerId;
+      }
+    } else {
+      if (prevBinding) {
+        const left = leaveRoom({ roomCode: prevBinding.roomCode, playerId: prevBinding.playerId });
+        if (left.ok) {
+          previousLeave = left.data;
+        }
+      }
+      room.players.push(player);
+      if (!room.hostPlayerId) {
+        room.hostPlayerId = player.playerId;
       }
     }
 
-    room.players.push(player);
-    if (!room.hostPlayerId) {
-      room.hostPlayerId = player.playerId;
-    }
     touchActivity(room, currentMs);
     socketIndex.set(input.socketId, { roomCode: room.roomCode, playerId: player.playerId });
 
@@ -817,6 +836,14 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
         ok: false,
         code: LE99_ERROR_CODES.GAME_NOT_PLAYING,
         message: "La manche n'a pas encore démarré.",
+      };
+    }
+
+    if (!room.engine.lastMove) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.GAME_NOT_PLAYING,
+        message: "Aucune carte n'a encore été posée.",
       };
     }
 

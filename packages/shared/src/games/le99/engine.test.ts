@@ -291,6 +291,10 @@ describe('Le 99 pure engine', () => {
 
     const low = computeContestPenalty(5, 'india');
     expect(low.penaltySips).toBe(1);
+
+    const zero = computeContestPenalty(0, 'india');
+    expect(zero.penaltySips).toBe(0);
+    expect(zero.penaltyLabel).toBe('Total à 0 : aucune pénalité (dizaine)');
   });
 
   it('supports removing a player (returning cards to deck) and skipping current turn', () => {

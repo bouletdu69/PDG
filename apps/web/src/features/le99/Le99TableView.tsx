@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getVariantShortLabel } from '@cdi/shared/catalog';
 import type {
   Le99Card,
@@ -69,6 +69,11 @@ export function Le99TableView({
   const [pendingCard, setPendingCard] = useState<Le99Card | null>(null);
   const [jackChoice, setJackChoice] = useState<Le99JackChoice | null>(null);
   const [handRevealed, setHandRevealed] = useState(false);
+  const hoveredCardIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    hoveredCardIdRef.current = hoveredCardId;
+  }, [hoveredCardId]);
 
   const isHost = roomState.hostPlayerId === currentPlayerId;
   const isFinished = roomState.phase === 'finished';
@@ -91,20 +96,43 @@ export function Le99TableView({
     });
   }, [roomState.turnId, isMyTurn, hand]);
 
+  // ST-5: re-masque immédiatement la carte privée sélectionnée sur perte de focus ou changement d'onglet.
+  useEffect(() => {
+    if (!pendingCard) return;
+    const hidePending = () => {
+      setPendingCard(null);
+      setJackChoice(null);
+    };
+    const handleVisibilityChange = () => {
+      if (document.hidden !== false) {
+        hidePending();
+      }
+    };
+    window.addEventListener('blur', hidePending);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', hidePending);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [pendingCard]);
+
   // Suivi glisser-relâcher à une main (H-6) compatible avec setPointerCapture (ST-5).
   useEffect(() => {
     if (!handRevealed || !isMyTurn || pendingCard) {
+      hoveredCardIdRef.current = null;
       setHoveredCardId(null);
       return;
     }
 
     const handleMove = (event: PointerEvent) => {
       const cardId = readCardIdAtPoint(event.clientX, event.clientY);
+      hoveredCardIdRef.current = cardId;
       setHoveredCardId(cardId);
     };
 
     const handleUp = (event: PointerEvent) => {
       const cardId = readCardIdAtPoint(event.clientX, event.clientY);
+      hoveredCardIdRef.current = null;
       setHoveredCardId(null);
       if (!cardId) return;
       const found = hand.find((card) => card.id === cardId);
@@ -118,17 +146,17 @@ export function Le99TableView({
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();
         if (hand.length === 0) return;
-        setHoveredCardId((prevId) => {
-          const currentIdx = hand.findIndex((card) => card.id === prevId);
-          const step = event.key === 'ArrowRight' ? 1 : -1;
-          const nextIdx =
-            currentIdx === -1
-              ? step === 1
-                ? 0
-                : hand.length - 1
-              : (currentIdx + step + hand.length) % hand.length;
-          return hand[nextIdx]?.id ?? null;
-        });
+        const currentIdx = hand.findIndex((card) => card.id === hoveredCardIdRef.current);
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        const nextIdx =
+          currentIdx === -1
+            ? step === 1
+              ? 0
+              : hand.length - 1
+            : (currentIdx + step + hand.length) % hand.length;
+        const nextId = hand[nextIdx]?.id ?? null;
+        hoveredCardIdRef.current = nextId;
+        setHoveredCardId(nextId);
         return;
       }
       if (event.key >= '1' && event.key <= '4') {
@@ -136,6 +164,7 @@ export function Le99TableView({
         const chosen = hand[index];
         if (chosen) {
           event.preventDefault();
+          hoveredCardIdRef.current = null;
           setHoveredCardId(null);
           setPendingCard(chosen);
           setJackChoice(null);
@@ -143,13 +172,30 @@ export function Le99TableView({
       }
     };
 
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key !== ' ' && event.key !== 'Spacebar' && event.key !== 'Enter') {
+        return;
+      }
+      const selectedId = hoveredCardIdRef.current;
+      if (!selectedId) return;
+      hoveredCardIdRef.current = null;
+      setHoveredCardId(null);
+      const found = hand.find((card) => card.id === selectedId);
+      if (found) {
+        setPendingCard(found);
+        setJackChoice(null);
+      }
+    };
+
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
     return () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
     };
   }, [handRevealed, isMyTurn, pendingCard, hand]);
 
@@ -182,7 +228,8 @@ export function Le99TableView({
         </span>
       }
     >
-      <div className="flex flex-col gap-3 pb-4">
+      {({ exitImmediately }) => (
+        <div className="flex flex-col gap-3 pb-4">
         {/* Expiry warning banner (5 min before deadline) */}
         {expiryWarning && remainingMin !== null ? (
           <div
@@ -395,7 +442,7 @@ export function Le99TableView({
               ) : null}
               <button
                 type="button"
-                onClick={onExit}
+                onClick={exitImmediately}
                 className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-surface-slate-hi px-4 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
               >
                 <ArrowLeftIcon size={16} />
@@ -506,7 +553,8 @@ export function Le99TableView({
             </HoldToReveal>
           </div>
         )}
-      </div>
+        </div>
+      )}
     </GameShell>
   );
 }
