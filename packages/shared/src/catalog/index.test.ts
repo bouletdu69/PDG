@@ -42,7 +42,7 @@ describe('catalog integrity (E01-REQ-07)', () => {
   });
 
   it('computes exact dynamic counts by zone and mode', () => {
-    expect(getCatalogCounts()).toEqual({ totalCount: 30, playableCount: 8 });
+    expect(getCatalogCounts()).toEqual({ totalCount: 30, playableCount: 27 });
 
     const tableGames = CATALOG_GAMES.filter((g) => g.zone === 'table_de_jeu');
     const canapeGames = CATALOG_GAMES.filter((g) => g.zone === 'scene_canape');
@@ -52,9 +52,14 @@ describe('catalog integrity (E01-REQ-07)', () => {
 
     expect(tableGames).toHaveLength(24);
     expect(canapeGames).toHaveLength(6);
-    expect(localGames).toHaveLength(7);
+    expect(localGames).toHaveLength(26);
     expect(multiGames).toHaveLength(1);
-    expect(rulesGames).toHaveLength(22);
+    expect(rulesGames).toHaveLength(3);
+    expect(rulesGames.map((g) => g.slug).sort()).toEqual([
+      'jeu-de-la-culture-g',
+      'jeu-du-regard',
+      'qui-veut-des-gros-nichons',
+    ]);
   });
 
   it('places the 6 E03 flagship games (+ v2) in jouable_local with Précho at table_de_jeu', () => {

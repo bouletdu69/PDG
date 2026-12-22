@@ -227,7 +227,7 @@ export function WelcomeGuideDrawer({
                   Sur 1 téléphone (hors-ligne)
                 </p>
                 <p className="mt-0.5 text-[14px] font-medium leading-[1.35] text-ink-paper-soft">
-                  Jeux de dés, capsules et réflexes arbitrés à plusieurs sur un seul écran.
+                  Jeux de dés, cartes, tarot, capsules et réflexes directement sur un seul écran.
                 </p>
               </div>
             </li>

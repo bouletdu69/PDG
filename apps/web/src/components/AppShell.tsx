@@ -7,7 +7,7 @@ import {
   type DifficultyLevel,
   type GameEntry,
 } from '@cdi/shared/catalog';
-import type { SupportedLocalGameSlug } from '@cdi/shared/games';
+import type { SupportedLocalGameSlug, TabletopGameSlug } from '@cdi/shared/games';
 import type { Le99Difficulty } from '@cdi/shared/le99-client';
 import { BarDrawer } from '../features/bar/BarDrawer.js';
 import { CatalogDrawer } from '../features/catalog/CatalogDrawer.js';
@@ -21,6 +21,13 @@ import {
   readActiveLocalGame,
 } from '../features/local-games/localGamePersistence.js';
 import { isSupportedLocalGameSlug } from '../features/local-games/localGameRegistry.js';
+import { TabletopGameCta } from '../features/tabletop/TabletopGameCta.js';
+import { TabletopGameHost } from '../features/tabletop/TabletopGameHost.js';
+import {
+  clearTabletopGameState,
+  readActiveTabletopGame,
+} from '../features/tabletop/tabletopPersistence.js';
+import { isTabletopGameSlug } from '@cdi/shared/games';
 import { WelcomeGuideDrawer, type WelcomeGuideStep } from '../features/onboarding/WelcomeGuideDrawer.js';
 import {
   hasOAuthErrorInUrl,
@@ -104,13 +111,34 @@ export function AppShell({
     };
   });
   const [activeLocalGame, setActiveLocalGame] = useState(initialLocalGame);
+  const [initialTabletopGame] = useState<{
+    game: GameEntry;
+    slug: TabletopGameSlug;
+    initialDifficulty: DifficultyLevel;
+    startedAtMs: number;
+    isRestored: boolean;
+  } | null>(() => {
+    if (initialLocalGame !== null) return null;
+    const saved = readActiveTabletopGame();
+    if (!saved) return null;
+    const game = CATALOG_GAMES.find((entry) => entry.slug === saved.slug);
+    if (!game) return null;
+    return {
+      game,
+      slug: saved.slug,
+      initialDifficulty: saved.difficulty,
+      startedAtMs: saved.startedAtMs,
+      isRestored: true,
+    };
+  });
+  const [activeTabletopGame, setActiveTabletopGame] = useState(initialTabletopGame);
   const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(() =>
     shouldAutoOpenWelcomeGuide({
       hasSeen: hasSeenWelcomeGuide(safeStorage),
       isRoomRoute: route.kind === 'room',
       isLe99SurfaceOpen: route.kind === 'room',
       isGameActive: false,
-      hasActiveLocalGame: initialLocalGame !== null,
+      hasActiveLocalGame: initialLocalGame !== null || initialTabletopGame !== null,
       hasOAuthError: hasOAuthErrorInUrl(),
     })
       ? 'guide'
@@ -780,7 +808,26 @@ export function AppShell({
                               />
                             ),
                           }
-                        : selectedGame.slug === 'le-99'
+                        : isTabletopGameSlug(selectedGame.slug)
+                          ? {
+                              renderCta: ({ game, selectedLevel }) => (
+                                <TabletopGameCta
+                                  slug={selectedGame.slug as TabletopGameSlug}
+                                  onLaunch={() => {
+                                    if (!isTabletopGameSlug(game.slug)) return;
+                                    clearTabletopGameState(game.slug);
+                                    setActiveTabletopGame({
+                                      game,
+                                      slug: game.slug,
+                                      initialDifficulty: selectedLevel,
+                                      startedAtMs: Date.now(),
+                                      isRestored: false,
+                                    });
+                                  }}
+                                />
+                              ),
+                            }
+                          : selectedGame.slug === 'le-99'
                           ? {
                               renderCta: ({ selectedLevel }) => (
                                 <button
@@ -919,6 +966,19 @@ export function AppShell({
             isAuthenticated={Boolean(profileAuth.profile)}
             onArchiveSession={profileAuth.recordGameSession}
             onExit={() => setActiveLocalGame(null)}
+          />
+        ) : null}
+
+        {activeTabletopGame ? (
+          <TabletopGameHost
+            game={activeTabletopGame.game}
+            slug={activeTabletopGame.slug}
+            initialDifficulty={activeTabletopGame.initialDifficulty}
+            startedAtMs={activeTabletopGame.startedAtMs}
+            isRestored={activeTabletopGame.isRestored}
+            isAuthenticated={Boolean(profileAuth.profile)}
+            onArchiveSession={profileAuth.recordGameSession}
+            onExit={() => setActiveTabletopGame(null)}
           />
         ) : null}
       </div>
