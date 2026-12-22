@@ -11,6 +11,7 @@ import type { ArchivedGameSession } from '@cdi/shared/session-client';
 import {
   CheckIcon,
   FileTextIcon,
+  HelpCircleIcon,
   HistoryIcon,
   LogOutIcon,
   ShieldIcon,
@@ -47,6 +48,7 @@ interface ProfileDrawerProps {
   onSignOut: () => Promise<void>;
   onDeleteAccount: () => Promise<{ ok: true } | { ok: false; message: string }>;
   onContinueAsGuest: () => void;
+  onOpenGuide?: () => void;
 }
 
 export function ProfileDrawer({
@@ -63,6 +65,7 @@ export function ProfileDrawer({
   onSignOut,
   onDeleteAccount,
   onContinueAsGuest,
+  onOpenGuide,
 }: ProfileDrawerProps) {
   const [view, setView] = useState<'main' | 'legal'>('main');
   const [pseudoDraft, setPseudoDraft] = useState(profile?.pseudo ?? '');
@@ -236,6 +239,17 @@ export function ProfileDrawer({
         >
           Continuer en Invité
         </button>
+
+        {onOpenGuide ? (
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="cel-outline-sm cel-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+          >
+            <HelpCircleIcon size={16} />
+            <span>Revoir le guide d&apos;accueil</span>
+          </button>
+        ) : null}
 
         <button
           type="button"
@@ -417,6 +431,17 @@ export function ProfileDrawer({
           <LogOutIcon size={17} />
           <span>{isSigningOut ? 'Déconnexion...' : 'Se déconnecter'}</span>
         </button>
+
+        {onOpenGuide ? (
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="cel-outline-sm cel-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+          >
+            <HelpCircleIcon size={16} />
+            <span>Revoir le guide d&apos;accueil</span>
+          </button>
+        ) : null}
 
         <button
           type="button"

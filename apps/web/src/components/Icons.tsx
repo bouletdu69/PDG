@@ -349,3 +349,13 @@ export function ScaleIcon(props: IconProps) {
     </SvgBase>
   );
 }
+
+export function HelpCircleIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.4 9.5a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.1-2.6 3.7" />
+      <path d="M12 17.2h.01" />
+    </SvgBase>
+  );
+}

@@ -21,6 +21,13 @@ import {
   readActiveLocalGame,
 } from '../features/local-games/localGamePersistence.js';
 import { isSupportedLocalGameSlug } from '../features/local-games/localGameRegistry.js';
+import { WelcomeGuideDrawer, type WelcomeGuideStep } from '../features/onboarding/WelcomeGuideDrawer.js';
+import {
+  hasOAuthErrorInUrl,
+  hasSeenWelcomeGuide,
+  markWelcomeGuideSeen,
+  shouldAutoOpenWelcomeGuide,
+} from '../features/onboarding/welcomeGuideState.js';
 import { TavernScene } from '../features/tavern/TavernScene.js';
 import { useIsGameActive } from '../features/pwa/activeGameRegistry.js';
 import {
@@ -38,6 +45,7 @@ import type { PwaUpdateController } from '../features/pwa/usePwaUpdate.js';
 import { AvatarArtwork } from '../features/profile/AvatarArtwork.js';
 import { ProfileDrawer } from '../features/profile/ProfileDrawer.js';
 import { useProfileAuth } from '../features/profile/useProfileAuth.js';
+import { safeStorage } from '../lib/storage.js';
 import type { AppRoute } from '../lib/routeParser.js';
 import type { TavernZoneId } from '../lib/sceneProjection.js';
 import {
@@ -49,12 +57,13 @@ import {
   BeerIcon,
   CloseIcon,
   GridIcon,
+  HelpCircleIcon,
   HomeIcon,
   QrCodeIcon,
   UserIcon,
 } from './Icons.js';
 
-export type ActiveDrawer = null | 'bar' | 'games' | 'profile';
+export type ActiveDrawer = null | 'bar' | 'games' | 'profile' | 'guide';
 
 interface AppShellProps {
   route: AppRoute;
@@ -71,12 +80,11 @@ export function AppShell({
   onNavigateRoom,
   onNavigatePath,
 }: AppShellProps) {
-  const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [restoreFocusGameId, setRestoreFocusGameId] = useState<string | null>(null);
-  const [activeLocalGame, setActiveLocalGame] = useState<{
+  const [initialLocalGame] = useState<{
     game: GameEntry;
     slug: SupportedLocalGameSlug;
     initialDifficulty: DifficultyLevel;
@@ -95,6 +103,20 @@ export function AppShell({
       isRestored: true,
     };
   });
+  const [activeLocalGame, setActiveLocalGame] = useState(initialLocalGame);
+  const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(() =>
+    shouldAutoOpenWelcomeGuide({
+      hasSeen: hasSeenWelcomeGuide(safeStorage),
+      isRoomRoute: route.kind === 'room',
+      isLe99SurfaceOpen: route.kind === 'room',
+      isGameActive: false,
+      hasActiveLocalGame: initialLocalGame !== null,
+      hasOAuthError: hasOAuthErrorInUrl(),
+    })
+      ? 'guide'
+      : null,
+  );
+  const guideStepRef = useRef<WelcomeGuideStep>(0);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [le99CreateDifficulty, setLe99CreateDifficulty] = useState<Le99Difficulty | null>(null);
   const [qgJoinOpen, setQgJoinOpen] = useState(false);
@@ -108,11 +130,11 @@ export function AppShell({
   const drawerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
-  const wasDrawerOpenRef = useRef(false);
+  const prevDrawerRef = useRef<ActiveDrawer>(null);
   const authEndedInDrawerRef = useRef(false);
   const favoriteErrorGenRef = useRef(0);
 
-  const { totalCount } = getCatalogCounts(CATALOG_GAMES);
+  const { totalCount, playableCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
   const isGameActive = useIsGameActive();
   const syncQueueRef = useRef<
@@ -143,6 +165,16 @@ export function AppShell({
   const { profile, oauthError, clearOAuthError } = profileAuth;
   const closeDrawer = useCallback(
     (dismissContext?: 'profile_drawer' | 'oauth_error' | 'guest_continue') => {
+      if (activeDrawer === 'guide') {
+        markWelcomeGuideSeen(safeStorage);
+        if (guideStepRef.current === 2 && !profile && !authEndedInDrawerRef.current) {
+          recordAuthDrawerDismissed(
+            dismissContext ?? (oauthError ? 'oauth_error' : 'profile_drawer'),
+          );
+          void flushTelemetryBuffer();
+        }
+        clearOAuthError();
+      }
       if (activeDrawer === 'profile') {
         if (!profile && !authEndedInDrawerRef.current) {
           recordAuthDrawerDismissed(
@@ -152,6 +184,7 @@ export function AppShell({
         }
         clearOAuthError();
       }
+      guideStepRef.current = 0;
       authEndedInDrawerRef.current = false;
       setActiveDrawer(null);
       setSelectedGameId(null);
@@ -183,19 +216,21 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    const isOpen = activeDrawer !== null;
-    if (isOpen && !wasDrawerOpenRef.current) {
+    const prevDrawer = prevDrawerRef.current;
+    if (activeDrawer !== null && prevDrawer === null) {
       const active = document.activeElement;
       lastFocusedRef.current = active instanceof HTMLElement ? active : null;
       closeBtnRef.current?.focus();
-    } else if (!isOpen && wasDrawerOpenRef.current) {
+    } else if (activeDrawer !== null && prevDrawer !== null && activeDrawer !== prevDrawer) {
+      closeBtnRef.current?.focus();
+    } else if (activeDrawer === null && prevDrawer !== null) {
       const prev = lastFocusedRef.current;
       lastFocusedRef.current = null;
       if (prev && prev.isConnected) {
         prev.focus();
       }
     }
-    wasDrawerOpenRef.current = isOpen;
+    prevDrawerRef.current = activeDrawer;
   }, [activeDrawer]);
 
   useEffect(() => {
@@ -263,6 +298,9 @@ export function AppShell({
   };
 
   const drawerMeta = (() => {
+    if (activeDrawer === 'guide') {
+      return { title: 'Bienvenue', subtitle: 'Découvrir La Taverne' };
+    }
     if (activeDrawer === 'bar') {
       return { title: 'Le Bar', subtitle: 'Ardoise maison' };
     }
@@ -375,45 +413,59 @@ export function AppShell({
           className="pointer-events-none absolute right-3.5 left-3.5 z-20 flex items-center justify-between gap-2"
           style={{ top: 'max(12px, env(safe-area-inset-top))' }}
         >
-          <div className="cel-outline-sm pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-[14px] bg-surface-slate py-1.5 pr-3 pl-2">
+          <div className="cel-outline-sm pointer-events-auto inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate py-1.5 pr-2.5 pl-2">
             <span className="rounded-[8px] border-2 border-ink-outline bg-diff-nico px-1.5 py-0.5 font-mono text-[12px] font-bold tracking-[0.3px] text-white tabular-nums">
               18+
             </span>
-            <span className="font-display text-[15px] font-black tracking-[0.02em] text-ink-light uppercase">
+            <span className="font-display text-[14px] font-black tracking-[0.02em] text-ink-light uppercase">
               La Taverne
             </span>
           </div>
 
           {!isGameActive ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedGameId(null);
-                setActiveDrawer('profile');
-              }}
-              aria-label={
-                profileAuth.profile
-                  ? `Ouvrir le profil de ${profileAuth.profile.pseudo}`
-                  : 'Ouvrir le tiroir Invité et Profil'
-              }
-              className={`cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] max-w-[168px] cursor-pointer items-center gap-1.5 rounded-[14px] px-2.5 font-display text-[14px] font-black tracking-[0.03em] uppercase ${
-                profileAuth.profile
-                  ? 'bg-surface-slate text-ink-light'
-                  : 'bg-primary-amber text-ink-on-amber'
-              }`}
-            >
-              {profileAuth.profile ? (
-                <>
-                  <AvatarArtwork avatarId={profileAuth.profile.avatarId} size={26} />
-                  <span className="truncate">{profileAuth.profile.pseudo}</span>
-                </>
-              ) : (
-                <>
-                  <UserIcon size={17} />
-                  <span>INVITÉ</span>
-                </>
-              )}
-            </button>
+            <div className="pointer-events-auto flex min-w-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedGameId(null);
+                  guideStepRef.current = 0;
+                  setActiveDrawer('guide');
+                }}
+                aria-label="Ouvrir le guide de bienvenue"
+                className="cel-outline-sm cel-press grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[14px] bg-surface-slate text-ink-light"
+              >
+                <HelpCircleIcon size={19} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedGameId(null);
+                  setActiveDrawer('profile');
+                }}
+                aria-label={
+                  profileAuth.profile
+                    ? `Ouvrir le profil de ${profileAuth.profile.pseudo}`
+                    : 'Ouvrir le tiroir Invité et Profil'
+                }
+                className={`cel-outline-sm cel-press inline-flex min-h-[44px] max-w-[118px] cursor-pointer items-center gap-1.5 rounded-[14px] px-2.5 font-display text-[14px] font-black tracking-[0.03em] uppercase ${
+                  profileAuth.profile
+                    ? 'bg-surface-slate text-ink-light'
+                    : 'bg-primary-amber text-ink-on-amber'
+                }`}
+              >
+                {profileAuth.profile ? (
+                  <>
+                    <AvatarArtwork avatarId={profileAuth.profile.avatarId} size={26} />
+                    <span className="truncate">{profileAuth.profile.pseudo}</span>
+                  </>
+                ) : (
+                  <>
+                    <UserIcon size={17} />
+                    <span>INVITÉ</span>
+                  </>
+                )}
+              </button>
+            </div>
           ) : null}
         </header>
 
@@ -754,6 +806,34 @@ export function AppShell({
                       }}
                     />
                   )
+                ) : activeDrawer === 'guide' ? (
+                  <WelcomeGuideDrawer
+                    totalCount={totalCount}
+                    playableCount={playableCount}
+                    profile={profileAuth.profile}
+                    authLoading={profileAuth.authLoading}
+                    isOnline={isOnline}
+                    dbUnavailable={profileAuth.dbUnavailable}
+                    googleEnabled={profileAuth.googleEnabled}
+                    oauthError={profileAuth.oauthError}
+                    onStepChange={(nextStep) => {
+                      guideStepRef.current = nextStep;
+                    }}
+                    onStartGoogleAuth={() => {
+                      markWelcomeGuideSeen(safeStorage);
+                      authEndedInDrawerRef.current = false;
+                      void profileAuth.startGoogleAuth();
+                    }}
+                    onContinueAsGuest={() => {
+                      closeDrawer('guest_continue');
+                    }}
+                    onFinish={() => {
+                      closeDrawer();
+                    }}
+                    onSkip={() => {
+                      closeDrawer();
+                    }}
+                  />
                 ) : activeDrawer === 'bar' ? (
                   <BarDrawer
                     recipes={CATALOG_RECIPES}
@@ -790,6 +870,12 @@ export function AppShell({
                     }}
                     onContinueAsGuest={() => {
                       closeDrawer('guest_continue');
+                    }}
+                    onOpenGuide={() => {
+                      clearOAuthError();
+                      setSelectedGameId(null);
+                      guideStepRef.current = 0;
+                      setActiveDrawer('guide');
                     }}
                   />
                 )}
