@@ -261,6 +261,7 @@ describe('auth-profiles routes (E02-REQ-02, E02-REQ-04, E02-REQ-05, E02-REQ-06)'
 
   it('sanitizes OAuth callbackURL/errorCallbackURL, blocks same-origin //evil.test redirects, normalizes auth errors, and rate-limits /api/auth/*', async () => {
     let seenBody: Record<string, unknown> | null = null;
+    let seenTransferEncoding: string | null = null;
     let mockAuthResponse: Response | null = null;
 
     const app = await buildApp({
@@ -270,6 +271,7 @@ describe('auth-profiles routes (E02-REQ-02, E02-REQ-04, E02-REQ-05, E02-REQ-06)'
         rateLimitMax: 5,
         handleAuthRequest: async (req) => {
           if (req.method === 'POST') {
+            seenTransferEncoding = req.headers.get('transfer-encoding');
             seenBody = (await req.json()) as Record<string, unknown>;
           }
           if (mockAuthResponse) {
@@ -290,6 +292,9 @@ describe('auth-profiles routes (E02-REQ-02, E02-REQ-04, E02-REQ-05, E02-REQ-06)'
       const evilRes = await app.inject({
         method: 'POST',
         url: '/api/auth/sign-in/social',
+        headers: {
+          'transfer-encoding': 'chunked',
+        },
         payload: {
           provider: 'google',
           callbackURL: 'https://evil.test/steal',
@@ -298,6 +303,7 @@ describe('auth-profiles routes (E02-REQ-02, E02-REQ-04, E02-REQ-05, E02-REQ-06)'
       });
       expect(evilRes.statusCode).toBe(302);
       expect(evilRes.headers.location).toContain('https://accounts.google.com/');
+      expect(seenTransferEncoding).toBeNull();
       expect(seenBody).toEqual({
         provider: 'google',
         callbackURL: '/',

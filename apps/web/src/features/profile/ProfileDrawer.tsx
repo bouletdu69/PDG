@@ -140,6 +140,24 @@ export function ProfileDrawer({
           </div>
         ) : null}
 
+        {feedback ? (
+          <div
+            role={feedback.kind === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+            className="cel-outline-sm rounded-[12px] bg-surface-slate-hi px-3.5 py-2.5 text-[14px] font-semibold text-ink-light"
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                  feedback.kind === 'ok' ? 'bg-diff-souka' : 'bg-diff-nico'
+                }`}
+                aria-hidden="true"
+              />
+              <span>{feedback.message}</span>
+            </div>
+          </div>
+        ) : null}
+
         {dbUnavailable ? (
           <div
             role="status"
@@ -174,16 +192,23 @@ export function ProfileDrawer({
         <button
           type="button"
           disabled={authLoading || !canAttemptAuth}
-          onClick={onStartGoogleAuth}
+          onClick={() => {
+            setFeedback(null);
+            onStartGoogleAuth();
+          }}
           className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-surface-paper px-4 font-display text-[15px] font-extrabold tracking-[0.02em] text-ink-paper uppercase disabled:cursor-not-allowed disabled:opacity-60"
         >
           <ShieldIcon size={18} />
-          <span>Se connecter avec Google</span>
+          <span>{authErrorToShow ? 'Réessayer maintenant' : 'Se connecter avec Google'}</span>
         </button>
 
         {!isOnline ? (
           <p className="text-center text-[14px] font-medium text-ink-muted">
             Connexion internet requise pour Google.
+          </p>
+        ) : !authLoading && !dbUnavailable && !googleEnabled ? (
+          <p className="text-center text-[14px] font-medium text-ink-muted">
+            Connexion Google indisponible pour le moment.
           </p>
         ) : null}
 

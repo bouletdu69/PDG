@@ -323,7 +323,16 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         };
       }
 
-      if (!response.ok && response.status !== 401) {
+      if (response.status === 401) {
+        purgeAccountLocalCache();
+        setProfile(null);
+        return {
+          ok: false,
+          message: 'Ta session a expiré. Reconnecte-toi pour supprimer ton compte.',
+        };
+      }
+
+      if (!response.ok) {
         const payload = await response.json().catch(() => null);
         return {
           ok: false,

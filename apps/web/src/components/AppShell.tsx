@@ -572,6 +572,7 @@ export function AppShell({
                     googleEnabled={profileAuth.googleEnabled}
                     oauthError={profileAuth.oauthError}
                     onStartGoogleAuth={() => {
+                      authEndedInDrawerRef.current = false;
                       void profileAuth.startGoogleAuth();
                     }}
                     onSaveProfile={profileAuth.saveProfile}

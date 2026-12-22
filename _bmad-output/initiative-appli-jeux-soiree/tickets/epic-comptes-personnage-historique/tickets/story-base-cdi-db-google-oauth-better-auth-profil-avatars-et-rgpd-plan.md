@@ -148,6 +148,18 @@ deferred: []
   - `[low]` `[patch]` `ProfileDrawer.tsx:106-118` `confirmingDelete` non réinitialisé après suppression réussie — corrigé en plaçant `setConfirmingDelete(false)` pour succès comme pour échec.
   - `[low]` `[patch]` `useProfileAuth.ts:153-159` branche `if/else` redondante sur HTTP `503` — corrigé en appelant directement `setDbUnavailable(true)` et en supprimant `readErrorCode`.
 
+### 2026-12-22 — Follow-up review pass (Step 4 Quick)
+- verdicts: 8 findings — high 1, medium 3, low 4, false 0, maybe-false 0
+- findings:
+  - `[high]` `[patch]` `useProfileAuth.ts:326-337` & `AppShell.tsx:582-588` (`E02-REQ-06`, RGPD) `DELETE /api/profile` retournant HTTP `401` était traité comme `{ ok: true }` (purge locale silencieuse et retour en vue Invité alors que le compte reste intact en `cdi-db`) — corrigé en gérant explicitement `401` comme `saveProfile` (`purgeAccountLocalCache()`, `setProfile(null)`, retour `{ ok: false, message: 'Ta session a expiré. Reconnecte-toi pour supprimer ton compte.' }`).
+  - `[medium]` `[patch]` `useProfileAuth.ts:267-274` & `ProfileDrawer.tsx:125-208` (`E02-REQ-05`, `E02-REQ-06`) lors d'un `401`, `setProfile(null)` basculait vers la branche invité qui n'affichait pas `feedback` — corrigé en rendant le bandeau `feedback` dans la branche `!profile` et en le réinitialisant au clic sur le bouton Google OAuth.
+  - `[medium]` `[patch]` `ProfileDrawer.tsx:174-182` (`EXPERIENCE.md:79, 152`, `E02-REQ-04`) libellé canonique `« Réessayer maintenant »` absent dans l'état d'erreur OAuth — corrigé en affichant `Réessayer maintenant` lorsque `authErrorToShow` est actif (`Se connecter avec Google` sinon).
+  - `[low]` `[patch]` `AppShell.tsx:574-588` (`E02-REQ-11`, `OKR-4`) `authEndedInDrawerRef.current` restait `true` après déconnexion/suppression suivie d'une tentative OAuth dans le même tiroir ouvert, supprimant `auth_drawer_dismissed` — corrigé en réinitialisant `authEndedInDrawerRef.current = false` dans `onStartGoogleAuth`.
+  - `[low]` `[patch]` `ProfileDrawer.tsx:184-188` (`E02-REQ-03`) bouton Google désactivé sans message explicatif lorsque `!authLoading && isOnline && !dbUnavailable && !googleEnabled` — corrigé en affichant « Connexion Google indisponible pour le moment. ».
+  - `[medium]` `[patch]` `routes.ts:204-211` proxy `/api/auth/*` supprimant `content-length` mais pas `transfer-encoding` lors de la reconstruction du `Request` avec body sérialisé — corrigé en ajoutant `headers.delete('transfer-encoding')` ; assertion de non-régression ajoutée dans `auth-profiles.test.ts`.
+  - `[low]` `[reject]` `routes.ts` (`E02-REQ-02`) sous-chemins inexistants `/api/profile/*` renvoyant `404` plutôt que `503` lorsque `cdi-db` est arrêté — rejeté : aucune sous-route `/api/profile/*` n'existe encore dans le ticket `2.1` (favoris/historique arrivent en `2.2`) ; ajouter un wildcard dédié alourdirait le routeur et dupliquerait `setNotFoundHandler` (les futures sous-routes `2.2` devront appeler `controller.ensureReady()`).
+  - `[low]` `[patch]` `.env.example:24-29` variable optionnelle `MIGRATIONS_DIR` ajoutée dans `env.ts:67` mais non documentée — corrigé en ajoutant `# MIGRATIONS_DIR=`.
+
 ## Design Notes
 
 - **Migrations pré-bind sans `drizzle-kit` en prod :** exécution de `migrate(db, { migrationsFolder })` (`drizzle-orm/node-postgres/migrator`) avant `app.listen()`. Si PostgreSQL est injoignable au démarrage, l'erreur est journalisée et `ensureMigrated()` retente paresseusement sur les requêtes DB quand `cdi-db` redevient joignable — `E01` démarre toujours même DB coupée.
@@ -176,14 +188,17 @@ Status: built
   - `apps/server/drizzle.config.ts`, `apps/server/drizzle/0000_init_auth_profiles.sql`, `apps/server/drizzle/meta/*` — configuration et migration SQL initiale (7 tables).
   - `apps/server/src/modules/auth-profiles/{schema,db,auth,profileService,routes,index,auth-profiles.test}.ts`, `apps/server/src/app.ts`, `apps/server/src/index.ts` — module auth/profils complet, Better Auth Google OAuth, rate-limit, normalisation d'erreurs `{ error: { code, message } }`, dégradation `503 DB_UNAVAILABLE`.
   - `apps/web/src/lib/telemetry.ts`, `apps/web/src/components/{Icons,AppShell}.tsx`, `apps/web/src/App.tsx`, `apps/web/src/features/profile/{AvatarArtwork,LegalPrivacyView,ProfileDrawer,profileCache,useProfileAuth,profile.test}.ts*` — UI tiroir Profil, avatars SVG, RGPD, cache local purgé et télémétrie `OKR-4`.
-- **Review findings breakdown:** 12 findings (`2 high`, `5 medium`, `5 low`, `0 false`, `0 maybe-false`) — **12 patchs appliqués**, `0` différés, `0` rejetés.
-- **Follow-up review recommendation:** `true` (2 findings `high` et 5 `medium` patchés lors de la 1re passe — risque résiduel principal : parcours OAuth Google complet bout en bout avec compte réel derrière Caddy/TLS `https://cdi.bouletech.com` non exécutable en headless ici, plus vérification visuelle mobile `375px–430px` du tiroir Profil et de la vue RGPD).
+- **Review findings breakdown:**
+  - Passe initiale (`quick`): 12 findings (`2 high`, `5 medium`, `5 low`, `0 false`, `0 maybe-false`) — **12 patchs appliqués**.
+  - Passe de suivi (`followup_pass: true`, `quick`): 8 findings (`1 high`, `3 medium`, `4 low`, `0 false`, `0 maybe-false`) — **7 patchs appliqués** (`1 high`, `3 medium`, `3 low`), `0` différés, `1` rejeté (`low` — wildcard `/api/profile/*` inutile tant que les sous-routes `2.2` n'existent pas ; à protéger par `controller.ensureReady()` dans `2.2`).
+- **Follow-up review recommendation:** `true` (`1 high`, `3 medium`, `3 low` patchés sur cette passe de suivi — risque non vérifié restant : flux complet Google OAuth et expiration de session `401` avec `cdi-db` derrière Caddy/TLS `https://cdi.bouletech.com`, ainsi que le rendu visuel mobile `375px–430px` du tiroir Profil et des bandeaux d'erreur).
 - **Verification performed:**
   - `pnpm build` : code 0 (`@cdi/shared`, `@cdi/server`, `@cdi/web` + PWA `generateSW`).
-  - `pnpm test` : `93/93` tests verts (`@cdi/shared` `5 files / 33 tests`, `@cdi/server` `3 files / 23 tests`, `@cdi/web` `8 files / 37 tests`).
-  - Audit bundle client (`apps/web/dist`) : zéro `ZodError`, `zod/v`, `node:fs` ni URL CDN externe.
-  - `docker compose config --quiet` : code 0 ; assertions statiques OK (`postgres:18-alpine`, `internal: true`, `192m`, `cpus:`, `service_healthy`, `/var/lib/postgresql`, 0 `ports:`).
-  - Test live Docker réel : migrations appliquées, 7 tables créées, CRUD + suppression cascade transactionnelle `0` ligne résiduelle, initiation Google OAuth (`200`, URL Google + `Set-Cookie`, table `verifications` nettoyée), `stop cdi-db` → `/` `200`, `/api/health` `200`, `/api/auth/providers` `503 DB_UNAVAILABLE`, `/api/auth/get-session` `503 DB_UNAVAILABLE`, `/api/profile` `503 DB_UNAVAILABLE` ; `start cdi-db` → `healthy` en ~6s, `providers` `200`, `profile` `401`, `get-session` `200 null` ; `cdi-app` et `cdi-db` `healthy` sans port hôte.
+  - `pnpm test` : `93/93` tests verts (`@cdi/shared` `5 files / 33 tests`, `@cdi/server` `3 files / 23 tests`, `@cdi/web` `8 files / 37 tests`), incluant la non-régression `transfer-encoding` dans `auth-profiles.test.ts`.
+  - Audit bundle client (`apps/web/dist`) : zéro `ZodError`, `zod/v`, `node:fs` ni URL Google Fonts externe.
+  - `docker compose config --quiet` : code 0.
+  - Test live Docker réel (passe initiale, non relancé sur cette passe sans changement Docker/schema) : migrations appliquées, 7 tables créées, CRUD + suppression cascade transactionnelle `0` ligne résiduelle, initiation Google OAuth (`200`, URL Google + `Set-Cookie`, table `verifications` nettoyée), `stop cdi-db` → `/` `200`, `/api/health` `200`, `/api/auth/providers` `503 DB_UNAVAILABLE`, `/api/auth/get-session` `503 DB_UNAVAILABLE`, `/api/profile` `503 DB_UNAVAILABLE` ; `start cdi-db` → `healthy` en ~6s.
 - **Residual risks:**
-  - Callback OAuth Google complet (échange code → session cookie `__Secure-` derrière Caddy) à valider manuellement sur `https://cdi.bouletech.com` une fois déployé.
-  - Rendu visuel mobile réel (`375px–430px`) des 8 avatars SVG et du tiroir Profil à confirmer hors headless.
+  - Callback OAuth Google complet (échange code → session cookie `__Secure-` derrière Caddy) et parcours `401` réel à valider manuellement sur `https://cdi.bouletech.com` une fois déployé.
+  - Rendu visuel mobile réel (`375px–430px`) des 8 avatars SVG, des bandeaux d'erreur/session expirée et du tiroir Profil à confirmer hors headless.
+  - Ticket `2.2` devra appliquer `controller.ensureReady()` sur toute nouvelle sous-route `/api/profile/*` (favoris, historique).

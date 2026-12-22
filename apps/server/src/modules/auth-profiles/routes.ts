@@ -208,6 +208,7 @@ export async function registerAuthProfilesRoutes(
           headers.set('content-type', 'application/json');
         }
         headers.delete('content-length');
+        headers.delete('transfer-encoding');
       }
 
       let response: Response;
