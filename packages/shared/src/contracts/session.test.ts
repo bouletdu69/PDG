@@ -60,6 +60,14 @@ describe('session contract (E02-REQ-08, INV-7)', () => {
         duration_s: -5,
       }).success,
     ).toBe(false);
+
+    expect(
+      gameSessionInputSchema.safeParse({
+        ...validSession,
+        status: 'terminee',
+        outcome: 'abandonnee',
+      }).success,
+    ).toBe(false);
   });
 
   it('validates response envelopes and DB mode mapping', () => {

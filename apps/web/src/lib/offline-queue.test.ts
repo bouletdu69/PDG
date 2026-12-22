@@ -162,4 +162,94 @@ describe('offline-queue (E02-REQ-09)', () => {
     purgeAccountLocalCache(storage);
     expect(storage.getItem(OFFLINE_QUEUE_KEY)).toBeNull();
   });
+
+  it('removes items before callbacks, drops invalid slugs/dates, drops 404/422, and stops on shouldContinue=false', async () => {
+    const storage = createMemoryStorage();
+
+    // Invalid favorite slug is ignored before writing to storage.
+    expect(enqueueFavoriteMutation('INVALID SLUG!', 'add', storage)).toEqual([]);
+    expect(storage.getItem(OFFLINE_QUEUE_KEY)).toBeNull();
+
+    // Date without timezone offset is rejected locally to match Zod datetime({ offset: true }).
+    expect(enqueueFinishedSession({ ...finishedSession, playedAt: '2026-12-22' }, storage)).toEqual([]);
+
+    // Queue empty inside onFavoriteSynced once the synced item finishes.
+    enqueueFavoriteMutation('le-99', 'add', storage);
+    enqueueFinishedSession({ ...finishedSession, clientSessionId: 's-drop-404' }, storage);
+    enqueueFinishedSession({ ...finishedSession, clientSessionId: 's-ok' }, storage);
+    let queueLenInsideCallback = -1;
+    const onSessionSynced = vi.fn();
+    let callIdx = 0;
+
+    const result = await flushOfflineQueue({
+      storage,
+      isOnline: true,
+      fetchImpl: vi.fn(async () => {
+        callIdx += 1;
+        if (callIdx === 1) {
+          return new Response(JSON.stringify({ favorites: ['le-99'] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (callIdx === 2) {
+          return new Response('', { status: 404 });
+        }
+        return new Response(
+          JSON.stringify({ archived: true, session: { id: 'ok-1', ...finishedSession } }),
+          { status: 201, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as unknown as typeof fetch,
+      onFavoriteSynced: () => {
+        queueLenInsideCallback = readOfflineQueue(storage).filter(
+          (item) => item.kind === 'favorite_add' || item.kind === 'favorite_remove',
+        ).length;
+      },
+      onSessionSynced,
+    });
+
+    expect(queueLenInsideCallback).toBe(0);
+    expect(result).toEqual({ status: 'ok', processed: 2, remaining: 0, droppedInvalid: 1 });
+    expect(onSessionSynced).toHaveBeenCalledTimes(1);
+
+    // Invalid archived session envelope is ignored rather than passed to callback.
+    enqueueFinishedSession({ ...finishedSession, clientSessionId: 's-malformed' }, storage);
+    const badSessionCb = vi.fn();
+    await flushOfflineQueue({
+      storage,
+      isOnline: true,
+      fetchImpl: vi.fn(
+        async () =>
+          new Response(JSON.stringify({ archived: true, session: { bad: true } }), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ) as unknown as typeof fetch,
+      onSessionSynced: badSessionCb,
+    });
+    expect(badSessionCb).not.toHaveBeenCalled();
+
+    // shouldContinue stops the loop when account changes mid-flush.
+    enqueueFavoriteMutation('le-99', 'add', storage);
+    enqueueFavoriteMutation('kinito', 'add', storage);
+    let active = true;
+    const stopFetch = vi.fn(async () => {
+      active = false;
+      purgeAccountLocalCache(storage);
+      return new Response(JSON.stringify({ favorites: ['le-99'] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const stopCb = vi.fn();
+    await flushOfflineQueue({
+      storage,
+      isOnline: true,
+      fetchImpl: stopFetch as unknown as typeof fetch,
+      shouldContinue: () => active,
+      onFavoriteSynced: stopCb,
+    });
+    expect(stopFetch).toHaveBeenCalledTimes(1);
+    expect(stopCb).not.toHaveBeenCalled();
+  });
 });

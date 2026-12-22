@@ -89,7 +89,14 @@ export const gameSessionInputSchema = z
     playerCount: z.number().int().min(1).max(SESSION_MAX_PLAYER_COUNT).optional(),
     playedAt: z.iso.datetime({ offset: true }),
   })
-  .strict();
+  .strict()
+  .refine(
+    (data) => !(data.status === 'terminee' && data.outcome.toLowerCase() === 'abandonnee'),
+    {
+      path: ['outcome'],
+      message: 'Résultat incohérent avec le statut de la partie.',
+    },
+  );
 
 export const archivedGameSessionSchema = z
   .object({

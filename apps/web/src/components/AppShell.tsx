@@ -77,6 +77,7 @@ export function AppShell({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const wasDrawerOpenRef = useRef(false);
   const authEndedInDrawerRef = useRef(false);
+  const favoriteErrorGenRef = useRef(0);
 
   const { totalCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
@@ -122,6 +123,7 @@ export function AppShell({
       setActiveDrawer(null);
       setSelectedGameId(null);
       setRestoreFocusGameId(null);
+      favoriteErrorGenRef.current += 1;
       setFavoriteError(null);
     },
     [activeDrawer, profile, oauthError, clearOAuthError],
@@ -217,6 +219,8 @@ export function AppShell({
       zone: game.zone,
       mode: game.mode,
     });
+    favoriteErrorGenRef.current += 1;
+    setFavoriteError(null);
     setSelectedGameId(game.id);
   };
 
@@ -551,12 +555,18 @@ export function AppShell({
                       pendingSyncCount={profileAuth.pendingSyncCount}
                       favoriteError={favoriteError}
                       onToggleFavorite={(slug) => {
+                        favoriteErrorGenRef.current += 1;
+                        const gen = favoriteErrorGenRef.current;
                         setFavoriteError(null);
                         void profileAuth.toggleFavorite(slug).then((result) => {
-                          if (!result.ok) setFavoriteError(result.message);
+                          if (!result.ok && favoriteErrorGenRef.current === gen) {
+                            setFavoriteError(result.message);
+                          }
                         });
                       }}
                       onBack={() => {
+                        favoriteErrorGenRef.current += 1;
+                        setFavoriteError(null);
                         setRestoreFocusGameId(selectedGame.id);
                         setSelectedGameId(null);
                       }}
@@ -577,9 +587,13 @@ export function AppShell({
                       onFilterChange={setCatalogFilter}
                       onSelectGame={handleSelectGame}
                       onToggleFavorite={(slug) => {
+                        favoriteErrorGenRef.current += 1;
+                        const gen = favoriteErrorGenRef.current;
                         setFavoriteError(null);
                         void profileAuth.toggleFavorite(slug).then((result) => {
-                          if (!result.ok) setFavoriteError(result.message);
+                          if (!result.ok && favoriteErrorGenRef.current === gen) {
+                            setFavoriteError(result.message);
+                          }
                         });
                       }}
                     />

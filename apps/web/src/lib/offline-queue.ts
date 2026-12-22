@@ -35,12 +35,41 @@ export interface FlushOfflineQueueOptions {
   readonly storage?: KeyValueStorage;
   readonly isOnline?: boolean;
   readonly fetchImpl?: typeof fetch;
+  readonly shouldContinue?: () => boolean;
   readonly onFavoriteSynced?: (favorites: readonly string[]) => void;
   readonly onSessionSynced?: (session: ArchivedGameSession) => void;
 }
 
 const VALID_DIFFICULTIES = new Set(['souka', 'india', 'nico', 'unique']);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ISO_DATETIME_OFFSET_RE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const PERMANENT_INVALID_STATUSES = new Set([400, 404, 405, 410, 422]);
+
+function isIsoDateTimeWithOffset(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    ISO_DATETIME_OFFSET_RE.test(value) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
+function isArchivedSessionPayload(value: unknown): value is ArchivedGameSession {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.id === 'string' &&
+    s.id.length > 0 &&
+    isValidSlug(s.gameSlug) &&
+    isGameSessionMode(s.mode) &&
+    typeof s.difficulty === 'string' &&
+    VALID_DIFFICULTIES.has(s.difficulty) &&
+    typeof s.outcome === 'string' &&
+    isIsoDateTimeWithOffset(s.playedAt)
+  );
+}
 
 function createItemId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -68,8 +97,8 @@ function isValidSessionPayload(value: unknown): value is GameSessionInput {
     typeof s.outcome === 'string' &&
     s.outcome.trim().length >= 1 &&
     s.outcome.trim().length <= 40 &&
-    typeof s.playedAt === 'string' &&
-    Number.isFinite(Date.parse(s.playedAt)) &&
+    s.outcome.trim().toLowerCase() !== 'abandonnee' &&
+    isIsoDateTimeWithOffset(s.playedAt) &&
     (s.duration_s === undefined ||
       (typeof s.duration_s === 'number' &&
         Number.isInteger(s.duration_s) &&
@@ -147,6 +176,9 @@ export function enqueueFavoriteMutation(
   storage: KeyValueStorage = safeStorage,
   now: Date = new Date(),
 ): readonly OfflineQueueItem[] {
+  if (!isValidSlug(gameSlug)) {
+    return readOfflineQueue(storage);
+  }
   const current = readOfflineQueue(storage).filter(
     (item) =>
       !(
@@ -252,13 +284,16 @@ export async function flushOfflineQueue(
     flushInFlight = true;
   }
 
-  const processedIds = new Set<string>();
+  const shouldContinue = options.shouldContinue ?? (() => true);
   let processed = 0;
   let droppedInvalid = 0;
   let status: FlushOfflineQueueResult['status'] = 'ok';
 
   try {
     for (const item of initial) {
+      if (!shouldContinue()) {
+        break;
+      }
       let response: Response;
       try {
         if (item.kind !== 'session_finish') {
@@ -284,6 +319,10 @@ export async function flushOfflineQueue(
         break;
       }
 
+      if (!shouldContinue()) {
+        break;
+      }
+
       if (response.status === 503) {
         status = 'db_unavailable';
         break;
@@ -294,9 +333,9 @@ export async function flushOfflineQueue(
         break;
       }
 
-      if (response.status === 400) {
+      if (PERMANENT_INVALID_STATUSES.has(response.status)) {
         // Drop permanently invalid entry so it never blocks subsequent FIFO items.
-        processedIds.add(item.id);
+        removeProcessedIds(new Set([item.id]), storage);
         droppedInvalid += 1;
         continue;
       }
@@ -306,12 +345,17 @@ export async function flushOfflineQueue(
         break;
       }
 
-      processedIds.add(item.id);
+      // Remove before callbacks so readOfflineQueue() accurately reflects remaining pending items.
+      removeProcessedIds(new Set([item.id]), storage);
       processed += 1;
 
       const payload = (await response.json().catch(() => null)) as
         | { favorites?: unknown; archived?: unknown; session?: unknown }
         | null;
+
+      if (!shouldContinue()) {
+        break;
+      }
 
       if (
         (item.kind === 'favorite_add' || item.kind === 'favorite_remove') &&
@@ -324,10 +368,9 @@ export async function flushOfflineQueue(
         item.kind === 'session_finish' &&
         payload &&
         payload.archived === true &&
-        payload.session &&
-        typeof payload.session === 'object'
+        isArchivedSessionPayload(payload.session)
       ) {
-        options.onSessionSynced?.(payload.session as ArchivedGameSession);
+        options.onSessionSynced?.(payload.session);
       }
     }
   } finally {
@@ -336,13 +379,10 @@ export async function flushOfflineQueue(
     }
   }
 
-  const remainingItems =
-    processedIds.size > 0 ? removeProcessedIds(processedIds, storage) : readOfflineQueue(storage);
-
   return {
     status,
     processed,
-    remaining: remainingItems.length,
+    remaining: readOfflineQueue(storage).length,
     droppedInvalid,
   };
 }

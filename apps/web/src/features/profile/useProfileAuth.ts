@@ -131,6 +131,12 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
 
   const authStateRecordedRef = useRef(false);
   const oauthErrorNotifiedRef = useRef(false);
+  const accountGenRef = useRef(0);
+  const favVersionBySlugRef = useRef<Map<string, number>>(new Map());
+  const activeFavTogglesRef = useRef(0);
+  const activeSyncPromiseRef = useRef<
+    Promise<'ok' | 'busy' | 'offline' | 'db_unavailable' | 'unauthenticated' | 'skipped'> | null
+  >(null);
   const onRestoreRef = useRef(onRestoreReturnTo);
   const onOAuthErrorRef = useRef(onOAuthError);
   onRestoreRef.current = onRestoreReturnTo;
@@ -154,6 +160,10 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
   }, [oauthError]);
 
   const clearAccountState = useCallback(() => {
+    accountGenRef.current += 1;
+    favVersionBySlugRef.current.clear();
+    activeFavTogglesRef.current = 0;
+    activeSyncPromiseRef.current = null;
     purgeAccountLocalCache();
     favoritesRef.current = [];
     setProfile(null);
@@ -170,43 +180,74 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         setPendingSyncCount(readOfflineQueue().length);
         return 'offline';
       }
-      const result = await flushOfflineQueue({
-        isOnline: true,
-        onFavoriteSynced: (slugs) => {
-          const pendingFavOps = readOfflineQueue().filter(
-            (item) => item.kind === 'favorite_add' || item.kind === 'favorite_remove',
-          );
-          // Avoid clobbering newer optimistic toggles still waiting in the queue.
-          if (pendingFavOps.length === 0) {
-            favoritesRef.current = slugs;
-            setFavorites(slugs);
-            writeCachedFavorites(slugs);
-          }
-        },
-        onSessionSynced: (session) => {
-          setSessions((prev) => {
-            const withoutDup = prev.filter((item) => item.id !== session.id);
-            return [session, ...withoutDup].sort(
-              (a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt),
-            );
-          });
-        },
-      });
-      if (result.status === 'db_unavailable') {
-        setDbUnavailable(true);
-      } else if (result.status === 'unauthenticated') {
-        clearAccountState();
-        return 'unauthenticated';
+      if (activeSyncPromiseRef.current) {
+        return activeSyncPromiseRef.current;
       }
-      setPendingSyncCount(result.remaining);
-      return result.status;
+      const gen = accountGenRef.current;
+      const promise = (async (): Promise<
+        'ok' | 'busy' | 'offline' | 'db_unavailable' | 'unauthenticated' | 'skipped'
+      > => {
+        const result = await flushOfflineQueue({
+          isOnline: true,
+          shouldContinue: () => accountGenRef.current === gen,
+          onFavoriteSynced: (slugs) => {
+            if (accountGenRef.current !== gen) return;
+            const pendingFavOps = readOfflineQueue().filter(
+              (item) => item.kind === 'favorite_add' || item.kind === 'favorite_remove',
+            );
+            // Avoid clobbering newer optimistic toggles still waiting in queue or in flight.
+            if (pendingFavOps.length === 0 && activeFavTogglesRef.current === 0) {
+              favoritesRef.current = slugs;
+              setFavorites(slugs);
+              writeCachedFavorites(slugs);
+            }
+          },
+          onSessionSynced: (session) => {
+            if (accountGenRef.current !== gen) return;
+            setSessions((prev) => {
+              const withoutDup = prev.filter((item) => item.id !== session.id);
+              return [session, ...withoutDup].sort(
+                (a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt),
+              );
+            });
+          },
+        });
+        if (accountGenRef.current !== gen) {
+          return 'skipped';
+        }
+        if (result.status === 'db_unavailable') {
+          setDbUnavailable(true);
+        } else if (result.status === 'ok' && result.processed > 0) {
+          setDbUnavailable(false);
+        } else if (result.status === 'unauthenticated') {
+          clearAccountState();
+          return 'unauthenticated';
+        }
+        setPendingSyncCount(result.remaining);
+        return result.status;
+      })();
+
+      activeSyncPromiseRef.current = promise;
+      try {
+        return await promise;
+      } finally {
+        if (activeSyncPromiseRef.current === promise) {
+          activeSyncPromiseRef.current = null;
+        }
+      }
     },
     [isOnline, clearAccountState],
   );
 
   const loadAccountCollections = useCallback(async () => {
+    const gen = accountGenRef.current;
     const syncStatus = await syncOfflineQueue();
-    if (syncStatus === 'unauthenticated' || syncStatus === 'db_unavailable') {
+    if (
+      accountGenRef.current !== gen ||
+      syncStatus === 'busy' ||
+      syncStatus === 'unauthenticated' ||
+      syncStatus === 'db_unavailable'
+    ) {
       return;
     }
 
@@ -214,6 +255,10 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
       fetch('/api/profile/favorites', { credentials: 'include' }).catch(() => null),
       fetch('/api/profile/sessions', { credentials: 'include' }).catch(() => null),
     ]);
+
+    if (accountGenRef.current !== gen) {
+      return;
+    }
 
     if (favRes?.status === 401 || sessionsRes?.status === 401) {
       clearAccountState();
@@ -227,12 +272,15 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
 
     if (favRes && favRes.ok) {
       const payload = (await favRes.json().catch(() => null)) as { favorites?: unknown } | null;
+      if (accountGenRef.current !== gen) {
+        return;
+      }
       if (payload && Array.isArray(payload.favorites)) {
         const slugs = payload.favorites.filter((s): s is string => typeof s === 'string');
         const pendingFavOps = readOfflineQueue().filter(
           (item) => item.kind === 'favorite_add' || item.kind === 'favorite_remove',
         );
-        if (pendingFavOps.length === 0) {
+        if (pendingFavOps.length === 0 && activeFavTogglesRef.current === 0) {
           favoritesRef.current = slugs;
           setFavorites(slugs);
           writeCachedFavorites(slugs);
@@ -242,6 +290,9 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
 
     if (sessionsRes && sessionsRes.ok) {
       const payload = (await sessionsRes.json().catch(() => null)) as { sessions?: unknown } | null;
+      if (accountGenRef.current !== gen) {
+        return;
+      }
       if (payload && Array.isArray(payload.sessions)) {
         setSessions(payload.sessions as ArchivedGameSession[]);
       }
@@ -260,6 +311,7 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
       return;
     }
 
+    const gen = accountGenRef.current;
     setAuthLoading(true);
     try {
       const [providersRes, profileRes] = await Promise.all([
@@ -267,10 +319,17 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         fetch('/api/profile', { credentials: 'include' }).catch(() => null),
       ]);
 
+      if (accountGenRef.current !== gen) {
+        return;
+      }
+
       if (providersRes && providersRes.ok) {
         const providersJson = (await providersRes.json().catch(() => null)) as {
           google?: unknown;
         } | null;
+        if (accountGenRef.current !== gen) {
+          return;
+        }
         setGoogleEnabled(Boolean(providersJson?.google));
       }
 
@@ -295,6 +354,9 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
 
       if (profileRes.ok) {
         const data = (await profileRes.json()) as ProfileData;
+        if (accountGenRef.current !== gen) {
+          return;
+        }
         setProfile(data);
         writeCachedProfile(data);
         emitAuthStateOnce('connecte');
@@ -374,6 +436,7 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
       pseudo: string;
       avatarId: string;
     }): Promise<{ ok: true } | { ok: false; message: string }> => {
+      const gen = accountGenRef.current;
       try {
         const response = await fetch('/api/profile', {
           method: 'PATCH',
@@ -385,6 +448,9 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         });
 
         const payload = await response.json().catch(() => null);
+        if (accountGenRef.current !== gen) {
+          return { ok: false, message: 'Ta session a expiré. Reconnecte-toi.' };
+        }
 
         if (response.status === 503) {
           setDbUnavailable(true);
@@ -420,7 +486,7 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         return { ok: false, message: 'Connexion perdue. Réessaie dans un instant.' };
       }
     },
-    [],
+    [clearAccountState],
   );
 
   const toggleFavorite = useCallback(
@@ -430,8 +496,13 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
       if (!profile) {
         return { ok: false, message: 'Connecte-toi pour enregistrer tes favoris.' };
       }
+      const gen = accountGenRef.current;
+      const version = (favVersionBySlugRef.current.get(gameSlug) ?? 0) + 1;
+      favVersionBySlugRef.current.set(gameSlug, version);
+
       const current = favoritesRef.current;
-      const isCurrentlyFav = current.includes(gameSlug);
+      const prevIndex = current.indexOf(gameSlug);
+      const isCurrentlyFav = prevIndex !== -1;
       const nextActive = !isCurrentlyFav;
       const optimistic = nextActive
         ? [gameSlug, ...current.filter((slug) => slug !== gameSlug)]
@@ -447,16 +518,32 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         return { ok: true, queued: true, active: nextActive };
       }
 
+      activeFavTogglesRef.current += 1;
+      let decremented = false;
+      const releaseInFlight = () => {
+        if (!decremented) {
+          decremented = true;
+          activeFavTogglesRef.current = Math.max(0, activeFavTogglesRef.current - 1);
+        }
+      };
+
       try {
         const response = await fetch(`/api/profile/favorites/${encodeURIComponent(gameSlug)}`, {
           method: nextActive ? 'PUT' : 'DELETE',
           credentials: 'include',
         });
 
+        releaseInFlight();
+        if (accountGenRef.current !== gen) {
+          return { ok: false, message: 'Ta session a expiré. Reconnecte-toi.' };
+        }
+
         if (response.status === 503) {
           setDbUnavailable(true);
-          const queued = enqueueFavoriteMutation(gameSlug, nextActive ? 'add' : 'remove');
-          setPendingSyncCount(queued.length);
+          if (favVersionBySlugRef.current.get(gameSlug) === version) {
+            const queued = enqueueFavoriteMutation(gameSlug, nextActive ? 'add' : 'remove');
+            setPendingSyncCount(queued.length);
+          }
           return { ok: true, queued: true, active: nextActive };
         }
 
@@ -466,14 +553,21 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         }
 
         if (!response.ok) {
-          // Roll back only this slug so concurrent toggles on other games are preserved.
-          const latest = favoritesRef.current;
-          const rolledBack = nextActive
-            ? latest.filter((slug) => slug !== gameSlug)
-            : [gameSlug, ...latest.filter((slug) => slug !== gameSlug)];
-          favoritesRef.current = rolledBack;
-          setFavorites(rolledBack);
-          writeCachedFavorites(rolledBack);
+          // Roll back only if no newer toggle ran for this slug; restore prior index on failed removal.
+          if (favVersionBySlugRef.current.get(gameSlug) === version) {
+            const latest = favoritesRef.current.filter((slug) => slug !== gameSlug);
+            let rolledBack: string[];
+            if (nextActive) {
+              rolledBack = latest;
+            } else {
+              rolledBack = [...latest];
+              const insertAt = prevIndex >= 0 ? Math.min(prevIndex, rolledBack.length) : 0;
+              rolledBack.splice(insertAt, 0, gameSlug);
+            }
+            favoritesRef.current = rolledBack;
+            setFavorites(rolledBack);
+            writeCachedFavorites(rolledBack);
+          }
           const payload = await response.json().catch(() => null);
           return {
             ok: false,
@@ -482,7 +576,15 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         }
 
         const payload = (await response.json().catch(() => null)) as { favorites?: unknown } | null;
-        if (payload && Array.isArray(payload.favorites)) {
+        if (accountGenRef.current !== gen) {
+          return { ok: false, message: 'Ta session a expiré. Reconnecte-toi.' };
+        }
+        if (
+          payload &&
+          Array.isArray(payload.favorites) &&
+          favVersionBySlugRef.current.get(gameSlug) === version &&
+          activeFavTogglesRef.current === 0
+        ) {
           const synced = payload.favorites.filter((s): s is string => typeof s === 'string');
           const pendingFavOps = readOfflineQueue().filter(
             (item) => item.kind === 'favorite_add' || item.kind === 'favorite_remove',
@@ -495,9 +597,17 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         }
         return { ok: true, queued: false, active: nextActive };
       } catch {
-        const queued = enqueueFavoriteMutation(gameSlug, nextActive ? 'add' : 'remove');
-        setPendingSyncCount(queued.length);
+        releaseInFlight();
+        if (accountGenRef.current !== gen) {
+          return { ok: false, message: 'Ta session a expiré. Reconnecte-toi.' };
+        }
+        if (favVersionBySlugRef.current.get(gameSlug) === version) {
+          const queued = enqueueFavoriteMutation(gameSlug, nextActive ? 'add' : 'remove');
+          setPendingSyncCount(queued.length);
+        }
         return { ok: true, queued: true, active: nextActive };
+      } finally {
+        releaseInFlight();
       }
     },
     [profile, isOnline, dbUnavailable, clearAccountState],
@@ -517,6 +627,7 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         return { ok: true, queued: true, archived: false };
       }
 
+      const gen = accountGenRef.current;
       try {
         const response = await fetch('/api/profile/sessions', {
           method: 'POST',
@@ -524,6 +635,10 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(session),
         });
+
+        if (accountGenRef.current !== gen) {
+          return { ok: false, message: 'Ta session a expiré. Reconnecte-toi.' };
+        }
 
         if (response.status === 503) {
           setDbUnavailable(true);
@@ -549,6 +664,9 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
           archived?: unknown;
           session?: ArchivedGameSession;
         } | null;
+        if (accountGenRef.current !== gen) {
+          return { ok: false, message: 'Ta session a expiré. Reconnecte-toi.' };
+        }
         if (payload?.archived === true && payload.session) {
           const archivedSession = payload.session;
           setSessions((prev) => {
@@ -561,6 +679,9 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
         }
         return { ok: true, queued: false, archived: false };
       } catch {
+        if (accountGenRef.current !== gen) {
+          return { ok: false, message: 'Ta session a expiré. Reconnecte-toi.' };
+        }
         const queued = enqueueFinishedSession(session);
         setPendingSyncCount(queued.length);
         return { ok: true, queued: true, archived: false };
