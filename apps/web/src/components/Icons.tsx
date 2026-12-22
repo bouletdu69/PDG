@@ -303,3 +303,49 @@ export function AlertIcon(props: IconProps) {
     </SvgBase>
   );
 }
+
+export function CopyIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </SvgBase>
+  );
+}
+
+export function RotateCwIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+      <path d="M21 3v5h-5" />
+    </SvgBase>
+  );
+}
+
+export function RotateCcwIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8" />
+      <path d="M3 3v5h5" />
+    </SvgBase>
+  );
+}
+
+export function CrownIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18Z" />
+    </SvgBase>
+  );
+}
+
+export function ScaleIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M12 3v18M5 7h14" />
+      <path d="M7 7l-3 7h6L7 7Z" />
+      <path d="M17 7l-3 7h6l-3-7Z" />
+      <path d="M8 21h8" />
+    </SvgBase>
+  );
+}

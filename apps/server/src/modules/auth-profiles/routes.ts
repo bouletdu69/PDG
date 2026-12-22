@@ -22,6 +22,9 @@ export interface AuthProfilesController {
   readonly ensureReady: () => Promise<boolean>;
   readonly isDbReachable: () => Promise<boolean>;
   readonly getSessionUser: (request: FastifyRequest) => Promise<AuthSessionUser | null>;
+  readonly getSessionUserFromCookieHeader?: (
+    cookieHeader: string | undefined,
+  ) => Promise<AuthSessionUser | null>;
   readonly handleAuthRequest: (request: Request) => Promise<Response>;
   readonly getSignOutSetCookies: (request: FastifyRequest) => Promise<string[]>;
   readonly profileService: ProfileService;

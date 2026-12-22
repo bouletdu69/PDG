@@ -8,10 +8,12 @@ import {
   type GameEntry,
 } from '@cdi/shared/catalog';
 import type { SupportedLocalGameSlug } from '@cdi/shared/games';
+import type { Le99Difficulty } from '@cdi/shared/le99-client';
 import { BarDrawer } from '../features/bar/BarDrawer.js';
 import { CatalogDrawer } from '../features/catalog/CatalogDrawer.js';
 import { GameDetailView } from '../features/catalog/GameDetailView.js';
-import { findGameById } from '../features/catalog/catalogViewState.js';
+import { findGameById, parseJoinCodeSubmission } from '../features/catalog/catalogViewState.js';
+import { Le99RoomHost } from '../features/le99/Le99RoomHost.js';
 import { LocalGameCta } from '../features/local-games/LocalGameCta.js';
 import { LocalGameHost } from '../features/local-games/LocalGameHost.js';
 import {
@@ -44,7 +46,6 @@ import {
   recordGameLaunch,
 } from '../lib/telemetry.js';
 import {
-  ArrowLeftIcon,
   BeerIcon,
   CloseIcon,
   GridIcon,
@@ -95,6 +96,10 @@ export function AppShell({
     };
   });
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
+  const [le99CreateDifficulty, setLe99CreateDifficulty] = useState<Le99Difficulty | null>(null);
+  const [qgJoinOpen, setQgJoinOpen] = useState(false);
+  const [qgJoinCode, setQgJoinCode] = useState('');
+  const [qgJoinError, setQgJoinError] = useState<string | null>(null);
   const [viewportMetrics, setViewportMetrics] = useState<{
     vvHeight: number;
     bottomOffset: number;
@@ -287,13 +292,18 @@ export function AppShell({
   })();
 
   const isRoomRoute = route.kind === 'room';
-  const showRoomOffline = shouldShowRoomOfflineScreen({ isRoomRoute, isOnline });
+  const isLe99SurfaceOpen = isRoomRoute || le99CreateDifficulty !== null;
+  const showRoomOffline = shouldShowRoomOfflineScreen({
+    isRoomRoute: isLe99SurfaceOpen,
+    isOnline,
+  });
   const showLocalOfflinePill = shouldShowLocalOfflineBadge({
-    isRoomRoute,
+    isRoomRoute: isLe99SurfaceOpen,
     isOnline,
     isGameActive,
   });
-  const showReconnectedPill = !isRoomRoute && !isGameActive && isOnline && justReconnected;
+  const showReconnectedPill =
+    !isLe99SurfaceOpen && !isGameActive && isOnline && justReconnected;
   const hasStatusBanners =
     !isGameActive && (showLocalOfflinePill || showReconnectedPill || pwaUpdate.needRefresh);
   const statusBanners = hasStatusBanners ? (
@@ -351,7 +361,10 @@ export function AppShell({
           aria-hidden={isGameActive ? true : undefined}
           className="absolute inset-0"
         >
-          <TavernScene dimmed={Boolean(activeDrawer) || isRoomRoute} onSelectZone={handleOpenZone} />
+          <TavernScene
+            dimmed={Boolean(activeDrawer) || isLe99SurfaceOpen}
+            onSelectZone={handleOpenZone}
+          />
         </div>
 
         {/* Fixed Top HUD */}
@@ -404,7 +417,7 @@ export function AppShell({
         </header>
 
         {/* Discreet offline / reconnected / deferred SW update pills on home view (never during active game) */}
-        {!isRoomRoute && statusBanners ? (
+        {!isLe99SurfaceOpen && statusBanners ? (
           <div
             inert={Boolean(activeDrawer)}
             aria-hidden={activeDrawer ? true : undefined}
@@ -415,8 +428,88 @@ export function AppShell({
           </div>
         ) : null}
 
-        {/* Preserved /room/:code deep-link destination */}
-        {isRoomRoute ? (
+        {/* Quick "Rejoindre avec un code" access from QG (E04-REQ-01) */}
+        {!isLe99SurfaceOpen && !activeDrawer && !isGameActive ? (
+          <div
+            className="pointer-events-none absolute right-3.5 left-3.5 z-[19] flex flex-col items-end gap-2"
+            style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 58px)' }}
+          >
+            {qgJoinOpen ? (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const parsed = parseJoinCodeSubmission(qgJoinCode);
+                  if (!parsed.ok) {
+                    setQgJoinError(parsed.message);
+                    return;
+                  }
+                  setQgJoinError(null);
+                  setQgJoinOpen(false);
+                  setQgJoinCode('');
+                  onNavigateRoom(parsed.code);
+                }}
+                className="cel-outline-md pointer-events-auto flex w-full flex-col gap-2 rounded-[14px] bg-surface-slate p-3"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    inputMode="text"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    value={qgJoinCode}
+                    onChange={(event) => {
+                      setQgJoinCode(
+                        event.target.value
+                          .toUpperCase()
+                          .replace(/[^A-Z0-9]/g, '')
+                          .slice(0, 6),
+                      );
+                      if (qgJoinError) setQgJoinError(null);
+                    }}
+                    placeholder="Code (ex. K9PX)"
+                    aria-label="Code du salon QR"
+                    className="h-12 flex-1 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 font-mono text-[15px] font-bold tracking-[0.14em] text-primary-amber uppercase placeholder:tracking-normal placeholder:text-ink-muted/70"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!isOnline}
+                    className="cel-outline-sm cel-press inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-3.5 font-display text-[14px] font-black text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Entrer
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Fermer"
+                    onClick={() => {
+                      setQgJoinOpen(false);
+                      setQgJoinError(null);
+                    }}
+                    className="cel-outline-sm cel-press grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-[12px] bg-surface-slate-hi text-ink-light"
+                  >
+                    <CloseIcon size={17} />
+                  </button>
+                </div>
+                {qgJoinError ? (
+                  <p role="alert" className="text-[13px] font-semibold text-primary-amber">
+                    {qgJoinError}
+                  </p>
+                ) : null}
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setQgJoinOpen(true)}
+                className="cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-surface-slate px-3.5 font-display text-[12px] font-black tracking-[0.03em] text-ink-light uppercase"
+              >
+                <QrCodeIcon size={15} className="text-primary-amber" />
+                <span>Rejoindre avec un code</span>
+              </button>
+            )}
+          </div>
+        ) : null}
+
+        {/* Preserved /room/:code deep-link & Le 99 QR room host */}
+        {isLe99SurfaceOpen ? (
           <>
             <div
               className="pointer-events-none absolute inset-0 z-[15] bg-ink-outline/45"
@@ -434,46 +527,37 @@ export function AppShell({
               {statusBanners ? <div className="flex shrink-0 flex-col gap-2">{statusBanners}</div> : null}
               {showRoomOffline ? (
                 <RoomOfflineScreen
-                  roomCode={route.roomCode}
+                  roomCode={route.kind === 'room' ? route.roomCode : 'NOUVEAU'}
                   onRetry={recheckOnline}
-                  onReturnHome={onNavigateHome}
+                  onReturnHome={() => {
+                    setLe99CreateDifficulty(null);
+                    onNavigateHome();
+                  }}
                 />
               ) : (
-                <section
-                  aria-labelledby="room-route-title"
-                  className="cel-outline-drawer pointer-events-auto my-auto flex flex-col gap-4 rounded-[22px] bg-surface-slate p-5 text-ink-light"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-[8px] border-2 border-ink-outline bg-diff-souka px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-white uppercase">
-                      <QrCodeIcon size={15} />
-                      Salon QR
-                    </span>
-                    <span className="rounded-[8px] border-2 border-ink-outline bg-surface-night px-2.5 py-1 font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber tabular-nums">
-                      {route.roomCode}
-                    </span>
-                  </div>
-
-                  <h1
-                    id="room-route-title"
-                    className="font-display text-[22px] font-black leading-[1.18] tracking-[-0.2px] text-ink-light uppercase"
-                  >
-                    Salon {route.roomCode} prêt
-                  </h1>
-
-                  <p className="text-[15px] font-medium leading-[1.46] text-ink-muted">
-                    Ton lien profond a été conservé après la vérification 18+. Le module multijoueur
-                    temps réel du 99 sera connecté dans l&apos;épique dédié.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={onNavigateHome}
-                    className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
-                  >
-                    <ArrowLeftIcon size={18} />
-                    <span>Retour à la Taverne</span>
-                  </button>
-                </section>
+                <Le99RoomHost
+                  key="le99-host"
+                  roomCode={
+                    le99CreateDifficulty !== null
+                      ? null
+                      : route.kind === 'room'
+                        ? route.roomCode
+                        : null
+                  }
+                  initialDifficulty={le99CreateDifficulty ?? 'india'}
+                  authenticatedPseudo={profileAuth.profile?.pseudo ?? null}
+                  onRoomCreated={(newCode) => {
+                    setLe99CreateDifficulty(null);
+                    onNavigateRoom(newCode);
+                  }}
+                  onRequestCreateNew={() => {
+                    setLe99CreateDifficulty('india');
+                  }}
+                  onExitHome={() => {
+                    setLe99CreateDifficulty(null);
+                    onNavigateHome();
+                  }}
+                />
               )}
             </main>
           </>
@@ -492,6 +576,7 @@ export function AppShell({
               type="button"
               onClick={() => {
                 closeDrawer();
+                setLe99CreateDifficulty(null);
                 if (isRoomRoute) onNavigateHome();
               }}
               className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
@@ -617,7 +702,30 @@ export function AppShell({
                               />
                             ),
                           }
-                        : {})}
+                        : selectedGame.slug === 'le-99'
+                          ? {
+                              renderCta: ({ selectedLevel }) => (
+                                <button
+                                  type="button"
+                                  disabled={!isOnline}
+                                  onClick={() => {
+                                    const diff: Le99Difficulty =
+                                      selectedLevel === 'souka' ||
+                                      selectedLevel === 'india' ||
+                                      selectedLevel === 'nico'
+                                        ? selectedLevel
+                                        : 'india';
+                                    closeDrawer();
+                                    setLe99CreateDifficulty(diff);
+                                  }}
+                                  className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  <QrCodeIcon size={18} />
+                                  <span>Créer un salon QR</span>
+                                </button>
+                              ),
+                            }
+                          : {})}
                     />
                   ) : (
                     <CatalogDrawer

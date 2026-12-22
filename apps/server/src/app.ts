@@ -7,6 +7,8 @@ import {
   registerAuthProfilesRoutes,
   type AuthProfilesController,
 } from './modules/auth-profiles/routes.js';
+import type { AuthProfilesInternalService } from './modules/auth-profiles/service.js';
+import { registerRoomsSocket, type RoomsModuleOptions } from './modules/rooms/index.js';
 import { registerTelemetryRoute } from './modules/telemetry/telemetryRoute.js';
 import { createTelemetryStore } from './modules/telemetry/telemetryStore.js';
 
@@ -19,6 +21,8 @@ export interface BuildAppOptions {
   telemetryRetentionDays?: number;
   telemetryNow?: () => Date;
   authProfiles?: AuthProfilesController;
+  authProfilesInternal?: AuthProfilesInternalService;
+  rooms?: Omit<RoomsModuleOptions, 'authProfiles' | 'authProfilesInternal'>;
 }
 
 const NO_CACHE_FILES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'registerSW.js']);
@@ -116,6 +120,14 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   if (options.authProfiles) {
     await registerAuthProfilesRoutes(app, options.authProfiles);
   }
+
+  registerRoomsSocket(app, {
+    ...(options.authProfiles !== undefined ? { authProfiles: options.authProfiles } : {}),
+    ...(options.authProfilesInternal !== undefined
+      ? { authProfilesInternal: options.authProfilesInternal }
+      : {}),
+    ...options.rooms,
+  });
 
   const resolvedWebDist = path.resolve(options.webDistDir);
 

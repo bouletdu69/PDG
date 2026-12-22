@@ -44,6 +44,18 @@
     "./games": {
       "types": "./dist/games/index.d.ts",
       "import": "./dist/games/index.js"
+    },
+    "./le99": {
+      "types": "./dist/contracts/le99.d.ts",
+      "import": "./dist/contracts/le99.js"
+    },
+    "./le99-client": {
+      "types": "./dist/contracts/le99-client.d.ts",
+      "import": "./dist/contracts/le99-client.js"
+    },
+    "./le99-engine": {
+      "types": "./dist/games/le99/index.d.ts",
+      "import": "./dist/games/le99/index.js"
     }
   },
   "scripts": {

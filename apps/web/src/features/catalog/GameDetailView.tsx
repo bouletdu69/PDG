@@ -221,11 +221,20 @@ export function GameDetailView({
 
       {/* Extensible CTA Slot (consumed by E03 local engines and E04 Le 99 rooms) */}
       <div data-slot="game-cta" className="flex flex-col gap-3">
-        {renderCta ? (
-          renderCta({ game, selectedLevel: activeVariant?.level ?? selectedLevel })
-        ) : isLe99 ? (
+        {isLe99 ? (
           <div className="cel-outline-sm flex flex-col gap-3 rounded-[14px] bg-surface-slate-hi p-4">
-            <div className="flex items-center gap-2">
+            {renderCta ? (
+              renderCta({ game, selectedLevel: activeVariant?.level ?? selectedLevel })
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="inline-flex min-h-[48px] w-full cursor-not-allowed items-center justify-center rounded-[14px] border-[2.5px] border-ink-outline bg-surface-night px-4 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-muted uppercase opacity-80"
+              >
+                Créer un salon QR · Bientôt (E04)
+              </button>
+            )}
+            <div className="flex items-center gap-2 pt-1">
               <QrCodeIcon size={18} className="text-primary-amber" />
               <h4 className="font-display text-[15px] font-black tracking-[0.02em] text-ink-light uppercase">
                 Rejoindre avec un code
@@ -279,14 +288,9 @@ export function GameDetailView({
                 </p>
               ) : null}
             </form>
-            <button
-              type="button"
-              disabled
-              className="inline-flex min-h-[48px] w-full cursor-not-allowed items-center justify-center rounded-[14px] border-[2.5px] border-ink-outline bg-surface-night px-4 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-muted uppercase opacity-80"
-            >
-              Créer un salon QR · Bientôt (E04)
-            </button>
           </div>
+        ) : renderCta ? (
+          renderCta({ game, selectedLevel: activeVariant?.level ?? selectedLevel })
         ) : game.mode === 'jouable_local' ? (
           <div className="cel-outline-sm rounded-[14px] bg-surface-slate-hi p-3.5 text-center">
             <p className="text-[14px] font-semibold text-ink-light">

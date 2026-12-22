@@ -105,6 +105,24 @@ export function createAuthProfilesRuntime(
       }
       return { id: session.user.id };
     },
+    getSessionUserFromCookieHeader: async (
+      cookieHeader: string | undefined,
+    ): Promise<AuthSessionUser | null> => {
+      if (!cookieHeader || cookieHeader.trim().length === 0) {
+        return null;
+      }
+      try {
+        const headers = new Headers({ cookie: cookieHeader });
+        const session = await auth.api.getSession({ headers });
+        if (!session?.user?.id) {
+          return null;
+        }
+        return { id: session.user.id };
+      } catch {
+        // Degrade gracefully to guest when cdi-db is unavailable or session cannot be verified.
+        return null;
+      }
+    },
     handleAuthRequest: (request: Request) => auth.handler(request),
     getSignOutSetCookies: async (request: FastifyRequest): Promise<string[]> => {
       const headers = toHeaders(request);

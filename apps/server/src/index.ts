@@ -51,6 +51,7 @@ async function main(): Promise<void> {
     telemetryDir,
     logger: env.NODE_ENV !== 'test',
     authProfiles: authProfiles.controller,
+    authProfilesInternal: authProfiles.internalService,
   });
 
   const shutdown = async () => {
