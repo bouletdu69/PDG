@@ -1,6 +1,6 @@
 import { safeStorage, type KeyValueStorage } from '../../lib/storage.js';
 
-export const WELCOME_GUIDE_STORAGE_KEY = 'cdi_welcome_guide_seen_v1';
+export const WELCOME_GUIDE_STORAGE_KEY = 'cdi_welcome_guide_seen_v2';
 
 export interface ShouldAutoOpenWelcomeGuideInput {
   readonly hasSeen: boolean;
