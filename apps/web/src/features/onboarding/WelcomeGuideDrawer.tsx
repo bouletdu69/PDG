@@ -203,22 +203,22 @@ export function WelcomeGuideDrawer({
       ) : null}
 
       {step === 1 ? (
-        <div className="flex flex-col gap-3">
-          <div className="cel-outline-sm rounded-[14px] bg-surface-night p-4">
+        <div className="flex flex-col gap-2.5">
+          <div className="cel-outline-sm rounded-[14px] bg-surface-night px-3.5 py-3">
             <h3
               ref={headingRef}
               tabIndex={-1}
-              className="font-display text-[20px] font-black leading-[1.2] text-primary-amber outline-none"
+              className="font-display text-[19px] font-black leading-[1.2] text-primary-amber outline-none"
             >
               Deux façons de jouer
             </h3>
-            <p className="mt-1.5 text-[14px] font-medium leading-[1.45] text-ink-light">
-              {playableCount} jeux interactifs jouables sur téléphone, sans appli à installer.
+            <p className="mt-1 text-[14px] font-medium leading-[1.4] text-ink-light">
+              {playableCount} jeux interactifs sur téléphone, sans appli à installer.
             </p>
           </div>
 
           <ul className="flex flex-col gap-2">
-            <li className="cel-outline-sm flex items-start gap-3 rounded-[14px] bg-surface-paper p-3 text-ink-paper">
+            <li className="cel-outline-sm flex items-start gap-2.5 rounded-[14px] bg-surface-paper p-2.5 text-ink-paper">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border-2 border-ink-outline bg-surface-felt text-ink-light">
                 <DiceIcon size={18} />
               </span>
@@ -226,28 +226,27 @@ export function WelcomeGuideDrawer({
                 <p className="font-display text-[15px] font-black leading-[1.25]">
                   Sur 1 téléphone (hors-ligne)
                 </p>
-                <p className="mt-0.5 text-[14px] font-medium leading-[1.38] text-ink-paper-soft">
-                  Kinito, Précho, Finito, Jeu des duels, Chiffou-doigts, Chifoudoigt v2 et Wizz Wazz
-                  Wouzz.
+                <p className="mt-0.5 text-[14px] font-medium leading-[1.35] text-ink-paper-soft">
+                  Jeux de dés, capsules et réflexes arbitrés à plusieurs sur un seul écran.
                 </p>
               </div>
             </li>
 
-            <li className="cel-outline-sm flex items-start gap-3 rounded-[14px] bg-surface-slate-hi p-3">
+            <li className="cel-outline-sm flex items-start gap-2.5 rounded-[14px] bg-surface-slate-hi p-2.5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border-2 border-ink-outline bg-primary-amber text-ink-on-amber">
                 <QrCodeIcon size={18} />
               </span>
               <div className="min-w-0">
                 <p className="font-display text-[15px] font-extrabold text-ink-light">
-                  Le 99 en Multi QR
+                  En multijoueur QR
                 </p>
-                <p className="mt-0.5 text-[14px] font-medium leading-[1.38] text-ink-muted">
-                  Crée un salon, partage le QR code ou le code court et joue à 2 jusqu&apos;à 10.
+                <p className="mt-0.5 text-[14px] font-medium leading-[1.35] text-ink-muted">
+                  Crée un salon, partage le QR code ou le code court, chacun sur son téléphone.
                 </p>
               </div>
             </li>
 
-            <li className="cel-outline-sm flex items-start gap-3 rounded-[14px] bg-surface-slate-hi p-3">
+            <li className="cel-outline-sm flex items-start gap-2.5 rounded-[14px] bg-surface-slate-hi p-2.5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border-2 border-ink-outline bg-surface-night text-diff-souka">
                 <CardsIcon size={18} />
               </span>
@@ -255,14 +254,14 @@ export function WelcomeGuideDrawer({
                 <p className="font-display text-[15px] font-extrabold text-ink-light">
                   Mains cachées et 4G tolérée
                 </p>
-                <p className="mt-0.5 text-[14px] font-medium leading-[1.38] text-ink-muted">
+                <p className="mt-0.5 text-[14px] font-medium leading-[1.35] text-ink-muted">
                   Maintiens appuyé pour voir tes cartes ; si ça coupe, ta main reste gardée 120 s.
                 </p>
               </div>
             </li>
           </ul>
 
-          <div className="flex flex-col gap-2 pt-1">
+          <div className="flex flex-col gap-1.5 pt-0.5">
             <div className="grid grid-cols-[1fr_1.6fr] gap-2">
               <button
                 type="button"

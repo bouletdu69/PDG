@@ -106,13 +106,13 @@ describe('WelcomeGuideDrawer', () => {
     expect(html).not.toMatch(EMOJI_PATTERN);
   });
 
-  it('affiche étape 2 avec les modes 1 téléphone (incluant Chifoudoigt v2) et Le 99 Multi QR', () => {
+  it('affiche étape 2 avec les modes 1 téléphone et multijoueur QR sans mettre un jeu en avant', () => {
     const html = renderToStaticMarkup(createElement(WelcomeGuideDrawer, { ...baseProps, initialStep: 1 }));
     expect(html).toContain('8 jeux interactifs');
     expect(html).toContain('Sur 1 téléphone (hors-ligne)');
-    expect(html).toContain('Chifoudoigt v2');
-    expect(html).toContain('Le 99 en Multi QR');
+    expect(html).toContain('En multijoueur QR');
     expect(html).toContain('120 s');
+    expect(html).not.toContain('Le 99');
     expect(html).not.toMatch(EMOJI_PATTERN);
   });
 
