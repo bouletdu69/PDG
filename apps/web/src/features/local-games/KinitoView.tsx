@@ -373,6 +373,15 @@ export function KinitoView({
           </div>
 
           <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={handleBelieve}
+              className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-diff-souka px-4 font-display text-[15px] font-black tracking-[0.02em] text-white uppercase"
+            >
+              {isKinitoScore(state.announcedScore)
+                ? 'Je crois · Refaire un Kinito'
+                : 'Je crois · Lancer plus haut'}
+            </button>
             {isKinitoScore(state.announcedScore) ? (
               <button
                 type="button"
@@ -381,15 +390,7 @@ export function KinitoView({
               >
                 Accepter le Kinito · Cul sec
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleBelieve}
-                className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-diff-souka px-4 font-display text-[15px] font-black tracking-[0.02em] text-white uppercase"
-              >
-                Je crois · Lancer plus haut
-              </button>
-            )}
+            ) : null}
 
             <button
               type="button"
