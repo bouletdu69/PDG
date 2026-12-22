@@ -221,7 +221,7 @@ export function GameShell({
   const shellContent = (
     <div className="fixed inset-0 z-50 flex justify-center bg-surface-night text-ink-light">
       <div
-        className="relative flex h-[100dvh] w-full max-w-[480px] flex-col overflow-hidden bg-surface-night"
+        className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-surface-night"
         style={{
           paddingTop: 'max(12px, env(safe-area-inset-top))',
           paddingBottom: 'max(14px, env(safe-area-inset-bottom))',

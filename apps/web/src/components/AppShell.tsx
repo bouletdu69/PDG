@@ -384,16 +384,16 @@ export function AppShell({
   const maxDrawerHeightStyle = viewportMetrics
     ? viewportMetrics.bottomOffset > 0
       ? `${Math.max(120, viewportMetrics.vvHeight - 24)}px`
-      : `min(84dvh, calc(${Math.max(120, viewportMetrics.vvHeight)}px - max(14px, env(safe-area-inset-bottom)) - 14px))`
-    : '84dvh';
+      : `min(88%, calc(${Math.max(120, viewportMetrics.vvHeight)}px - max(14px, env(safe-area-inset-bottom)) - 14px))`
+    : '88%';
   const drawerBottomStyle =
     viewportMetrics && viewportMetrics.bottomOffset > 0
       ? `${viewportMetrics.bottomOffset + 12}px`
       : 'max(14px, env(safe-area-inset-bottom))';
 
   return (
-    <div className="flex min-h-[100dvh] w-full justify-center bg-surface-night">
-      <div className="relative h-[100dvh] w-full max-w-[480px] overflow-hidden bg-surface-night">
+    <div className="fixed inset-0 flex w-full justify-center overflow-hidden bg-surface-night">
+      <div className="relative h-full w-full max-w-[480px] overflow-hidden bg-surface-night">
         {/* Background tavern 2.5D scene */}
         <div
           inert={isGameActive}
@@ -485,7 +485,7 @@ export function AppShell({
         {!isLe99SurfaceOpen && !activeDrawer && !isGameActive ? (
           <div
             className="pointer-events-none absolute right-3.5 left-3.5 z-[19] flex flex-col items-end gap-2"
-            style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 58px)' }}
+            style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 72px)' }}
           >
             {qgJoinOpen ? (
               <form
