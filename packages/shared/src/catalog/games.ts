@@ -876,7 +876,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         summary: 'Règle unique : annonce secrète à deux dés et Kinito (21 ou 65).',
         rules: [
           'Chacun son tour, secoue 2 dés sous le gobelet et regarde le résultat en secret (le chiffre le plus fort forme les dizaines, ex. 5 et 4 = 54).',
-          'Annonce un nombre au joueur suivant. Il choisit de te croire (il doit ensuite faire plus haut) ou de ne pas te croire (on soulève).',
+          'Annonce un nombre au joueur suivant. Il choisit de te croire (il doit ensuite faire mieux ou égal) ou de ne pas te croire (on soulève).',
           'Si l’annonce est vraie, celui qui a douté boit. Si elle est fausse, l’annonceur boit.',
           'Gorgées : 1 gorgée en général, ou la valeur de la paire pour une paire.',
           'Le score le plus fort est le Kinito : 21 ou 65. Défaite sur un Kinito ou faute de jeu = cul sec.',

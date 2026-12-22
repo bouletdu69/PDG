@@ -6,7 +6,6 @@ import {
   believeKinito,
   challengeKinito,
   compareKinitoScores,
-  concedeKinito,
   createKinitoState,
   finishKinitoGame,
   formatKinitoScoreLabel,
@@ -67,8 +66,7 @@ export function KinitoView({
   const canBeLegalSelection =
     effectiveAnnounceScore !== null &&
     (state.previousAnnouncement === null ||
-      compareKinitoScores(effectiveAnnounceScore, state.previousAnnouncement) > 0 ||
-      (isKinitoScore(state.previousAnnouncement) && isKinitoScore(effectiveAnnounceScore)));
+      compareKinitoScores(effectiveAnnounceScore, state.previousAnnouncement) >= 0);
 
   const handleRoll = () => {
     setSelectedBluffScore(null);
@@ -99,10 +97,6 @@ export function KinitoView({
 
   const handleChallenge = () => {
     setState((prev) => challengeKinito(prev));
-  };
-
-  const handleConcede = () => {
-    setState((prev) => concedeKinito(prev));
   };
 
   const handleNextRound = () => {
@@ -266,11 +260,9 @@ export function KinitoView({
                     </p>
                     {state.previousAnnouncement !== null ? (
                       <p className="text-[14px] font-semibold text-ink-light">
-                        {compareKinitoScores(state.currentRoll.score, state.previousAnnouncement) > 0 ||
-                        (isKinitoScore(state.previousAnnouncement) &&
-                          isKinitoScore(state.currentRoll.score))
+                        {compareKinitoScores(state.currentRoll.score, state.previousAnnouncement) >= 0
                           ? 'Score suffisant pour annoncer honnêtement.'
-                          : 'Trop bas : annonce plus haut pour bluffer.'}
+                          : 'Trop bas : annonce au moins aussi haut pour bluffer.'}
                       </p>
                     ) : null}
                   </>
@@ -378,19 +370,8 @@ export function KinitoView({
               onClick={handleBelieve}
               className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-diff-souka px-4 font-display text-[15px] font-black tracking-[0.02em] text-white uppercase"
             >
-              {isKinitoScore(state.announcedScore)
-                ? 'Je crois · Refaire un Kinito'
-                : 'Je crois · Lancer plus haut'}
+              Je crois · Faire mieux ou égal
             </button>
-            {isKinitoScore(state.announcedScore) ? (
-              <button
-                type="button"
-                onClick={handleConcede}
-                className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-diff-india px-4 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
-              >
-                Accepter le Kinito · Cul sec
-              </button>
-            ) : null}
 
             <button
               type="button"

@@ -185,7 +185,8 @@ describe('Kinito engine (E03-REQ-02)', () => {
     let state = createKinitoState({ playerCount: 3 });
     state = rollKinitoCup(state, createSequenceRng([dieSample(5), dieSample(4)])); // 54
     state = announceKinito(state, 54);
-    expect(getLegalKinitoAnnouncements(54)).not.toContain(54);
+    expect(getLegalKinitoAnnouncements(54)).toContain(54);
+    expect(getLegalKinitoAnnouncements(54)).not.toContain(53);
     expect(getLegalKinitoAnnouncements(54)).toContain(61);
 
     // Joueur 1 croit et relance 32
