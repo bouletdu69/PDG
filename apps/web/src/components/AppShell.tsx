@@ -14,6 +14,10 @@ import { GameDetailView } from '../features/catalog/GameDetailView.js';
 import { findGameById } from '../features/catalog/catalogViewState.js';
 import { LocalGameCta } from '../features/local-games/LocalGameCta.js';
 import { LocalGameHost } from '../features/local-games/LocalGameHost.js';
+import {
+  clearLocalGameState,
+  readActiveLocalGame,
+} from '../features/local-games/localGamePersistence.js';
 import { isSupportedLocalGameSlug } from '../features/local-games/localGameRegistry.js';
 import { TavernScene } from '../features/tavern/TavernScene.js';
 import { useIsGameActive } from '../features/pwa/activeGameRegistry.js';
@@ -75,7 +79,21 @@ export function AppShell({
     game: GameEntry;
     slug: SupportedLocalGameSlug;
     initialDifficulty: DifficultyLevel;
-  } | null>(null);
+    startedAtMs: number;
+    isRestored: boolean;
+  } | null>(() => {
+    const saved = readActiveLocalGame();
+    if (!saved) return null;
+    const game = CATALOG_GAMES.find((entry) => entry.slug === saved.slug);
+    if (!game) return null;
+    return {
+      game,
+      slug: saved.slug,
+      initialDifficulty: saved.difficulty,
+      startedAtMs: saved.startedAtMs,
+      isRestored: true,
+    };
+  });
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [viewportMetrics, setViewportMetrics] = useState<{
     vvHeight: number;
@@ -587,10 +605,13 @@ export function AppShell({
                               <LocalGameCta
                                 onLaunch={() => {
                                   if (!isSupportedLocalGameSlug(game.slug)) return;
+                                  clearLocalGameState(game.slug);
                                   setActiveLocalGame({
                                     game,
                                     slug: game.slug,
                                     initialDifficulty: selectedLevel,
+                                    startedAtMs: Date.now(),
+                                    isRestored: false,
                                   });
                                 }}
                               />
@@ -673,6 +694,10 @@ export function AppShell({
             game={activeLocalGame.game}
             slug={activeLocalGame.slug}
             initialDifficulty={activeLocalGame.initialDifficulty}
+            startedAtMs={activeLocalGame.startedAtMs}
+            isRestored={activeLocalGame.isRestored}
+            isAuthenticated={Boolean(profileAuth.profile)}
+            onArchiveSession={profileAuth.recordGameSession}
             onExit={() => setActiveLocalGame(null)}
           />
         ) : null}

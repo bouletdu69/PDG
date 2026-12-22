@@ -1,26 +1,28 @@
-import { useState } from 'react';
 import type { DifficultyLevel } from '@cdi/shared/catalog';
 import {
   createPrechoState,
   finishPrechoGame,
   getAnonymousPlayerLabel,
+  getE03Text,
   getPrechoDiceCount,
   rollPrechoTurn,
   setPrechoDifficulty,
   setPrechoPlayerCount,
   triggerPrechoWeirdFigure,
+  type LocalGameFinishSummary,
   type PrechoDifficulty,
   type PrechoState,
   type PrechoTurnResult,
 } from '@cdi/shared/games';
-import type { LocalGameFinishSummary } from '@cdi/shared/games';
 import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { CapsuleBadge } from './CapsuleBadge.js';
 import { DiceFace } from './DiceFace.js';
+import { usePersistedLocalGameState } from './localGamePersistence.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface PrechoViewProps {
   initialDifficulty: DifficultyLevel;
+  initialState?: PrechoState;
   onFinishSummary?: (summary: Omit<LocalGameFinishSummary, 'gameSlug' | 'duration_s'>) => void;
   onRestart?: () => void;
   onRequestExit: () => void;
@@ -87,12 +89,15 @@ function describeResult(result: PrechoTurnResult): { title: string; detail: stri
 
 export function PrechoView({
   initialDifficulty,
+  initialState,
   onFinishSummary,
   onRestart,
   onRequestExit,
 }: PrechoViewProps) {
-  const [state, setState] = useState<PrechoState>(() =>
-    createPrechoState({ playerCount: 3, difficulty: initialDifficulty }),
+  const [state, setState] = usePersistedLocalGameState<PrechoState>(
+    'precho',
+    initialState,
+    () => createPrechoState({ playerCount: 3, difficulty: initialDifficulty }),
   );
 
   const diceCount = getPrechoDiceCount(state.difficulty);
@@ -124,7 +129,7 @@ export function PrechoView({
         <div className="cel-outline-md flex flex-col items-center gap-2 rounded-[14px] bg-surface-felt p-5 text-center text-ink-light">
           <TrophyIcon size={32} className="text-primary-amber" />
           <h2 className="font-display text-[22px] font-black text-primary-amber uppercase">
-            Partie terminée
+            {getE03Text('host', 'finishedTitle')}
           </h2>
           <p className="font-mono text-[13px] font-bold text-ink-light tabular-nums">
             {state.turnNumber} lancer{state.turnNumber > 1 ? 's' : ''} · {state.totalSipsGiven}{' '}
@@ -139,7 +144,7 @@ export function PrechoView({
           className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
         >
           <RefreshIcon size={18} />
-          <span>Rejouer</span>
+          <span>{getE03Text('host', 'replay')}</span>
         </button>
 
         <button
@@ -147,7 +152,7 @@ export function PrechoView({
           onClick={onRequestExit}
           className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-surface-slate-hi px-4 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
         >
-          Retour à la fiche
+          {getE03Text('host', 'backToCard')}
         </button>
       </div>
     );
@@ -235,7 +240,7 @@ export function PrechoView({
               Sentence libre
             </p>
             <p className="text-[14px] font-medium text-ink-light">
-              Capsules emboîtées ou dé dedans : la table tranche !
+              {getE03Text('precho', 'weirdFigure')}
             </p>
           </div>
         ) : (

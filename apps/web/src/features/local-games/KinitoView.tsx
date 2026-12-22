@@ -12,6 +12,7 @@ import {
   formatKinitoScoreLabel,
   formatPenaltyLabel,
   getAnonymousPlayerLabel,
+  getE03Text,
   getLegalKinitoAnnouncements,
   isKinitoScore,
   nextKinitoRound,
@@ -23,6 +24,7 @@ import {
 import { HoldToReveal } from '../../components/HoldToReveal.js';
 import { AlertIcon, CupIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
+import { usePersistedLocalGameState } from './localGamePersistence.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface KinitoViewProps {
@@ -40,8 +42,10 @@ export function KinitoView({
   onRestart,
   onRequestExit,
 }: KinitoViewProps) {
-  const [state, setState] = useState<KinitoState>(
-    () => initialState ?? createKinitoState({ playerCount: 3, difficulty: initialDifficulty }),
+  const [state, setState] = usePersistedLocalGameState<KinitoState>(
+    'kinito',
+    initialState,
+    () => createKinitoState({ playerCount: 3, difficulty: initialDifficulty }),
   );
   const [selectedBluffScore, setSelectedBluffScore] = useState<number | null>(null);
   const [hasPeekedCurrentRoll, setHasPeekedCurrentRoll] = useState(false);
@@ -134,7 +138,7 @@ export function KinitoView({
         <div className="cel-outline-md flex flex-col items-center gap-2 rounded-[14px] bg-surface-felt p-5 text-center text-ink-light">
           <TrophyIcon size={32} className="text-primary-amber" />
           <h2 className="font-display text-[22px] font-black text-primary-amber uppercase">
-            Partie terminée
+            {getE03Text('host', 'finishedTitle')}
           </h2>
           <p className="font-mono text-[13px] font-bold text-ink-light tabular-nums">
             {state.roundNumber} manche{state.roundNumber > 1 ? 's' : ''} · {totalCulSec} cul sec
@@ -168,7 +172,7 @@ export function KinitoView({
           className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
         >
           <RefreshIcon size={18} />
-          <span>Rejouer</span>
+          <span>{getE03Text('host', 'replay')}</span>
         </button>
 
         <button
@@ -176,7 +180,7 @@ export function KinitoView({
           onClick={onRequestExit}
           className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-surface-slate-hi px-4 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
         >
-          Retour à la fiche
+          {getE03Text('host', 'backToCard')}
         </button>
       </div>
     );
@@ -227,7 +231,7 @@ export function KinitoView({
             className="cel-outline-md cel-press inline-flex min-h-[54px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
           >
             <DiceIcon size={20} />
-            <span>Secouer le gobelet</span>
+            <span>{getE03Text('kinito', 'readyPrompt')}</span>
           </button>
         </>
       ) : null}
@@ -235,8 +239,8 @@ export function KinitoView({
       {state.phase === 'secret_roll' && state.currentRoll ? (
         <>
           <HoldToReveal
-            hiddenLabel="Maintenir pour voir le gobelet"
-            revealedLabel="Relâche pour cacher"
+            hiddenLabel={getE03Text('kinito', 'holdLabel')}
+            revealedLabel={getE03Text('kinito', 'releaseLabel')}
             onRevealChange={(revealed) => {
               if (revealed) {
                 setHasPeekedCurrentRoll(true);
@@ -278,7 +282,7 @@ export function KinitoView({
                     </div>
                     <p className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink-light">
                       <CupIcon size={16} />
-                      <span>Gobelet fermé · personne ne voit tes dés.</span>
+                      <span>{getE03Text('kinito', 'closedCup')}</span>
                     </p>
                   </>
                 )}

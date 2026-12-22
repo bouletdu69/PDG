@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CATALOG_GAMES, CATALOG_RECIPES, type GameEntry, type RecipeEntry } from './index.js';
 import { STATIC_AVATARS, type AvatarEntry } from '../profile/avatars.js';
+import { E03_TEXTS } from '../games/texts.js';
 import { auditCatalogForPublicRelease, parseBlacklistContent } from './inv7-audit.js';
 
 function loadBlacklistFailClosed(blacklistPath: string | undefined): readonly string[] {
@@ -76,6 +77,7 @@ describe('INV-7 public release guardrail (E01-REQ-12, E01-REQ-12.1)', () => {
       CATALOG_RECIPES,
       blacklistTerms,
       STATIC_AVATARS,
+      E03_TEXTS,
     );
     expect(result.violations.map((v) => v.message)).toEqual([]);
     expect(result.ok).toBe(true);
@@ -210,6 +212,7 @@ describe('INV-7 public release guardrail (E01-REQ-12, E01-REQ-12.1)', () => {
         CATALOG_RECIPES,
         terms,
         STATIC_AVATARS,
+        E03_TEXTS,
       );
       expect(result.violations.map((v) => v.message)).toEqual([]);
       expect(result.ok).toBe(true);
@@ -250,6 +253,29 @@ describe('INV-7 public release guardrail (E01-REQ-12, E01-REQ-12.1)', () => {
     expect(termFail.violations.some((v) => v.entityType === 'avatar' && v.field === 'id')).toBe(true);
     expect(termFail.violations.some((v) => v.entityType === 'avatar' && v.field === 'label')).toBe(
       true,
+    );
+  });
+
+  it('negative case 5: fails when a blacklisted fictional name appears in E03 texts (E03-REQ-08)', () => {
+    const poisonedTexts = [
+      ...E03_TEXTS,
+      {
+        id: 'jeu-des-duels',
+        field: 'testNote',
+        text: 'Règle inventée par Dupont-Fictif pendant une soirée.',
+      },
+    ];
+    const result = auditCatalogForPublicRelease([], [], ['dupont-fictif'], [], poisonedTexts);
+    expect(result.ok).toBe(false);
+    expect(result.violations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'blacklisted_term',
+          entityType: 'e03_text',
+          entityId: 'jeu-des-duels',
+          field: 'testNote',
+        }),
+      ]),
     );
   });
 });

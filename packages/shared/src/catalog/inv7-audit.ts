@@ -2,9 +2,15 @@ import { normalizeSearchText } from './search.js';
 import type { GameEntry, RecipeEntry } from './types.js';
 import type { AvatarEntry } from '../profile/avatars.js';
 
+export interface Inv7TextEntry {
+  readonly id: string;
+  readonly field: string;
+  readonly text: string;
+}
+
 export interface Inv7Violation {
   readonly kind: 'not_public_safe' | 'blacklisted_term';
-  readonly entityType: 'game' | 'recipe' | 'avatar';
+  readonly entityType: 'game' | 'recipe' | 'avatar' | 'e03_text';
   readonly entityId: string;
   readonly field: string;
   readonly message: string;
@@ -56,7 +62,7 @@ function containsNormalizedPhrase(haystack: string, needle: string): boolean {
 }
 
 /**
- * Audite le catalogue complet (jeux, slugs, variantes, recettes et avatars) pour `PUBLIC_RELEASE=true` (`AD-8` / `INV-7`).
+ * Audite le catalogue complet (jeux, slugs, variantes, recettes, avatars et textes `E03`) pour `PUBLIC_RELEASE=true` (`AD-8` / `INV-7`).
  * Ne doit jamais être réexporté depuis le barrel client `@cdi/shared/catalog`.
  */
 export function auditCatalogForPublicRelease(
@@ -64,6 +70,7 @@ export function auditCatalogForPublicRelease(
   recipes: readonly RecipeEntry[],
   blacklistTerms: readonly string[],
   avatars: readonly AvatarEntry[] = [],
+  e03Texts: readonly Inv7TextEntry[] = [],
 ): Inv7AuditResult {
   const normalizedTerms = blacklistTerms
     .map((term) => normalizeSearchText(term))
@@ -78,7 +85,7 @@ export function auditCatalogForPublicRelease(
   const violations: Inv7Violation[] = [];
 
   const checkField = (
-    entityType: 'game' | 'recipe' | 'avatar',
+    entityType: 'game' | 'recipe' | 'avatar' | 'e03_text',
     entityId: string,
     field: string,
     rawValue: string,
@@ -155,6 +162,10 @@ export function auditCatalogForPublicRelease(
 
     checkField('avatar', avatar.id, 'id', avatar.id);
     checkField('avatar', avatar.id, 'label', avatar.label);
+  }
+
+  for (const entry of e03Texts) {
+    checkField('e03_text', entry.id, entry.field, entry.text);
   }
 
   return {

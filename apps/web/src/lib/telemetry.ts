@@ -1,8 +1,9 @@
-import type { GameMode, GameZone } from '@cdi/shared/catalog';
+import type { DifficultyLevel, GameMode, GameZone } from '@cdi/shared/catalog';
 import type {
   AuthDrawerDismissedEvent,
   AuthStateEvent,
   GameLaunchEvent,
+  LocalGameFinishEvent,
   SessionStartEvent,
   TelemetryEvent,
 } from '@cdi/shared/telemetry';
@@ -12,6 +13,7 @@ export type {
   AuthDrawerDismissedEvent,
   AuthStateEvent,
   GameLaunchEvent,
+  LocalGameFinishEvent,
   SessionStartEvent,
   TelemetryEvent,
 };
@@ -260,6 +262,38 @@ export function recordGameLaunch(
     zone: payload.zone,
     mode: payload.mode,
   };
+  appendTelemetryEvent(event, storage);
+  return event;
+}
+
+export function recordLocalGameFinish(
+  payload: {
+    readonly gameSlug: string;
+    readonly difficulty: DifficultyLevel;
+    readonly duration_s?: number;
+  },
+  storage: KeyValueStorage = safeStorage,
+  now: Date = new Date(),
+): LocalGameFinishEvent {
+  const duration_s =
+    payload.duration_s !== undefined && Number.isFinite(payload.duration_s)
+      ? Math.max(0, Math.min(86400, Math.round(payload.duration_s)))
+      : undefined;
+  const event: LocalGameFinishEvent =
+    duration_s !== undefined
+      ? {
+          event: 'local_game_finish',
+          timestamp: now.toISOString(),
+          gameSlug: payload.gameSlug,
+          difficulty: payload.difficulty,
+          duration_s,
+        }
+      : {
+          event: 'local_game_finish',
+          timestamp: now.toISOString(),
+          gameSlug: payload.gameSlug,
+          difficulty: payload.difficulty,
+        };
   appendTelemetryEvent(event, storage);
   return event;
 }

@@ -4,7 +4,14 @@ export type DieValue = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type Rng = () => number;
 
-export type SupportedLocalGameSlug = 'kinito' | 'precho' | 'finito';
+export type SupportedLocalGameSlug =
+  | 'kinito'
+  | 'precho'
+  | 'finito'
+  | 'jeu-des-duels'
+  | 'chiffou-doigts'
+  | 'chifoudoigt-v2'
+  | 'wizz-wazz-wouzz';
 
 export type LocalGameStatus = 'en_cours' | 'terminee' | 'abandonnee';
 

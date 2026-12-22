@@ -14,10 +14,17 @@ export function createDefaultRng(): Rng {
   return () => Math.random();
 }
 
-export function rollDie(rng: Rng = createDefaultRng()): DieValue {
+export function rollDieSides(sides: number, rng: Rng = createDefaultRng()): number {
+  if (!Number.isInteger(sides) || sides < 2) {
+    throw new RangeError(`Nombre de faces invalide : ${sides}`);
+  }
   const sample = rng();
   const clamped = Number.isFinite(sample) ? Math.min(0.999999999999, Math.max(0, sample)) : 0;
-  return (Math.floor(clamped * 6) + 1) as DieValue;
+  return Math.floor(clamped * sides) + 1;
+}
+
+export function rollDie(rng: Rng = createDefaultRng()): DieValue {
+  return rollDieSides(6, rng) as DieValue;
 }
 
 export interface TwoDiceRoll {

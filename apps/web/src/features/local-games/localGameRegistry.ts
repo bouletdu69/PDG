@@ -6,13 +6,16 @@ export interface LocalGameRegistryEntry {
 }
 
 /**
- * Registre des jeux locaux jouables en 1 tel.
- * `3.2` ajoutera ici `jeu-des-duels`, `chiffou-doigts`, `chifoudoigt-v2` et `wizz-wazz-wouzz`.
+ * Registre complet des 7 entrées (6 jeux locaux) jouables en 1 tel (`E03`).
  */
 export const LOCAL_GAME_REGISTRY: Readonly<Record<SupportedLocalGameSlug, LocalGameRegistryEntry>> = {
   kinito: { slug: 'kinito', label: 'Kinito' },
   precho: { slug: 'precho', label: 'Précho' },
   finito: { slug: 'finito', label: 'Finito' },
+  'jeu-des-duels': { slug: 'jeu-des-duels', label: 'Jeu des duels' },
+  'chiffou-doigts': { slug: 'chiffou-doigts', label: 'Chiffou-doigts' },
+  'chifoudoigt-v2': { slug: 'chifoudoigt-v2', label: 'Chifoudoigt v2' },
+  'wizz-wazz-wouzz': { slug: 'wizz-wazz-wouzz', label: 'Wizz Wazz Wouzz' },
 };
 
 export function isSupportedLocalGameSlug(slug: string): slug is SupportedLocalGameSlug {

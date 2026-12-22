@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { DifficultyLevel } from '@cdi/shared/catalog';
 import {
   createFinitoState,
@@ -6,6 +5,7 @@ import {
   finishFinitoGame,
   formatKinitoScoreLabel,
   getAnonymousPlayerLabel,
+  getE03Text,
   getFinitoCurrentPlayerIndex,
   nextFinitoRound,
   rollFinitoTurn,
@@ -17,6 +17,7 @@ import {
 } from '@cdi/shared/games';
 import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
+import { usePersistedLocalGameState } from './localGamePersistence.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface FinitoViewProps {
@@ -48,8 +49,10 @@ export function FinitoView({
   onRestart,
   onRequestExit,
 }: FinitoViewProps) {
-  const [state, setState] = useState<FinitoState>(
-    () => initialState ?? createFinitoState({ playerCount: 3, difficulty: initialDifficulty }),
+  const [state, setState] = usePersistedLocalGameState<FinitoState>(
+    'finito',
+    initialState,
+    () => createFinitoState({ playerCount: 3, difficulty: initialDifficulty }),
   );
 
   const currentPlayerIndex = getFinitoCurrentPlayerIndex(state);
@@ -88,7 +91,7 @@ export function FinitoView({
         <div className="cel-outline-md flex flex-col items-center gap-2 rounded-[14px] bg-surface-felt p-5 text-center text-ink-light">
           <TrophyIcon size={32} className="text-primary-amber" />
           <h2 className="font-display text-[22px] font-black text-primary-amber uppercase">
-            Partie terminée
+            {getE03Text('host', 'finishedTitle')}
           </h2>
           <p className="font-mono text-[13px] font-bold text-ink-light tabular-nums">
             {state.roundNumber} manche{state.roundNumber > 1 ? 's' : ''} · {totalCulSec} cul sec ·{' '}
@@ -120,7 +123,7 @@ export function FinitoView({
           className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
         >
           <RefreshIcon size={18} />
-          <span>Rejouer</span>
+          <span>{getE03Text('host', 'replay')}</span>
         </button>
 
         <button
@@ -128,7 +131,7 @@ export function FinitoView({
           onClick={onRequestExit}
           className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-surface-slate-hi px-4 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
         >
-          Retour à la fiche
+          {getE03Text('host', 'backToCard')}
         </button>
       </div>
     );
@@ -225,7 +228,7 @@ export function FinitoView({
           </>
         ) : (
           <p className="text-[15px] font-semibold text-ink-light">
-            Hiérarchie Kinito : le plus bas boit cul sec. Prêt ?
+            {getE03Text('finito', 'intro')} Prêt ?
           </p>
         )}
       </div>
