@@ -248,3 +248,58 @@ export function HistoryIcon(props: IconProps) {
     </SvgBase>
   );
 }
+
+export function PlayIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M7 5l12 7-12 7V5Z" fill="currentColor" />
+    </SvgBase>
+  );
+}
+
+export function MinusIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M5 12h14" />
+    </SvgBase>
+  );
+}
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </SvgBase>
+  );
+}
+
+export function CupIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M5 17h14" />
+      <path d="M7 17l1.5-10h7L17 17" />
+      <path d="M9.5 7V5.5a2.5 2.5 0 0 1 5 0V7" />
+    </SvgBase>
+  );
+}
+
+export function TrophyIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+      <path d="M7 6H4v2a3 3 0 0 0 3 3" />
+      <path d="M17 6h3v2a3 3 0 0 1-3 3" />
+      <path d="M12 14v4M8 20h8" />
+    </SvgBase>
+  );
+}
+
+export function AlertIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M12 3l10 18H2L12 3Z" />
+      <path d="M12 10v4" />
+      <path d="M12 17.5h.01" />
+    </SvgBase>
+  );
+}

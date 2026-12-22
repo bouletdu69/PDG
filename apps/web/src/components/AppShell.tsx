@@ -4,12 +4,17 @@ import {
   CATALOG_RECIPES,
   getCatalogCounts,
   type CatalogFilter,
+  type DifficultyLevel,
   type GameEntry,
 } from '@cdi/shared/catalog';
+import type { SupportedLocalGameSlug } from '@cdi/shared/games';
 import { BarDrawer } from '../features/bar/BarDrawer.js';
 import { CatalogDrawer } from '../features/catalog/CatalogDrawer.js';
 import { GameDetailView } from '../features/catalog/GameDetailView.js';
 import { findGameById } from '../features/catalog/catalogViewState.js';
+import { LocalGameCta } from '../features/local-games/LocalGameCta.js';
+import { LocalGameHost } from '../features/local-games/LocalGameHost.js';
+import { isSupportedLocalGameSlug } from '../features/local-games/localGameRegistry.js';
 import { TavernScene } from '../features/tavern/TavernScene.js';
 import { useIsGameActive } from '../features/pwa/activeGameRegistry.js';
 import {
@@ -66,6 +71,11 @@ export function AppShell({
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [restoreFocusGameId, setRestoreFocusGameId] = useState<string | null>(null);
+  const [activeLocalGame, setActiveLocalGame] = useState<{
+    game: GameEntry;
+    slug: SupportedLocalGameSlug;
+    initialDifficulty: DifficultyLevel;
+  } | null>(null);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [viewportMetrics, setViewportMetrics] = useState<{
     vvHeight: number;
@@ -571,6 +581,22 @@ export function AppShell({
                         setSelectedGameId(null);
                       }}
                       onNavigateRoom={handleNavigateRoomFromDetail}
+                      {...(isSupportedLocalGameSlug(selectedGame.slug)
+                        ? {
+                            renderCta: ({ game, selectedLevel }) => (
+                              <LocalGameCta
+                                onLaunch={() => {
+                                  if (!isSupportedLocalGameSlug(game.slug)) return;
+                                  setActiveLocalGame({
+                                    game,
+                                    slug: game.slug,
+                                    initialDifficulty: selectedLevel,
+                                  });
+                                }}
+                              />
+                            ),
+                          }
+                        : {})}
                     />
                   ) : (
                     <CatalogDrawer
@@ -640,6 +666,15 @@ export function AppShell({
               </div>
             </section>
           </div>
+        ) : null}
+
+        {activeLocalGame ? (
+          <LocalGameHost
+            game={activeLocalGame.game}
+            slug={activeLocalGame.slug}
+            initialDifficulty={activeLocalGame.initialDifficulty}
+            onExit={() => setActiveLocalGame(null)}
+          />
         ) : null}
       </div>
     </div>

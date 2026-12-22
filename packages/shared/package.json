@@ -40,6 +40,10 @@
     "./session-client": {
       "types": "./dist/contracts/session-client.d.ts",
       "import": "./dist/contracts/session-client.js"
+    },
+    "./games": {
+      "types": "./dist/games/index.d.ts",
+      "import": "./dist/games/index.js"
     }
   },
   "scripts": {
