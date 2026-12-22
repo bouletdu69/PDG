@@ -119,6 +119,7 @@ export function KinitoView({
   };
 
   const handleRestart = () => {
+    if (state.phase !== 'finished') return;
     setSelectedBluffScore(null);
     setHasPeekedCurrentRoll(false);
     onRestart?.();
@@ -294,7 +295,7 @@ export function KinitoView({
             <span>Annoncer mon vrai lancer</span>
           </button>
           {!hasPeekedCurrentRoll ? (
-            <p className="text-center text-[13px] font-medium text-ink-muted">
+            <p className="text-center text-[14px] font-medium text-ink-muted">
               Maintiens le gobelet pour voir tes dés avant d’annoncer ton vrai lancer.
             </p>
           ) : null}

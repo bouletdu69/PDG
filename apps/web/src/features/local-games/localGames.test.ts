@@ -2,7 +2,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CATALOG_GAMES } from '@cdi/shared/catalog';
-import { createKinitoState, rollKinitoCup } from '@cdi/shared/games';
+import {
+  createFinitoState,
+  createKinitoState,
+  rollFinitoTurn,
+  rollKinitoCup,
+} from '@cdi/shared/games';
 import { createSafeStorage, type KeyValueStorage } from '../../lib/storage.js';
 import { readTelemetryBuffer } from '../../lib/telemetry.js';
 import { GameDetailView } from '../catalog/GameDetailView.js';
@@ -146,6 +151,7 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02, 03, 04)', () => {
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain('Gobelet fermé');
     expect(html).toContain('Maintiens le gobelet pour voir tes dés');
+    expect(html).toContain('text-center text-[14px] font-medium text-ink-muted');
     expect(html).toContain('disabled=""');
     expect(html).not.toContain('Paire de 6');
     expect(html).not.toContain('Dé face 6');
@@ -194,5 +200,33 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02, 03, 04)', () => {
     expect(html).toContain('Joueur 1');
     expect(html).toContain('Hiérarchie Kinito');
     expect(html).toContain('bg-surface-felt');
+  });
+
+  it('shows deciding duel scores (not pre-duel tie) in FinitoView round_over after a tie-breaker duel', () => {
+    const seq = (...values: number[]) => {
+      let i = 0;
+      return () => values[i++] ?? 0;
+    };
+    let s = createFinitoState({ playerCount: 2, difficulty: 'souka' });
+    // Round 1 tie: P1 rolls 51 (0.7 -> 5, 0.0 -> 1), P2 rolls 51 -> triggers duel.
+    s = rollFinitoTurn(s, seq(0.7, 0.0));
+    s = rollFinitoTurn(s, seq(0.7, 0.0));
+    expect(s.phase).toBe('duel');
+    // Duel: P1 rolls 62 (0.9 -> 6, 0.2 -> 2), P2 rolls 32 (0.4 -> 3, 0.2 -> 2) -> P2 loses.
+    s = rollFinitoTurn(s, seq(0.9, 0.2));
+    s = rollFinitoTurn(s, seq(0.4, 0.2));
+    expect(s.phase).toBe('round_over');
+
+    const html = renderToStaticMarkup(
+      createElement(FinitoView, {
+        initialDifficulty: 'souka',
+        initialState: s,
+        onRequestExit: () => {},
+      }),
+    );
+    expect(html).toContain('Scores du duel');
+    expect(html).toContain('>62');
+    expect(html).toContain('>32');
+    expect(html).not.toContain('Scores de la manche');
   });
 });

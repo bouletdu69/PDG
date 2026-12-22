@@ -21,6 +21,7 @@ import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface FinitoViewProps {
   initialDifficulty: DifficultyLevel;
+  initialState?: FinitoState;
   onFinishSummary?: (summary: Omit<LocalGameFinishSummary, 'gameSlug' | 'duration_s'>) => void;
   onRestart?: () => void;
   onRequestExit: () => void;
@@ -42,12 +43,13 @@ const LEVEL_LABELS: Readonly<Record<FinitoDifficulty, string>> = {
 
 export function FinitoView({
   initialDifficulty,
+  initialState,
   onFinishSummary,
   onRestart,
   onRequestExit,
 }: FinitoViewProps) {
-  const [state, setState] = useState<FinitoState>(() =>
-    createFinitoState({ playerCount: 3, difficulty: initialDifficulty }),
+  const [state, setState] = useState<FinitoState>(
+    () => initialState ?? createFinitoState({ playerCount: 3, difficulty: initialDifficulty }),
   );
 
   const currentPlayerIndex = getFinitoCurrentPlayerIndex(state);
@@ -57,7 +59,8 @@ export function FinitoView({
     state.phase === 'rolling' && Object.keys(state.roundRolls).length === 0;
   const isDuelContext =
     state.phase === 'duel' ||
-    (state.phase === 'kinito_distribution' && state.returnPhaseAfterKinito === 'duel');
+    ((state.phase === 'kinito_distribution' || state.phase === 'round_over') &&
+      state.returnPhaseAfterKinito === 'duel');
   const activeRollMap = isDuelContext ? state.duelRolls : state.roundRolls;
   const activeParticipants = isDuelContext ? state.duelParticipants : state.turnQueue;
 
@@ -73,6 +76,7 @@ export function FinitoView({
   };
 
   const handleRestart = () => {
+    if (state.phase !== 'finished') return;
     onRestart?.();
     setState(createFinitoState({ playerCount: state.playerCount, difficulty: state.difficulty }));
   };
@@ -287,7 +291,11 @@ export function FinitoView({
       {/* Active round scores */}
       <div className="cel-outline-sm flex flex-col gap-1.5 rounded-[14px] bg-surface-slate p-3">
         <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-ink-muted uppercase">
-          {isDuelContext ? 'Participants au duel' : 'Scores de la manche'}
+          {isDuelContext
+            ? state.phase === 'round_over'
+              ? 'Scores du duel'
+              : 'Participants au duel'
+            : 'Scores de la manche'}
         </p>
         <div className="grid grid-cols-2 gap-2">
           {activeParticipants.map((playerIndex) => {

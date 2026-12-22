@@ -113,6 +113,7 @@ export function PrechoView({
   };
 
   const handleRestart = () => {
+    if (state.phase !== 'finished') return;
     onRestart?.();
     setState(createPrechoState({ playerCount: state.playerCount, difficulty: state.difficulty }));
   };
@@ -127,7 +128,8 @@ export function PrechoView({
           </h2>
           <p className="font-mono text-[13px] font-bold text-ink-light tabular-nums">
             {state.turnNumber} lancer{state.turnNumber > 1 ? 's' : ''} · {state.totalSipsGiven}{' '}
-            données · {state.totalSipsDrunk} bues
+            donnée{state.totalSipsGiven > 1 ? 's' : ''} · {state.totalSipsDrunk} bue
+            {state.totalSipsDrunk > 1 ? 's' : ''}
           </p>
         </div>
 
@@ -290,7 +292,8 @@ export function PrechoView({
           <div className="flex items-center justify-between">
             <p className="font-mono text-[12px] font-bold text-ink-muted uppercase">Historique</p>
             <p className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
-              {state.totalSipsGiven} don. · {state.totalSipsDrunk} bues
+              {state.totalSipsGiven} don. · {state.totalSipsDrunk} bue
+              {state.totalSipsDrunk > 1 ? 's' : ''}
             </p>
           </div>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -304,9 +307,9 @@ export function PrechoView({
                 </span>
                 <span className="text-primary-amber">
                   {entry.kind === 'give'
-                    ? `+${entry.sips} données`
+                    ? `+${entry.sips} donnée${entry.sips > 1 ? 's' : ''}`
                     : entry.kind === 'drink'
-                      ? `${entry.sips} bues`
+                      ? `${entry.sips} bue${entry.sips > 1 ? 's' : ''}`
                       : entry.kind === 'become_precho'
                         ? 'Devient Précho'
                         : entry.kind === 'exit_precho'

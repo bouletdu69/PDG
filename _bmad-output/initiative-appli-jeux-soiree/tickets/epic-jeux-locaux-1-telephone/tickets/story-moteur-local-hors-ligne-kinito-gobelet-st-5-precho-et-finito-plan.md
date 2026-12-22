@@ -12,7 +12,7 @@ review: quick
 review_source: pinned
 lenses_ran: ['quick']
 review_loop_iteration: 0
-followup_review_recommended: true
+followup_review_recommended: false
 context:
   - '_bmad-output/ux-system-appli-jeux-soiree/DESIGN.md'
   - '_bmad-output/ux-system-appli-jeux-soiree/EXPERIENCE.md'
@@ -127,6 +127,14 @@ deferred:
   - `[medium]` `[patch]` « Rejouer » ne réinitialisait pas `startedAtRef` ni `game_launch` dans `LocalGameHost.tsx` — callback `onRestart={handleRestartMatch}` branché sur les 3 vues pour remettre `finishedRef`, `startedAtRef` et enregistrer un nouveau `game_launch` (`mode: 'jouable_local'`).
   - `[low]` `[defer]` « Retour à la fiche » en phase `finished` appelle `onExit` directement au lieu d'une sortie dédiée sur `GameShell` — différé dans `deferred` (le nettoyage différé existant de `GameShell.tsx:110-122` restaure déjà la même route proprement et `E01` reste inchangé).
 
+### 2026-12-22 — Review pass (quick, followup)
+- verdicts: 4 findings — high 0, medium 2, low 2, false 0, maybe-false 0
+- findings:
+  - `[medium]` `[patch]` Tableau de scores post-duel incohérent dans `apps/web/src/features/local-games/FinitoView.tsx:58-62,288-315` — après résolution d'un duel en `round_over`, `isDuelContext` valait `false` et associait `turnQueue` (duélistes) aux anciens lancers `roundRolls` (égalité pré-duel). Corrigé en incluant `state.phase === 'round_over' && state.returnPhaseAfterKinito === 'duel'`, titre « Scores du duel », prop `initialState?: FinitoState` et test SSR de non-régression.
+  - `[medium]` `[patch]` Garde double-tap absente sur « Rejouer » (`KinitoView.tsx:121-126`, `PrechoView.tsx:115-118`, `FinitoView.tsx:75-78`, `LocalGameHost.tsx:60-65`) pouvant émettre deux `game_launch` (`OKR-1`/`OKR-2`) avant re-rendu — gardes `if (state.phase !== 'finished') return;` ajoutées dans les 3 vues + garde synchrone `if (!finishedRef.current) return;` dans `LocalGameHost.handleRestartMatch`.
+  - `[low]` `[patch]` Texte d'aide `hasPeekedCurrentRoll` en `text-[13px]` (`DM Sans`) dans `apps/web/src/features/local-games/KinitoView.tsx:297` sous le minimum `14px` de `DESIGN.md` — passé en `text-[14px]` avec assertion dans `localGames.test.ts`.
+  - `[low]` `[patch]` Pluriels codés en dur `données` / `bues` dans `apps/web/src/features/local-games/PrechoView.tsx:128-131,293,306-309` (ex. `+1 données`, `1 bues`, `0 données`) — accord singulier/pluriel corrigé (`> 1`).
+
 ## Design Notes
 
 - **Hiérarchie Kinito partagée (`dice.ts`) :** `normalizeKinitoScore(d1, d2) = Math.max(d1, d2) * 10 + Math.min(d1, d2)`. Ordre croissant strict : `31, 32, 41, 42, 43, 51, 52, 53, 54, 61, 62, 63, 64` (rang `0..12`), paires `11, 22, 33, 44, 55, 66` (rang `13..18`), Kinito `21` et `65` (rang `19`, égalité au sommet). Gorgées Kinito : normal `1`, paire `die`, Kinito `cul_sec`.
@@ -173,19 +181,17 @@ Implémentation complète de `ticket 3.1` : moteurs purs déterministes client-s
 - `apps/web/src/features/local-games/localGames.test.ts` — 8 tests `Vitest` (registre, CTA, préservation *Le 99* et `3.2`, télémétrie `OKR-1`, SSR `HoldToReveal` fermé `secret_roll`).
 
 ### Review Findings Breakdown
-- Patched: 8 (`high`: 0, `medium`: 5, `low`: 3) — voir `## Review Triage Log`.
-- Deferred: 1 (`low`: sortie `finished` sans confirmation via `GameShell` dédié, comportement actuel sain via nettoyage `E01`).
-- Rejected: 0.
+- Passe initiale (`quick`) — Patched: 8 (`high`: 0, `medium`: 5, `low`: 3), Deferred: 1 (`low`), Rejected: 0.
+- Passe de suivi (`quick`, `followup_pass: true`) — Patched: 4 (`high`: 0, `medium`: 2, `low`: 2), Deferred: 0, Rejected: 0.
 
 ### Follow-up Review Recommendation
-- `followup_review_recommended: true` (5 entrées `medium` patchées lors de la 1re passe).
-- Risque non revu par un second agent après patch : interactions complètes post-patch de `hasPeekedCurrentRoll` (`KinitoView`), contexte duel pendant `kinito_distribution` (`FinitoView`), et cycle `onRestart` / `finishedRef` (`LocalGameHost`).
+- `followup_review_recommended: false` (passe de suivi : `high`: 0, `medium`: 2, `low`: 2 — convergence atteinte sans finding `high`).
 
 ### Verification
-- `pnpm build` : OK (`@cdi/shared`, `@cdi/server`, `@cdi/web`, PWA precache 25 entries, `795.22 KiB`).
+- `pnpm build` : OK (`@cdi/shared`, `@cdi/server`, `@cdi/web`, PWA precache 25 entries, `795.50 KiB`).
 - `pnpm typecheck` : OK (0 erreur sur les 3 paquets).
-- `pnpm test` : OK — `@cdi/shared` 47/47, `@cdi/server` 25/25, `@cdi/web` 51/51 (total **123/123**).
-- Vérification bundle + live Fastify (`127.0.0.1`, port éphémère) : `GET /` `200`, `index-mqSxPXJQ.js` `200`, présence des 3 jeux locaux, `HoldToReveal` et garde `hasPeekedCurrentRoll`, zéro `zod` / `node:fs` / CDN.
+- `pnpm test` : OK — `@cdi/shared` 47/47, `@cdi/server` 25/25, `@cdi/web` 52/52 (total **124/124**).
+- Vérification bundle + live Fastify (`127.0.0.1`, port éphémère) : effectuée en 1re passe (`GET /` `200`, `index-*.js` sans `zod` / `node:fs` / CDN) ; non relancée sur la passe de suivi (aucune dépendance modifiée).
 
 ### Residual Risks
 - Vérification interactive tactile sur vrai mobile portrait (appui maintenu `HoldToReveal` + ergonomie pouce) recommandée lors de la soirée test (`3.2`).

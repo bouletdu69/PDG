@@ -58,6 +58,7 @@ export function LocalGameHost({
   }, [game]);
 
   const handleRestartMatch = () => {
+    if (!finishedRef.current) return;
     finishedRef.current = false;
     startedAtRef.current = Date.now();
     recordLocalGameLaunch(game);
