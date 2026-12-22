@@ -41,6 +41,14 @@
       "types": "./dist/contracts/session-client.d.ts",
       "import": "./dist/contracts/session-client.js"
     },
+    "./feedback": {
+      "types": "./dist/contracts/feedback.d.ts",
+      "import": "./dist/contracts/feedback.js"
+    },
+    "./feedback-client": {
+      "types": "./dist/contracts/feedback-client.d.ts",
+      "import": "./dist/contracts/feedback-client.js"
+    },
     "./games": {
       "types": "./dist/games/index.d.ts",
       "import": "./dist/games/index.js"

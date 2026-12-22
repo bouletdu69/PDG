@@ -1,4 +1,5 @@
 import { createApiError } from '@cdi/shared';
+import { createFeedbackSchema, feedbackIdSchema } from '@cdi/shared/feedback';
 import {
   favoriteGameSlugSchema,
   sanitizeReturnTo,
@@ -554,6 +555,153 @@ export async function registerAuthProfilesRoutes(
         return reply
           .code(500)
           .send(createApiError('PROFILE_ERROR', "Impossible d'enregistrer la partie."));
+      }
+    },
+  );
+
+  const FEEDBACK_POST_WINDOW_MS = 10 * 60 * 1000;
+  const FEEDBACK_POST_MAX_PER_USER = 10;
+  const FEEDBACK_POST_MAX_TRACKED_USERS = 1000;
+  const feedbackPostHistory = new Map<string, number[]>();
+
+  function consumeFeedbackPostQuota(userId: string): boolean {
+    const now = Date.now();
+    const cutoff = now - FEEDBACK_POST_WINDOW_MS;
+    if (!feedbackPostHistory.has(userId) && feedbackPostHistory.size >= FEEDBACK_POST_MAX_TRACKED_USERS) {
+      for (const [trackedId, timestamps] of feedbackPostHistory.entries()) {
+        const recent = timestamps.filter((ts) => ts > cutoff);
+        if (recent.length === 0) {
+          feedbackPostHistory.delete(trackedId);
+        } else {
+          feedbackPostHistory.set(trackedId, recent);
+        }
+      }
+      if (feedbackPostHistory.size >= FEEDBACK_POST_MAX_TRACKED_USERS) {
+        const oldestKey = feedbackPostHistory.keys().next().value;
+        if (oldestKey !== undefined) {
+          feedbackPostHistory.delete(oldestKey);
+        }
+      }
+    }
+    const recent = (feedbackPostHistory.get(userId) ?? []).filter((ts) => ts > cutoff);
+    if (recent.length >= FEEDBACK_POST_MAX_PER_USER) {
+      feedbackPostHistory.set(userId, recent);
+      return false;
+    }
+    recent.push(now);
+    feedbackPostHistory.set(userId, recent);
+    return true;
+  }
+
+  app.get(
+    '/api/feedback',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        const items = await controller.profileService.listFeedbackItems(user.id);
+        return reply.code(200).send({ items });
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('FEEDBACK_ERROR', 'Impossible de charger les retours.'));
+      }
+    },
+  );
+
+  app.post(
+    '/api/feedback',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        const parsed = createFeedbackSchema.safeParse(request.body);
+        if (!parsed.success) {
+          const message = parsed.error.issues[0]?.message ?? 'Données de retour invalides.';
+          return reply.code(400).send(createApiError('INVALID_FEEDBACK', message));
+        }
+        if (!consumeFeedbackPostQuota(user.id)) {
+          return reply
+            .code(429)
+            .send(
+              createApiError(
+                'FEEDBACK_RATE_LIMIT',
+                'Trop de messages envoyés. Réessaie dans quelques minutes.',
+              ),
+            );
+        }
+        const item = await controller.profileService.createFeedbackItem(user.id, parsed.data);
+        return reply.code(201).send({ item });
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('FEEDBACK_ERROR', "Impossible d'envoyer ton retour."));
+      }
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/feedback/:id',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        const parsedId = feedbackIdSchema.safeParse(request.params.id);
+        if (!parsedId.success) {
+          return reply
+            .code(400)
+            .send(createApiError('INVALID_FEEDBACK_ID', 'Identifiant de retour invalide.'));
+        }
+        const deleted = await controller.profileService.deleteFeedbackItem(user.id, parsedId.data);
+        if (!deleted) {
+          return reply
+            .code(404)
+            .send(createApiError('FEEDBACK_NOT_FOUND', 'Retour introuvable.'));
+        }
+        return reply.code(200).send({ deleted: true });
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('FEEDBACK_ERROR', 'Impossible de supprimer ce retour.'));
       }
     },
   );

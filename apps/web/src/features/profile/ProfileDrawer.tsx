@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   OAUTH_ERROR_MESSAGE,
   PROFILE_PSEUDO_MAX,
@@ -14,10 +14,12 @@ import {
   HelpCircleIcon,
   HistoryIcon,
   LogOutIcon,
+  MessageSquareIcon,
   ShieldIcon,
   TrashIcon,
   UserIcon,
 } from '../../components/Icons.js';
+import { FeedbackBoxView } from '../feedback/FeedbackBoxView.js';
 import { AvatarArtwork } from './AvatarArtwork.js';
 import { LegalPrivacyView } from './LegalPrivacyView.js';
 
@@ -67,7 +69,7 @@ export function ProfileDrawer({
   onContinueAsGuest,
   onOpenGuide,
 }: ProfileDrawerProps) {
-  const [view, setView] = useState<'main' | 'legal'>('main');
+  const [view, setView] = useState<'main' | 'legal' | 'feedback'>('main');
   const [pseudoDraft, setPseudoDraft] = useState(profile?.pseudo ?? '');
   const [avatarDraft, setAvatarDraft] = useState(profile?.avatarId ?? STATIC_AVATARS[0]!.id);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; message: string } | null>(null);
@@ -75,6 +77,15 @@ export function ProfileDrawer({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const feedbackBtnRef = useRef<HTMLButtonElement | null>(null);
+  const restoreFeedbackFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (view === 'main' && restoreFeedbackFocusRef.current) {
+      restoreFeedbackFocusRef.current = false;
+      feedbackBtnRef.current?.focus();
+    }
+  }, [view]);
 
   useEffect(() => {
     if (profile) {
@@ -83,8 +94,37 @@ export function ProfileDrawer({
     }
   }, [profile]);
 
+  const openFeedbackView = () => {
+    setFeedback(null);
+    setConfirmingDelete(false);
+    setView('feedback');
+  };
+
+  const openLegalView = () => {
+    setFeedback(null);
+    setConfirmingDelete(false);
+    setView('legal');
+  };
+
   if (view === 'legal') {
     return <LegalPrivacyView onBack={() => setView('main')} />;
+  }
+
+  if (view === 'feedback') {
+    return (
+      <FeedbackBoxView
+        profile={profile}
+        authLoading={authLoading}
+        isOnline={isOnline}
+        dbUnavailable={dbUnavailable}
+        googleEnabled={googleEnabled}
+        onStartGoogleAuth={onStartGoogleAuth}
+        onBack={() => {
+          restoreFeedbackFocusRef.current = true;
+          setView('main');
+        }}
+      />
+    );
   }
 
   const handleSave = async (event: React.FormEvent) => {
@@ -240,6 +280,16 @@ export function ProfileDrawer({
           Continuer en Invité
         </button>
 
+        <button
+          ref={feedbackBtnRef}
+          type="button"
+          onClick={openFeedbackView}
+          className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+        >
+          <MessageSquareIcon size={16} />
+          <span>Boîte à idées &amp; bugs</span>
+        </button>
+
         {onOpenGuide ? (
           <button
             type="button"
@@ -253,7 +303,7 @@ export function ProfileDrawer({
 
         <button
           type="button"
-          onClick={() => setView('legal')}
+          onClick={openLegalView}
           className="cel-outline-sm cel-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
         >
           <FileTextIcon size={16} />
@@ -432,6 +482,16 @@ export function ProfileDrawer({
           <span>{isSigningOut ? 'Déconnexion...' : 'Se déconnecter'}</span>
         </button>
 
+        <button
+          ref={feedbackBtnRef}
+          type="button"
+          onClick={openFeedbackView}
+          className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+        >
+          <MessageSquareIcon size={16} />
+          <span>Boîte à idées &amp; bugs</span>
+        </button>
+
         {onOpenGuide ? (
           <button
             type="button"
@@ -445,7 +505,7 @@ export function ProfileDrawer({
 
         <button
           type="button"
-          onClick={() => setView('legal')}
+          onClick={openLegalView}
           className="cel-outline-sm cel-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
         >
           <FileTextIcon size={16} />
@@ -465,7 +525,8 @@ export function ProfileDrawer({
         ) : (
           <div className="cel-outline-sm flex flex-col gap-2 rounded-[12px] bg-surface-night p-3">
             <p className="text-[14px] font-semibold text-ink-light">
-              Supprimer définitivement ton compte, ton profil, tes favoris et ton historique ?
+              Supprimer définitivement ton compte, ton profil, tes favoris, ton historique et tes
+              retours de la boîte à idées ?
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button

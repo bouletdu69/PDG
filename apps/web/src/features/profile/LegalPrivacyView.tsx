@@ -44,8 +44,9 @@ export function LegalPrivacyView({ onBack }: LegalPrivacyViewProps) {
           <p className="text-[14px] font-medium leading-[1.45] text-ink-muted">
             Aucun compte n&apos;est obligatoire pour jouer. En cas de connexion volontaire avec
             Google, seules les données nécessaires au fonctionnement sont conservées : identifiant
-            technique, adresse e-mail, pseudo choisi, avatar statique sélectionné, favoris et
-            historique de parties terminées.
+            technique, adresse e-mail, pseudo choisi, avatar statique sélectionné, favoris,
+            historique de parties terminées et retours envoyés dans la boîte à idées &amp; bugs
+            (visibles par les autres joueurs connectés sans ton adresse e-mail).
           </p>
         </section>
 
