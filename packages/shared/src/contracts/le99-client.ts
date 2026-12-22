@@ -46,12 +46,15 @@ export const LE99_DIFFICULTIES = ['souka', 'india', 'nico'] as const;
 export const LE99_CLIENT_EVENTS = {
   CREATE_ROOM: 'room:create',
   JOIN_ROOM: 'room:join',
+  RECONNECT: 'room:reconnect',
   LEAVE_ROOM: 'room:leave',
   START_GAME: 'room:start',
   RESTART_GAME: 'room:restart',
   SET_DIFFICULTY: 'room:set_difficulty',
   PLAY_CARD: 'le99:play_card',
   CONTEST_SCORE: 'le99:contest_score',
+  HOST_SKIP: 'room:host_skip',
+  HOST_KICK: 'room:host_kick',
 } as const;
 
 export const LE99_SERVER_EVENTS = {
@@ -61,6 +64,9 @@ export const LE99_SERVER_EVENTS = {
   EXPIRY_WARNING: 'room:expiry_warning',
   ROOM_EXPIRED: 'room:expired',
   ROOM_ERROR: 'room:error',
+  PLAYER_RECONNECTED: 'room:player_reconnected',
+  HOST_TRANSFERRED: 'room:host_transferred',
+  SESSION_EVICTED: 'room:session_evicted',
 } as const;
 
 export const LE99_ERROR_CODES = {
@@ -83,6 +89,8 @@ export const LE99_ERROR_CODES = {
   JACK_CHOICE_REQUIRED: 'JACK_CHOICE_REQUIRED',
   DUPLICATE_ACTION: 'DUPLICATE_ACTION',
   STALE_TURN: 'STALE_TURN',
+  HOST_RESCUE_NOT_READY: 'HOST_RESCUE_NOT_READY',
+  TRANSPORT_ERROR: 'TRANSPORT_ERROR',
   UNAUTHORIZED: 'UNAUTHORIZED',
 } as const;
 
@@ -105,6 +113,10 @@ export interface Le99PublicPlayer {
   readonly isConnected: boolean;
   readonly handCount: number;
   readonly isAuthenticated: boolean;
+  readonly disconnectedAt: string | null;
+  readonly graceExpiresAt: string | null;
+  readonly hostRescueReady: boolean;
+  readonly hostRescueAt: string | null;
 }
 
 /**
@@ -174,6 +186,39 @@ export interface Le99SessionData {
   readonly state: Le99PublicRoomState;
 }
 
+export interface Le99ReconnectSessionData extends Le99SessionData {
+  readonly hand: Le99HandPayload | null;
+  readonly reconnect_ms: number;
+}
+
+export interface Le99PlayerReconnectedPayload {
+  readonly roomCode: string;
+  readonly playerId: string;
+  readonly pseudo: string;
+  readonly reconnect_ms: number;
+  readonly timestamp: string;
+}
+
+export type Le99HostTransferReason = 'leave' | 'disconnect_timeout';
+
+export interface Le99HostTransferredPayload {
+  readonly roomCode: string;
+  readonly previousHostPlayerId: string | null;
+  readonly previousHostPseudo: string | null;
+  readonly newHostPlayerId: string;
+  readonly newHostPseudo: string;
+  readonly reason: Le99HostTransferReason;
+  readonly timestamp: string;
+}
+
+export type Le99SessionEvictedReason = 'multi_tab' | 'kicked' | 'grace_expired';
+
+export interface Le99SessionEvictedPayload {
+  readonly roomCode: string;
+  readonly reason: Le99SessionEvictedReason;
+  readonly message: string;
+}
+
 export type Le99Ack<T> =
   | { readonly ok: true; readonly data: T }
   | { readonly ok: false; readonly error: { readonly code: Le99ErrorCode; readonly message: string } };
@@ -223,6 +268,27 @@ export interface Le99PlayCardRequest {
 export interface Le99ContestScoreRequest {
   readonly protocolVersion: number;
   readonly roomCode: string;
+  readonly actionId: string;
+}
+
+export interface Le99ReconnectRequest {
+  readonly protocolVersion: number;
+  readonly roomCode: string;
+  readonly reconnectToken: string;
+}
+
+export interface Le99HostSkipRequest {
+  readonly protocolVersion: number;
+  readonly roomCode: string;
+  readonly targetPlayerId: string;
+  readonly turnId: number;
+  readonly actionId: string;
+}
+
+export interface Le99HostKickRequest {
+  readonly protocolVersion: number;
+  readonly roomCode: string;
+  readonly targetPlayerId: string;
   readonly actionId: string;
 }
 

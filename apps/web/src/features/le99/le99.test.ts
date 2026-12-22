@@ -12,7 +12,17 @@ import {
   readRoomToken,
   saveRoomToken,
 } from './roomStorage.js';
-import { createActionId, mapTerminalError, TERMINAL_ERROR_CODES } from './roomStore.js';
+import {
+  createActionId,
+  createInitialLe99ViewState,
+  formatReconnectSeconds,
+  getHostRescueTargets,
+  mapTerminalError,
+  shouldClearRoomTokenOnFinished,
+  ST4_COPY,
+  TERMINAL_ERROR_CODES,
+} from './roomStore.js';
+import type { Le99PublicRoomState } from '@cdi/shared/le99-client';
 
 function createMemoryKv(): KeyValueStorage {
   const map = new Map<string, string>();
@@ -136,5 +146,104 @@ describe('roomStore & le99-client validators', () => {
     const a2 = createActionId('play');
     expect(a1).not.toBe(a2);
     expect(a1).toMatch(/^[a-zA-Z0-9._:-]+$/);
+  });
+
+  it('covers ST-4 microcopy, SESSION_EXPIRED, rescue targets, and finish token purge rules', () => {
+    expect(TERMINAL_ERROR_CODES.has('SESSION_EXPIRED')).toBe(true);
+    expect(mapTerminalError('SESSION_EXPIRED', '').title).toBe('Session expirée');
+
+    const init = createInitialLe99ViewState('Sam');
+    expect(init.connectionStatus).toBe('connected');
+    expect(init.showManualRetry).toBe(false);
+    expect(init.statusToast).toBeNull();
+    expect(init.hostTransferNotice).toBeNull();
+
+    expect(ST4_COPY.selfReconnecting).toBe(
+      'Connexion perdue — Reconnexion en cours… Ta main reste au chaud.',
+    );
+    expect(ST4_COPY.retryNow).toBe('Réessayer maintenant');
+    expect(ST4_COPY.playerReconnecting('Sam')).toBe(
+      'Sam se reconnecte… Sa main reste au chaud.',
+    );
+    expect(ST4_COPY.skipTurn).toBe('Passer son tour');
+    expect(ST4_COPY.kickPlayer).toBe('Retirer du salon');
+    expect(formatReconnectSeconds(2400)).toBe('2,4');
+
+    const makeState = (overrides: Partial<Le99PublicRoomState>): Le99PublicRoomState => ({
+      protocolVersion: 1,
+      roomCode: 'K9PX',
+      gameSlug: 'le-99',
+      phase: 'playing',
+      difficulty: 'india',
+      players: [
+        {
+          playerId: 'host',
+          pseudo: 'Chloe',
+          avatarId: 'cat-tavern',
+          isHost: true,
+          isConnected: true,
+          handCount: 4,
+          isAuthenticated: false,
+          disconnectedAt: null,
+          graceExpiresAt: null,
+          hostRescueReady: false,
+          hostRescueAt: null,
+        },
+        {
+          playerId: 'p2',
+          pseudo: 'Sam',
+          avatarId: 'cat-tavern',
+          isHost: false,
+          isConnected: false,
+          handCount: 4,
+          isAuthenticated: false,
+          disconnectedAt: '2026-12-22T00:00:00.000Z',
+          graceExpiresAt: '2026-12-22T00:02:00.000Z',
+          hostRescueReady: true,
+          hostRescueAt: '2026-12-22T00:00:25.000Z',
+        },
+      ],
+      minPlayers: 2,
+      maxPlayers: 10,
+      playerOrder: ['host', 'p2'],
+      currentTurnPlayerId: 'p2',
+      turnId: 2,
+      direction: 1,
+      deckCount: 44,
+      discardCount: 1,
+      topDiscard: null,
+      lastMove: null,
+      winnerPlayerId: null,
+      hostPlayerId: 'host',
+      roundNumber: 1,
+      startedAt: '2026-12-22T00:00:00.000Z',
+      finishedAt: null,
+      expiresAt: '2026-12-22T02:00:00.000Z',
+      ...overrides,
+    });
+
+    const playing = makeState({});
+    expect(getHostRescueTargets(playing, 'host').map((p) => p.playerId)).toEqual(['p2']);
+    expect(getHostRescueTargets(playing, 'p2')).toEqual([]);
+    expect(shouldClearRoomTokenOnFinished(playing)).toBe(false);
+
+    // Fin de manche avec 2 connectés -> revanche possible, token conservé
+    const finishedRematch = makeState({
+      phase: 'finished',
+      players: playing.players.map((p) => ({ ...p, isConnected: true, hostRescueReady: false })),
+    });
+    expect(shouldClearRoomTokenOnFinished(finishedRematch)).toBe(false);
+
+    // Fin de manche avec 2 joueurs restants dont 1 déconnecté transitoirement -> token conservé
+    const finishedTransient = makeState({ phase: 'finished' });
+    expect(shouldClearRoomTokenOnFinished(finishedTransient)).toBe(false);
+
+    // Fin de manche avec < 2 joueurs restants -> aucune revanche possible, token purgé
+    const finishedNoRematch = makeState({
+      phase: 'finished',
+      players: [playing.players[0]!],
+      playerOrder: ['host'],
+    });
+    expect(shouldClearRoomTokenOnFinished(finishedNoRematch)).toBe(true);
   });
 });

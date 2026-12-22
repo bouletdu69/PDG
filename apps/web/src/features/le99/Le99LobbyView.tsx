@@ -4,15 +4,28 @@ import {
   type Le99Difficulty,
   type Le99PublicRoomState,
 } from '@cdi/shared/le99-client';
-import { ArrowLeftIcon, CrownIcon, PlayIcon, UsersIcon } from '../../components/Icons.js';
+import {
+  ArrowLeftIcon,
+  CrownIcon,
+  PlayIcon,
+  RefreshIcon,
+  UsersIcon,
+  WifiOffIcon,
+} from '../../components/Icons.js';
 import { AvatarArtwork } from '../profile/AvatarArtwork.js';
 import { QrCodeCard } from './QrCodeCard.js';
+import { ST4_COPY, type Le99ConnectionStatus } from './roomStore.js';
 
 interface Le99LobbyViewProps {
   roomState: Le99PublicRoomState;
   currentPlayerId: string;
   inlineError: string | null;
+  connectionStatus: Le99ConnectionStatus;
+  showManualRetry: boolean;
+  statusToast: string | null;
+  hostTransferNotice: string | null;
   busy: boolean;
+  onRetryReconnect: () => void;
   onChangeDifficulty: (difficulty: Le99Difficulty) => void;
   onStartGame: () => void;
   onLeave: () => void;
@@ -28,14 +41,20 @@ export function Le99LobbyView({
   roomState,
   currentPlayerId,
   inlineError,
+  connectionStatus,
+  showManualRetry,
+  statusToast,
+  hostTransferNotice,
   busy,
+  onRetryReconnect,
   onChangeDifficulty,
   onStartGame,
   onLeave,
 }: Le99LobbyViewProps) {
   const isHost = roomState.hostPlayerId === currentPlayerId;
+  const isConnectionLost = connectionStatus !== 'connected';
   const connectedCount = roomState.players.filter((p) => p.isConnected).length;
-  const canStart = isHost && connectedCount >= roomState.minPlayers && !busy;
+  const canStart = isHost && connectedCount >= roomState.minPlayers && !busy && !isConnectionLost;
   const shareUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/room/${roomState.roomCode}`
@@ -65,6 +84,52 @@ export function Le99LobbyView({
         </span>
       </div>
 
+      {isConnectionLost ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="cel-outline-sm flex flex-col gap-2.5 rounded-[12px] bg-surface-slate-hi px-3 py-2.5 text-ink-light"
+        >
+          <div className="flex items-center gap-2.5">
+            <span className="h-3 w-3 shrink-0 rounded-full border-2 border-ink-outline bg-diff-india" aria-hidden="true" />
+            <WifiOffIcon size={16} className="shrink-0 text-diff-india" />
+            <span className="text-[14px] font-semibold leading-[1.35]">
+              {ST4_COPY.selfReconnecting}
+            </span>
+          </div>
+          {showManualRetry ? (
+            <button
+              type="button"
+              onClick={onRetryReconnect}
+              className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary-amber px-3 font-display text-[14px] font-black text-ink-on-amber uppercase"
+            >
+              <RefreshIcon size={16} />
+              <span>{ST4_COPY.retryNow}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : statusToast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="cel-outline-sm flex items-center gap-2.5 rounded-[12px] bg-diff-souka px-3 py-2 text-white"
+        >
+          <span className="h-3 w-3 shrink-0 rounded-full border-2 border-ink-outline bg-white" aria-hidden="true" />
+          <span className="text-[14px] font-bold leading-[1.3]">{statusToast}</span>
+        </div>
+      ) : null}
+
+      {hostTransferNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="cel-outline-sm flex items-center gap-2 rounded-[12px] bg-surface-slate-hi px-3 py-2 text-ink-light"
+        >
+          <CrownIcon size={16} className="shrink-0 text-primary-amber" />
+          <span className="text-[14px] font-semibold leading-[1.3]">{hostTransferNotice}</span>
+        </div>
+      ) : null}
+
       <QrCodeCard roomCode={roomState.roomCode} shareUrl={shareUrl} />
 
       {/* Difficulty selector */}
@@ -83,7 +148,7 @@ export function Le99LobbyView({
               <button
                 key={level}
                 type="button"
-                disabled={!isHost || busy}
+                disabled={!isHost || busy || isConnectionLost}
                 aria-pressed={active}
                 onClick={() => onChangeDifficulty(level)}
                 className={`cel-press inline-flex min-h-[48px] items-center justify-center rounded-[12px] border-[2.5px] px-2 font-display text-[14px] font-black tracking-[0.02em] uppercase shadow-[0_3px_0_#0e0b14] disabled:cursor-default ${
@@ -122,8 +187,8 @@ export function Le99LobbyView({
 
               <div className="flex shrink-0 items-center gap-1.5">
                 {!player.isConnected ? (
-                  <span className="rounded-[8px] border-2 border-ink-outline bg-diff-nico px-2 py-0.5 font-mono text-[12px] font-bold text-white uppercase">
-                    Déconnecté
+                  <span className="rounded-[8px] border-2 border-ink-outline bg-diff-india px-2 py-0.5 font-mono text-[12px] font-bold text-ink-on-amber uppercase">
+                    Reconnexion
                   </span>
                 ) : null}
                 {player.isHost ? (

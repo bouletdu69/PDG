@@ -7,11 +7,15 @@ import {
   type Le99ErrorEnvelope,
   type Le99ExpiryWarningPayload,
   type Le99HandPayload,
+  type Le99HostTransferredPayload,
   type Le99JackChoice,
+  type Le99PlayerReconnectedPayload,
   type Le99PublicRoomState,
+  type Le99ReconnectSessionData,
   type Le99RoomExpiredPayload,
   type Le99ScoreContestedPayload,
   type Le99SessionData,
+  type Le99SessionEvictedPayload,
 } from '@cdi/shared/le99-client';
 import { io, type Socket } from 'socket.io-client';
 
@@ -22,13 +26,17 @@ export interface Le99RoomClientHandlers {
   onExpiryWarning?: (payload: Le99ExpiryWarningPayload) => void;
   onRoomExpired?: (payload: Le99RoomExpiredPayload) => void;
   onRoomError?: (payload: Le99ErrorEnvelope) => void;
+  onPlayerReconnected?: (payload: Le99PlayerReconnectedPayload) => void;
+  onHostTransferred?: (payload: Le99HostTransferredPayload) => void;
+  onSessionEvicted?: (payload: Le99SessionEvictedPayload) => void;
   onConnectError?: () => void;
-  onDisconnect?: () => void;
+  onDisconnect?: (reason?: string) => void;
 }
 
 export interface Le99RoomClient {
   createRoom(pseudo: string, difficulty: Le99Difficulty): Promise<Le99Ack<Le99SessionData>>;
   joinRoom(roomCode: string, pseudo: string): Promise<Le99Ack<Le99SessionData>>;
+  reconnectRoom(roomCode: string, reconnectToken: string): Promise<Le99Ack<Le99ReconnectSessionData>>;
   leaveRoom(roomCode: string): Promise<Le99Ack<{ ok: true }>>;
   setDifficulty(roomCode: string, difficulty: Le99Difficulty): Promise<Le99Ack<{ ok: true }>>;
   startGame(roomCode: string): Promise<Le99Ack<{ ok: true }>>;
@@ -41,6 +49,18 @@ export interface Le99RoomClient {
     jackChoice?: Le99JackChoice;
   }): Promise<Le99Ack<{ ok: true }>>;
   contestScore(roomCode: string, actionId: string): Promise<Le99Ack<{ ok: true }>>;
+  hostSkip(input: {
+    roomCode: string;
+    targetPlayerId: string;
+    turnId: number;
+    actionId: string;
+  }): Promise<Le99Ack<{ ok: true }>>;
+  hostKick(input: {
+    roomCode: string;
+    targetPlayerId: string;
+    actionId: string;
+  }): Promise<Le99Ack<{ ok: true }>>;
+  isConnected(): boolean;
   disconnect(): void;
 }
 
@@ -64,7 +84,7 @@ function emitWithAck<T>(
       finish({
         ok: false,
         error: {
-          code: 'INVALID_PAYLOAD',
+          code: 'TRANSPORT_ERROR',
           message: 'Connexion temps réel impossible pour le moment.',
         },
       });
@@ -73,7 +93,7 @@ function emitWithAck<T>(
       finish({
         ok: false,
         error: {
-          code: 'INVALID_PAYLOAD',
+          code: 'TRANSPORT_ERROR',
           message: 'Connexion temps réel interrompue. Réessaie.',
         },
       });
@@ -82,7 +102,7 @@ function emitWithAck<T>(
       finish({
         ok: false,
         error: {
-          code: 'INVALID_PAYLOAD',
+          code: 'TRANSPORT_ERROR',
           message: 'Le serveur met trop de temps à répondre. Réessaie.',
         },
       });
@@ -124,11 +144,20 @@ export function createLe99RoomClient(handlers: Le99RoomClientHandlers = {}): Le9
   if (handlers.onRoomError) {
     socket.on(LE99_SERVER_EVENTS.ROOM_ERROR, handlers.onRoomError);
   }
+  if (handlers.onPlayerReconnected) {
+    socket.on(LE99_SERVER_EVENTS.PLAYER_RECONNECTED, handlers.onPlayerReconnected);
+  }
+  if (handlers.onHostTransferred) {
+    socket.on(LE99_SERVER_EVENTS.HOST_TRANSFERRED, handlers.onHostTransferred);
+  }
+  if (handlers.onSessionEvicted) {
+    socket.on(LE99_SERVER_EVENTS.SESSION_EVICTED, handlers.onSessionEvicted);
+  }
   if (handlers.onConnectError) {
     socket.on('connect_error', handlers.onConnectError);
   }
   if (handlers.onDisconnect) {
-    socket.on('disconnect', handlers.onDisconnect);
+    socket.on('disconnect', (reason: string) => handlers.onDisconnect?.(reason));
   }
 
   return {
@@ -144,11 +173,22 @@ export function createLe99RoomClient(handlers: Le99RoomClientHandlers = {}): Le9
         roomCode,
         pseudo,
       }),
-    leaveRoom: (roomCode) =>
-      emitWithAck<{ ok: true }>(socket, LE99_CLIENT_EVENTS.LEAVE_ROOM, {
+    reconnectRoom: (roomCode, reconnectToken) =>
+      emitWithAck<Le99ReconnectSessionData>(socket, LE99_CLIENT_EVENTS.RECONNECT, {
         protocolVersion: LE99_PROTOCOL_VERSION,
         roomCode,
+        reconnectToken,
       }),
+    leaveRoom: (roomCode) =>
+      emitWithAck<{ ok: true }>(
+        socket,
+        LE99_CLIENT_EVENTS.LEAVE_ROOM,
+        {
+          protocolVersion: LE99_PROTOCOL_VERSION,
+          roomCode,
+        },
+        1500,
+      ),
     setDifficulty: (roomCode, difficulty) =>
       emitWithAck<{ ok: true }>(socket, LE99_CLIENT_EVENTS.SET_DIFFICULTY, {
         protocolVersion: LE99_PROTOCOL_VERSION,
@@ -180,6 +220,22 @@ export function createLe99RoomClient(handlers: Le99RoomClientHandlers = {}): Le9
         roomCode,
         actionId,
       }),
+    hostSkip: ({ roomCode, targetPlayerId, turnId, actionId }) =>
+      emitWithAck<{ ok: true }>(socket, LE99_CLIENT_EVENTS.HOST_SKIP, {
+        protocolVersion: LE99_PROTOCOL_VERSION,
+        roomCode,
+        targetPlayerId,
+        turnId,
+        actionId,
+      }),
+    hostKick: ({ roomCode, targetPlayerId, actionId }) =>
+      emitWithAck<{ ok: true }>(socket, LE99_CLIENT_EVENTS.HOST_KICK, {
+        protocolVersion: LE99_PROTOCOL_VERSION,
+        roomCode,
+        targetPlayerId,
+        actionId,
+      }),
+    isConnected: () => socket.connected,
     disconnect: () => {
       socket.removeAllListeners();
       socket.disconnect();

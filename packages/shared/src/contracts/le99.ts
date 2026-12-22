@@ -107,3 +107,42 @@ export const le99ContestScorePayloadSchema = z
     actionId: le99ActionIdSchema,
   })
   .strict();
+
+export const le99ReconnectTokenSchema = z
+  .string()
+  .trim()
+  .min(16, 'Jeton de reconnexion invalide')
+  .max(128, 'Jeton de reconnexion trop long');
+
+export const le99PlayerIdSchema = z
+  .string()
+  .trim()
+  .min(1, 'Identifiant joueur requis')
+  .max(80, 'Identifiant joueur invalide');
+
+export const le99ReconnectPayloadSchema = z
+  .object({
+    protocolVersion: le99ProtocolVersionSchema,
+    roomCode: le99RoomCodeSchema,
+    reconnectToken: le99ReconnectTokenSchema,
+  })
+  .strict();
+
+export const le99HostSkipPayloadSchema = z
+  .object({
+    protocolVersion: le99ProtocolVersionSchema,
+    roomCode: le99RoomCodeSchema,
+    targetPlayerId: le99PlayerIdSchema,
+    turnId: z.number().int().min(1),
+    actionId: le99ActionIdSchema,
+  })
+  .strict();
+
+export const le99HostKickPayloadSchema = z
+  .object({
+    protocolVersion: le99ProtocolVersionSchema,
+    roomCode: le99RoomCodeSchema,
+    targetPlayerId: le99PlayerIdSchema,
+    actionId: le99ActionIdSchema,
+  })
+  .strict();

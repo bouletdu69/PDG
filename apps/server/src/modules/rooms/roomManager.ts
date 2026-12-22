@@ -3,6 +3,8 @@ import {
   LE99_ERROR_CODES,
   LE99_EXPIRY_WARNING_MS,
   LE99_GAME_SLUG,
+  LE99_HOST_RESCUE_DELAY_MS,
+  LE99_HOST_TRANSFER_DELAY_MS,
   LE99_INACTIVITY_TIMEOUT_MS,
   LE99_MAX_LIFETIME_MS,
   LE99_MAX_PLAYERS,
@@ -15,7 +17,9 @@ import {
   type Le99ErrorCode,
   type Le99ExpiryWarningPayload,
   type Le99HandPayload,
+  type Le99HostTransferredPayload,
   type Le99JackChoice,
+  type Le99PlayerReconnectedPayload,
   type Le99PublicPlayer,
   type Le99PublicRoomState,
   type Le99RoomExpiredPayload,
@@ -28,6 +32,7 @@ import {
   getCurrentPlayerId,
   playCard as playEngineCard,
   removePlayerFromRound,
+  skipCurrentTurn,
   type Le99EngineState,
   type RngFn,
 } from '@cdi/shared/le99-engine';
@@ -68,6 +73,28 @@ export interface RoomRecord {
   finishedAtMs: number | null;
   expiryWarningSentReason: 'inactivity' | 'max_lifetime' | null;
   readonly processedActionIds: Set<string>;
+  readonly expiredTokens: Set<string>;
+  roundInitialPlayerCount: number;
+  lastFinishedTelemetryRound: number;
+  hostRescueNotifiedTurnId: number | null;
+}
+
+export type RoomFinishReason = 'exact_99' | 'leave' | 'host_kick' | 'grace_expired';
+
+export interface RoomFinishTelemetryEvent {
+  readonly roomCode: string;
+  readonly roundNumber: number;
+  readonly playerCount: number;
+  readonly duration_s: number;
+  readonly reason: RoomFinishReason;
+  readonly timestamp: string;
+}
+
+export interface RoomReconnectTelemetryEvent {
+  readonly roomCode: string;
+  readonly success: boolean;
+  readonly reconnect_ms?: number;
+  readonly timestamp: string;
 }
 
 export type RoomManagerResult<T> =
@@ -81,11 +108,25 @@ export interface RoomManagerOptions {
   readonly inactivityTimeoutMs?: number;
   readonly maxLifetimeMs?: number;
   readonly expiryWarningMs?: number;
+  readonly reconnectGraceMs?: number;
+  readonly hostRescueDelayMs?: number;
+  readonly hostTransferDelayMs?: number;
   readonly now?: () => number;
   readonly rng?: RngFn;
   readonly authProfilesInternal?: AuthProfilesInternalService;
   readonly onExpiryWarning?: (payload: Le99ExpiryWarningPayload) => void;
   readonly onRoomExpired?: (payload: Le99RoomExpiredPayload) => void;
+  readonly onHostTransferred?: (payload: Le99HostTransferredPayload) => void;
+  readonly onPlayerReconnected?: (payload: Le99PlayerReconnectedPayload) => void;
+  readonly onRescueStateChanged?: (roomCode: string, publicState: Le99PublicRoomState) => void;
+  readonly onPlayerGraceExpired?: (
+    roomCode: string,
+    playerId: string,
+    publicState: Le99PublicRoomState | null,
+    handsBySocket: ReadonlyArray<{ readonly socketId: string; readonly payload: Le99HandPayload }>,
+  ) => void;
+  readonly onRoomFinish?: (event: RoomFinishTelemetryEvent) => void;
+  readonly onRoomReconnect?: (event: RoomReconnectTelemetryEvent) => void;
   readonly onLog?: (level: 'info' | 'warn' | 'error', message: string) => void;
 }
 
@@ -126,6 +167,67 @@ export interface DisconnectResult {
   readonly roomCode: string;
   readonly playerId: string;
   readonly publicState: Le99PublicRoomState;
+}
+
+export interface ReconnectPlayerResult {
+  readonly room: RoomRecord;
+  readonly player: RoomPlayerRecord;
+  readonly publicState: Le99PublicRoomState;
+  readonly hand: Le99HandPayload | null;
+  readonly evictedSocketId: string | null;
+  readonly reconnect_ms: number;
+  readonly previousLeave: LeaveRoomResult | null;
+}
+
+export interface HostSkipResult {
+  readonly room: RoomRecord;
+  readonly publicState: Le99PublicRoomState;
+}
+
+export interface HostKickResult {
+  readonly roomCode: string;
+  readonly kickedPlayerId: string;
+  readonly kickedPseudo: string;
+  readonly evictedSocketId: string | null;
+  readonly publicState: Le99PublicRoomState;
+  readonly handsBySocket: ReadonlyArray<{ readonly socketId: string; readonly payload: Le99HandPayload }>;
+  readonly roundFinished: boolean;
+}
+
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+function safeTokenEqual(stored: string, candidate: string): boolean {
+  const hashA = crypto.createHash('sha256').update(stored, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(candidate, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function computePlayerRescueMeta(
+  room: RoomRecord,
+  player: RoomPlayerRecord,
+  currentMs: number,
+  hostRescueDelayMs: number,
+): { readonly hostRescueReady: boolean; readonly hostRescueAtMs: number | null } {
+  if (
+    room.phase !== 'playing' ||
+    !room.engine ||
+    player.isConnected ||
+    player.disconnectedAtMs === null ||
+    getCurrentPlayerId(room.engine) !== player.playerId
+  ) {
+    return { hostRescueReady: false, hostRescueAtMs: null };
+  }
+  const absentAtTurnSinceMs = Math.max(
+    player.disconnectedAtMs,
+    player.turnStartedAtMs ?? player.disconnectedAtMs,
+  );
+  const hostRescueAtMs = absentAtTurnSinceMs + hostRescueDelayMs;
+  return {
+    hostRescueReady: currentMs >= hostRescueAtMs,
+    hostRescueAtMs,
+  };
 }
 
 function generateRoomCode(existing: ReadonlyMap<string, RoomRecord>): string {
@@ -184,17 +286,29 @@ export function projectPublicRoomState(
   room: RoomRecord,
   inactivityTimeoutMs = LE99_INACTIVITY_TIMEOUT_MS,
   maxLifetimeMs = LE99_MAX_LIFETIME_MS,
+  currentMs = Date.now(),
+  hostRescueDelayMs = LE99_HOST_RESCUE_DELAY_MS,
 ): Le99PublicRoomState {
   const engine = room.engine;
-  const players: Le99PublicPlayer[] = room.players.map((player) => ({
-    playerId: player.playerId,
-    pseudo: player.pseudo,
-    avatarId: player.avatarId,
-    isHost: room.hostPlayerId === player.playerId,
-    isConnected: player.isConnected,
-    handCount: engine ? (engine.hands[player.playerId]?.length ?? 0) : 0,
-    isAuthenticated: player.isAuthenticated,
-  }));
+  const players: Le99PublicPlayer[] = room.players.map((player) => {
+    const rescue = computePlayerRescueMeta(room, player, currentMs, hostRescueDelayMs);
+    return {
+      playerId: player.playerId,
+      pseudo: player.pseudo,
+      avatarId: player.avatarId,
+      isHost: room.hostPlayerId === player.playerId,
+      isConnected: player.isConnected,
+      handCount: engine ? (engine.hands[player.playerId]?.length ?? 0) : 0,
+      isAuthenticated: player.isAuthenticated,
+      disconnectedAt:
+        player.disconnectedAtMs !== null ? new Date(player.disconnectedAtMs).toISOString() : null,
+      graceExpiresAt:
+        player.graceExpiresAtMs !== null ? new Date(player.graceExpiresAtMs).toISOString() : null,
+      hostRescueReady: rescue.hostRescueReady,
+      hostRescueAt:
+        rescue.hostRescueAtMs !== null ? new Date(rescue.hostRescueAtMs).toISOString() : null,
+    };
+  });
 
   const currentTurnPlayerId = engine ? getCurrentPlayerId(engine) : null;
   const lastMove = engine?.lastMove
@@ -291,6 +405,9 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
   const inactivityTimeoutMs = options.inactivityTimeoutMs ?? LE99_INACTIVITY_TIMEOUT_MS;
   const maxLifetimeMs = options.maxLifetimeMs ?? LE99_MAX_LIFETIME_MS;
   const expiryWarningMs = options.expiryWarningMs ?? LE99_EXPIRY_WARNING_MS;
+  const reconnectGraceMs = options.reconnectGraceMs ?? LE99_RECONNECT_GRACE_MS;
+  const hostRescueDelayMs = options.hostRescueDelayMs ?? LE99_HOST_RESCUE_DELAY_MS;
+  const hostTransferDelayMs = options.hostTransferDelayMs ?? LE99_HOST_TRANSFER_DELAY_MS;
   const now = options.now ?? (() => Date.now());
   const rng = options.rng ?? Math.random;
   const log = options.onLog ?? (() => {});
@@ -298,7 +415,11 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
   const rooms = new Map<string, RoomRecord>();
   const socketIndex = new Map<string, { readonly roomCode: string; readonly playerId: string }>();
 
-  function makeActionKey(kind: 'play' | 'contest', playerId: string, actionId: string): string {
+  function projectState(room: RoomRecord, currentMs: number = now()): Le99PublicRoomState {
+    return projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs, currentMs, hostRescueDelayMs);
+  }
+
+  function makeActionKey(kind: 'play' | 'contest' | 'skip' | 'kick', playerId: string, actionId: string): string {
     return `${kind}:${playerId}:${actionId}`;
   }
 
@@ -367,6 +488,33 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
         player.turnStartedAtMs = null;
       }
     }
+  }
+
+  function emitRoomFinishTelemetryOnce(
+    room: RoomRecord,
+    reason: RoomFinishReason,
+    finishedAtMs: number,
+  ): void {
+    if (room.roundNumber <= 0 || room.lastFinishedTelemetryRound === room.roundNumber) {
+      return;
+    }
+    room.lastFinishedTelemetryRound = room.roundNumber;
+    const playerCount = Math.max(
+      LE99_MIN_PLAYERS,
+      Math.min(LE99_MAX_PLAYERS, room.roundInitialPlayerCount || LE99_MIN_PLAYERS),
+    );
+    const duration_s =
+      room.startedAtMs !== null
+        ? Math.max(0, Math.min(86_400, Math.round((finishedAtMs - room.startedAtMs) / 1000)))
+        : 0;
+    options.onRoomFinish?.({
+      roomCode: room.roomCode,
+      roundNumber: room.roundNumber,
+      playerCount,
+      duration_s,
+      reason,
+      timestamp: new Date(finishedAtMs).toISOString(),
+    });
   }
 
   function archiveFinishedRoundBestEffort(
@@ -500,6 +648,10 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       finishedAtMs: null,
       expiryWarningSentReason: null,
       processedActionIds: new Set<string>(),
+      expiredTokens: new Set<string>(),
+      roundInitialPlayerCount: 0,
+      lastFinishedTelemetryRound: 0,
+      hostRescueNotifiedTurnId: null,
     };
 
     const prevBinding = socketIndex.get(input.socketId) ?? null;
@@ -519,7 +671,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       data: {
         room,
         player: host,
-        publicState: projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs),
+        publicState: projectState(room, currentMs),
         previousLeave,
       },
     };
@@ -615,7 +767,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       data: {
         room,
         player,
-        publicState: projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs),
+        publicState: projectState(room, currentMs),
         previousLeave,
       },
     };
@@ -646,10 +798,11 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       };
     }
     room.difficulty = input.difficulty;
-    touchActivity(room, now());
+    const currentMs = now();
+    touchActivity(room, currentMs);
     return {
       ok: true,
-      data: projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs),
+      data: projectState(room, currentMs),
     };
   }
 
@@ -713,6 +866,8 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     room.engine = engineRes.value;
     room.phase = 'playing';
     room.roundNumber += 1;
+    room.roundInitialPlayerCount = playerIds.length;
+    room.hostRescueNotifiedTurnId = null;
     room.startedAtMs = currentMs;
     room.finishedAtMs = null;
     room.processedActionIds.clear();
@@ -722,7 +877,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     return {
       ok: true,
       data: {
-        publicState: projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs),
+        publicState: projectState(room, currentMs),
         handsBySocket: projectPrivateHands(room, playerIds),
       },
     };
@@ -804,8 +959,11 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     if (outcome.value.roundFinished) {
       room.phase = 'finished';
       room.finishedAtMs = currentMs;
+      room.hostRescueNotifiedTurnId = null;
       archiveFinishedRoundBestEffort(room, 'exact_99', currentMs);
+      emitRoomFinishTelemetryOnce(room, 'exact_99', currentMs);
     } else {
+      room.hostRescueNotifiedTurnId = null;
       markActiveTurnStarted(room, currentMs);
     }
 
@@ -813,7 +971,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       ok: true,
       data: {
         room,
-        publicState: projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs),
+        publicState: projectState(room, currentMs),
         handsBySocket: projectPrivateHands(room, [player.playerId]),
         roundFinished: outcome.value.roundFinished,
       },
@@ -914,6 +1072,9 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     }
 
     const [removed] = room.players.splice(index, 1);
+    if (removed) {
+      room.expiredTokens.add(hashToken(removed.reconnectToken));
+    }
     if (removed?.socketId) {
       const currentBinding = socketIndex.get(removed.socketId);
       if (currentBinding && currentBinding.playerId === removed.playerId) {
@@ -921,7 +1082,12 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       }
     }
 
+    const currentMs = now();
+
     if (room.players.length === 0) {
+      if (room.engine && room.phase === 'playing') {
+        emitRoomFinishTelemetryOnce(room, 'leave', currentMs);
+      }
       rooms.delete(room.roomCode);
       return {
         ok: true,
@@ -934,23 +1100,50 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       };
     }
 
-    // Départ volontaire d'hôte : transfert immédiat au plus ancien joueur connecté (`4.1`).
+    // Départ volontaire d'hôte : transfert immédiat au plus ancien joueur connecté (`4.1` / `4.2`),
+    // émis uniquement après mise à jour atomique de l'état de manche (`removePlayerFromRound` / `finished`).
+    let pendingHostTransfer: Le99HostTransferredPayload | null = null;
     if (room.hostPlayerId === input.playerId) {
-      transferHostToOldestConnected(room);
+      const nextHostId = transferHostToOldestConnected(room);
+      if (nextHostId) {
+        const nextHost = room.players.find((p) => p.playerId === nextHostId);
+        if (nextHost) {
+          pendingHostTransfer = {
+            roomCode: room.roomCode,
+            previousHostPlayerId: removed?.playerId ?? null,
+            previousHostPseudo: removed?.pseudo ?? null,
+            newHostPlayerId: nextHost.playerId,
+            newHostPseudo: nextHost.pseudo,
+            reason: 'leave',
+            timestamp: new Date(currentMs).toISOString(),
+          };
+        }
+      }
     }
 
-    const currentMs = now();
     touchActivity(room, currentMs);
 
     if (room.engine && room.phase === 'playing') {
+      const prevTurnPlayerId = getCurrentPlayerId(room.engine);
+      const prevTurnId = room.engine.turnId;
       room.engine = removePlayerFromRound(room.engine, input.playerId);
       if (room.engine.phase === 'finished') {
         room.phase = 'finished';
         room.finishedAtMs = currentMs;
+        room.hostRescueNotifiedTurnId = null;
         archiveFinishedRoundBestEffort(room, 'finish', currentMs);
+        emitRoomFinishTelemetryOnce(room, 'leave', currentMs);
       } else {
-        markActiveTurnStarted(room, currentMs);
+        const nextTurnPlayerId = getCurrentPlayerId(room.engine);
+        if (nextTurnPlayerId !== prevTurnPlayerId || room.engine.turnId !== prevTurnId) {
+          room.hostRescueNotifiedTurnId = null;
+          markActiveTurnStarted(room, currentMs);
+        }
       }
+    }
+
+    if (pendingHostTransfer) {
+      options.onHostTransferred?.(pendingHostTransfer);
     }
 
     return {
@@ -958,7 +1151,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       data: {
         roomCode: room.roomCode,
         roomDeleted: false,
-        publicState: projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs),
+        publicState: projectState(room, currentMs),
         handsBySocket: projectPrivateHands(room),
       },
     };
@@ -980,21 +1173,457 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       return null;
     }
 
-    // Préparation 4.2 : on conserve main et tour en marquant la déconnexion sans timer actif en 4.1.
     const currentMs = now();
     player.socketId = null;
     player.isConnected = false;
     player.disconnectedAtMs = currentMs;
-    player.graceExpiresAtMs = currentMs + LE99_RECONNECT_GRACE_MS;
+    player.graceExpiresAtMs = currentMs + reconnectGraceMs;
     if (room.hostPlayerId === player.playerId) {
-      player.hostTransferAtMs = currentMs + 25 * 1000;
+      player.hostTransferAtMs = currentMs + hostTransferDelayMs;
+    }
+    if (room.engine && getCurrentPlayerId(room.engine) === player.playerId) {
+      room.hostRescueNotifiedTurnId = null;
     }
 
     return {
       roomCode: room.roomCode,
       playerId: player.playerId,
-      publicState: projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs),
+      publicState: projectState(room, currentMs),
     };
+  }
+
+  function reconnectPlayer(input: {
+    readonly roomCode: string;
+    readonly reconnectToken: string;
+    readonly socketId: string;
+  }): RoomManagerResult<ReconnectPlayerResult> {
+    sweepLifecycle();
+    const currentMs = now();
+    const timestamp = new Date(currentMs).toISOString();
+    const normalizedCode = input.roomCode.trim().toUpperCase();
+
+    const roomRes = getActiveRoomOrError(normalizedCode);
+    if (!roomRes.ok) {
+      return roomRes;
+    }
+    const room = roomRes.data;
+
+    if (room.expiredTokens.has(hashToken(input.reconnectToken))) {
+      options.onRoomReconnect?.({ roomCode: room.roomCode, success: false, timestamp });
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.SESSION_EXPIRED,
+        message: "Ta session a expiré. Tu n'es plus dans ce salon.",
+      };
+    }
+
+    let matchedPlayer: RoomPlayerRecord | null = null;
+    for (const candidate of room.players) {
+      if (safeTokenEqual(candidate.reconnectToken, input.reconnectToken)) {
+        matchedPlayer = candidate;
+      }
+    }
+
+    if (!matchedPlayer) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.SESSION_EXPIRED,
+        message: "Ta session a expiré. Rejoins le salon si la partie n'a pas démarré.",
+      };
+    }
+
+    const wasDisconnected = matchedPlayer.disconnectedAtMs !== null;
+    const reconnect_ms = wasDisconnected
+      ? Math.max(
+          0,
+          Math.min(LE99_RECONNECT_GRACE_MS, Math.round(currentMs - matchedPlayer.disconnectedAtMs!)),
+        )
+      : 0;
+
+    // Détache l'éventuel autre salon lié à ce nouveau socket.
+    const prevBinding = socketIndex.get(input.socketId) ?? null;
+    let previousLeave: LeaveRoomResult | null = null;
+    if (
+      prevBinding &&
+      (prevBinding.roomCode !== room.roomCode || prevBinding.playerId !== matchedPlayer.playerId)
+    ) {
+      const left = leaveRoom({ roomCode: prevBinding.roomCode, playerId: prevBinding.playerId });
+      if (left.ok) {
+        previousLeave = left.data;
+      }
+    }
+
+    // Expulsion multi-onglets : détacher l'ancien socket AVANT de lier le nouveau
+    // afin que son événement `disconnect` soit ignoré et n'affecte jamais la nouvelle session.
+    const evictedSocketId =
+      matchedPlayer.socketId && matchedPlayer.socketId !== input.socketId
+        ? matchedPlayer.socketId
+        : null;
+    if (evictedSocketId) {
+      const oldBinding = socketIndex.get(evictedSocketId);
+      if (oldBinding && oldBinding.playerId === matchedPlayer.playerId) {
+        socketIndex.delete(evictedSocketId);
+      }
+    }
+
+    matchedPlayer.socketId = input.socketId;
+    matchedPlayer.isConnected = true;
+    matchedPlayer.disconnectedAtMs = null;
+    matchedPlayer.graceExpiresAtMs = null;
+    matchedPlayer.hostTransferAtMs = null;
+    if (room.hostPlayerId === null) {
+      room.hostPlayerId = matchedPlayer.playerId;
+    }
+    if (room.engine && getCurrentPlayerId(room.engine) === matchedPlayer.playerId) {
+      room.hostRescueNotifiedTurnId = null;
+    }
+
+    socketIndex.set(input.socketId, { roomCode: room.roomCode, playerId: matchedPlayer.playerId });
+    touchActivity(room, currentMs);
+
+    const publicState = projectState(room, currentMs);
+    const hand = projectPrivateHands(room, [matchedPlayer.playerId])[0]?.payload ?? null;
+
+    if (wasDisconnected) {
+      options.onRoomReconnect?.({
+        roomCode: room.roomCode,
+        success: true,
+        reconnect_ms,
+        timestamp,
+      });
+      options.onPlayerReconnected?.({
+        roomCode: room.roomCode,
+        playerId: matchedPlayer.playerId,
+        pseudo: matchedPlayer.pseudo,
+        reconnect_ms,
+        timestamp,
+      });
+    }
+
+    return {
+      ok: true,
+      data: {
+        room,
+        player: matchedPlayer,
+        publicState,
+        hand,
+        evictedSocketId,
+        reconnect_ms,
+        previousLeave,
+      },
+    };
+  }
+
+  function hostSkipPlayer(input: {
+    readonly roomCode: string;
+    readonly hostPlayerId: string;
+    readonly targetPlayerId: string;
+    readonly turnId: number;
+    readonly actionId: string;
+  }): RoomManagerResult<HostSkipResult> {
+    sweepLifecycle();
+    const roomRes = getActiveRoomOrError(input.roomCode);
+    if (!roomRes.ok) {
+      return roomRes;
+    }
+    const room = roomRes.data;
+
+    if (room.hostPlayerId !== input.hostPlayerId) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.NOT_HOST,
+        message: "Seul l'hôte peut passer un tour.",
+      };
+    }
+    if (!room.engine || room.phase !== 'playing') {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.GAME_NOT_PLAYING,
+        message: "La manche n'est pas en cours.",
+      };
+    }
+
+    const skipKey = makeActionKey('skip', input.hostPlayerId, input.actionId);
+    if (room.processedActionIds.has(skipKey)) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.DUPLICATE_ACTION,
+        message: 'Cette action a déjà été prise en compte.',
+      };
+    }
+    if (input.turnId !== room.engine.turnId || getCurrentPlayerId(room.engine) !== input.targetPlayerId) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.STALE_TURN,
+        message: 'Le tour a déjà avancé.',
+      };
+    }
+
+    const target = room.players.find((p) => p.playerId === input.targetPlayerId);
+    if (!target) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.UNAUTHORIZED,
+        message: "Ce joueur n'est plus dans le salon.",
+      };
+    }
+
+    const currentMs = now();
+    const rescue = computePlayerRescueMeta(room, target, currentMs, hostRescueDelayMs);
+    if (!rescue.hostRescueReady) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.HOST_RESCUE_NOT_READY,
+        message: 'Attends encore quelques secondes avant de passer son tour.',
+      };
+    }
+
+    rememberActionKey(room, skipKey);
+    room.engine = skipCurrentTurn(room.engine);
+    room.hostRescueNotifiedTurnId = null;
+    touchActivity(room, currentMs);
+    markActiveTurnStarted(room, currentMs);
+
+    return {
+      ok: true,
+      data: {
+        room,
+        publicState: projectState(room, currentMs),
+      },
+    };
+  }
+
+  function hostKickPlayer(input: {
+    readonly roomCode: string;
+    readonly hostPlayerId: string;
+    readonly targetPlayerId: string;
+    readonly actionId: string;
+  }): RoomManagerResult<HostKickResult> {
+    sweepLifecycle();
+    const roomRes = getActiveRoomOrError(input.roomCode);
+    if (!roomRes.ok) {
+      return roomRes;
+    }
+    const room = roomRes.data;
+
+    if (room.hostPlayerId !== input.hostPlayerId) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.NOT_HOST,
+        message: "Seul l'hôte peut retirer un joueur.",
+      };
+    }
+    if (input.targetPlayerId === input.hostPlayerId) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.INVALID_PAYLOAD,
+        message: 'Tu ne peux pas te retirer toi-même.',
+      };
+    }
+    if (!room.engine || room.phase !== 'playing') {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.GAME_NOT_PLAYING,
+        message: "La manche n'est pas en cours.",
+      };
+    }
+
+    const kickKey = makeActionKey('kick', input.hostPlayerId, input.actionId);
+    if (room.processedActionIds.has(kickKey)) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.DUPLICATE_ACTION,
+        message: 'Cette action a déjà été prise en compte.',
+      };
+    }
+
+    const targetIndex = room.players.findIndex((p) => p.playerId === input.targetPlayerId);
+    if (targetIndex === -1) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.UNAUTHORIZED,
+        message: "Ce joueur n'est plus dans le salon.",
+      };
+    }
+    const target = room.players[targetIndex]!;
+
+    const currentMs = now();
+    const rescue = computePlayerRescueMeta(room, target, currentMs, hostRescueDelayMs);
+    if (!rescue.hostRescueReady) {
+      return {
+        ok: false,
+        code: LE99_ERROR_CODES.HOST_RESCUE_NOT_READY,
+        message: 'Ce joueur peut encore se reconnecter.',
+      };
+    }
+
+    rememberActionKey(room, kickKey);
+    const evictedSocketId = target.socketId;
+    if (evictedSocketId) {
+      const binding = socketIndex.get(evictedSocketId);
+      if (binding && binding.playerId === target.playerId) {
+        socketIndex.delete(evictedSocketId);
+      }
+    }
+    room.expiredTokens.add(hashToken(target.reconnectToken));
+    room.players.splice(targetIndex, 1);
+    touchActivity(room, currentMs);
+
+    room.engine = removePlayerFromRound(room.engine, target.playerId);
+    const roundFinished = room.engine.phase === 'finished';
+    if (roundFinished) {
+      room.phase = 'finished';
+      room.finishedAtMs = currentMs;
+      room.hostRescueNotifiedTurnId = null;
+      archiveFinishedRoundBestEffort(room, 'finish', currentMs);
+      emitRoomFinishTelemetryOnce(room, 'host_kick', currentMs);
+    } else {
+      room.hostRescueNotifiedTurnId = null;
+      markActiveTurnStarted(room, currentMs);
+    }
+
+    return {
+      ok: true,
+      data: {
+        roomCode: room.roomCode,
+        kickedPlayerId: target.playerId,
+        kickedPseudo: target.pseudo,
+        evictedSocketId,
+        publicState: projectState(room, currentMs),
+        handsBySocket: projectPrivateHands(room),
+        roundFinished,
+      },
+    };
+  }
+
+  function sweepLifecycle(): void {
+    sweepExpiredRooms();
+    const currentMs = now();
+    const timestamp = new Date(currentMs).toISOString();
+
+    for (const room of Array.from(rooms.values())) {
+      // 1. Relais d'hôte automatique après absence (lobby, partie et fin de manche).
+      if (room.hostPlayerId !== null) {
+        const hostPlayer = room.players.find((p) => p.playerId === room.hostPlayerId);
+        if (
+          hostPlayer &&
+          !hostPlayer.isConnected &&
+          hostPlayer.hostTransferAtMs !== null &&
+          currentMs >= hostPlayer.hostTransferAtMs
+        ) {
+          const candidates = room.players
+            .filter((p) => p.isConnected && p.playerId !== hostPlayer.playerId)
+            .sort((a, b) => a.joinedAtMs - b.joinedAtMs);
+          const nextHost = candidates[0] ?? null;
+          if (nextHost) {
+            hostPlayer.hostTransferAtMs = null;
+            room.hostPlayerId = nextHost.playerId;
+            options.onHostTransferred?.({
+              roomCode: room.roomCode,
+              previousHostPlayerId: hostPlayer.playerId,
+              previousHostPseudo: hostPlayer.pseudo,
+              newHostPlayerId: nextHost.playerId,
+              newHostPseudo: nextHost.pseudo,
+              reason: 'disconnect_timeout',
+              timestamp,
+            });
+          }
+        }
+      }
+
+      // 2. Expiration de grâce (120 s) : retrait auto + remise 4 cartes sous la pioche + clôture < 2.
+      const expiredPlayers = room.players.filter(
+        (p) => !p.isConnected && p.graceExpiresAtMs !== null && currentMs >= p.graceExpiresAtMs,
+      );
+      let roomDeleted = false;
+      for (const expiredPlayer of expiredPlayers) {
+        const idx = room.players.findIndex((p) => p.playerId === expiredPlayer.playerId);
+        if (idx === -1) continue;
+        room.players.splice(idx, 1);
+        room.expiredTokens.add(hashToken(expiredPlayer.reconnectToken));
+        if (expiredPlayer.socketId) {
+          const binding = socketIndex.get(expiredPlayer.socketId);
+          if (binding && binding.playerId === expiredPlayer.playerId) {
+            socketIndex.delete(expiredPlayer.socketId);
+          }
+        }
+
+        if (room.players.length === 0) {
+          if (room.engine && room.phase === 'playing') {
+            emitRoomFinishTelemetryOnce(room, 'grace_expired', currentMs);
+          }
+          rooms.delete(room.roomCode);
+          roomDeleted = true;
+          options.onPlayerGraceExpired?.(room.roomCode, expiredPlayer.playerId, null, []);
+          break;
+        }
+
+        let pendingHostTransfer: Le99HostTransferredPayload | null = null;
+        if (room.hostPlayerId === expiredPlayer.playerId) {
+          const nextHostId = transferHostToOldestConnected(room);
+          if (nextHostId) {
+            const nextHost = room.players.find((p) => p.playerId === nextHostId);
+            if (nextHost) {
+              pendingHostTransfer = {
+                roomCode: room.roomCode,
+                previousHostPlayerId: expiredPlayer.playerId,
+                previousHostPseudo: expiredPlayer.pseudo,
+                newHostPlayerId: nextHost.playerId,
+                newHostPseudo: nextHost.pseudo,
+                reason: 'disconnect_timeout',
+                timestamp,
+              };
+            }
+          }
+        }
+
+        if (room.engine && room.phase === 'playing') {
+          const prevTurnPlayerId = getCurrentPlayerId(room.engine);
+          const prevTurnId = room.engine.turnId;
+          room.engine = removePlayerFromRound(room.engine, expiredPlayer.playerId);
+          if (room.engine.phase === 'finished') {
+            room.phase = 'finished';
+            room.finishedAtMs = currentMs;
+            room.hostRescueNotifiedTurnId = null;
+            archiveFinishedRoundBestEffort(room, 'finish', currentMs);
+            emitRoomFinishTelemetryOnce(room, 'grace_expired', currentMs);
+          } else {
+            const nextTurnPlayerId = getCurrentPlayerId(room.engine);
+            if (nextTurnPlayerId !== prevTurnPlayerId || room.engine.turnId !== prevTurnId) {
+              room.hostRescueNotifiedTurnId = null;
+              markActiveTurnStarted(room, currentMs);
+            }
+          }
+        }
+
+        if (pendingHostTransfer) {
+          options.onHostTransferred?.(pendingHostTransfer);
+        }
+
+        options.onPlayerGraceExpired?.(
+          room.roomCode,
+          expiredPlayer.playerId,
+          projectState(room, currentMs),
+          projectPrivateHands(room),
+        );
+      }
+      if (roomDeleted) {
+        continue;
+      }
+
+      // 3. Notification de secours hôte (25 s à compter du tour du joueur absent).
+      if (room.phase === 'playing' && room.engine) {
+        const activeId = getCurrentPlayerId(room.engine);
+        const activePlayer = room.players.find((p) => p.playerId === activeId);
+        if (activePlayer && !activePlayer.isConnected) {
+          const rescue = computePlayerRescueMeta(room, activePlayer, currentMs, hostRescueDelayMs);
+          if (rescue.hostRescueReady && room.hostRescueNotifiedTurnId !== room.engine.turnId) {
+            room.hostRescueNotifiedTurnId = room.engine.turnId;
+            options.onRescueStateChanged?.(room.roomCode, projectState(room, currentMs));
+          }
+        }
+      }
+    }
   }
 
   function sweepExpiredRooms(): void {
@@ -1028,6 +1657,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
   return {
     createRoom,
     joinRoom,
+    reconnectPlayer,
     setDifficulty,
     startGame: (input: { readonly roomCode: string; readonly playerId: string }) =>
       startOrRestartGame({ ...input, isRestart: false }),
@@ -1035,16 +1665,24 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
       startOrRestartGame({ ...input, isRestart: true }),
     playCard,
     contestScore,
+    hostSkipPlayer,
+    hostKickPlayer,
     leaveRoom,
     detachSocketFromPreviousRoom,
     handleSocketDisconnect,
     sweepExpiredRooms,
+    sweepLifecycle,
     getRoom: (roomCode: string) => rooms.get(roomCode.trim().toUpperCase()) ?? null,
     getSocketBinding: (socketId: string) => socketIndex.get(socketId) ?? null,
     getRoomCount: () => rooms.size,
     getPublicState: (roomCode: string) => {
       const room = rooms.get(roomCode.trim().toUpperCase());
-      return room ? projectPublicRoomState(room, inactivityTimeoutMs, maxLifetimeMs) : null;
+      return room ? projectState(room) : null;
+    },
+    getPrivateHand: (roomCode: string, playerId: string): Le99HandPayload | null => {
+      const room = rooms.get(roomCode.trim().toUpperCase());
+      if (!room) return null;
+      return projectPrivateHands(room, [playerId])[0]?.payload ?? null;
     },
     transferHostToOldestConnected,
     markActiveTurnStarted,

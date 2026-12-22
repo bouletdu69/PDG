@@ -122,6 +122,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   }
 
   registerRoomsSocket(app, {
+    telemetryStore,
     ...(options.authProfiles !== undefined ? { authProfiles: options.authProfiles } : {}),
     ...(options.authProfilesInternal !== undefined
       ? { authProfilesInternal: options.authProfilesInternal }

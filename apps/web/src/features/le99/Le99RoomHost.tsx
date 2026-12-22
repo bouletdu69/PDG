@@ -7,22 +7,31 @@ import {
 } from '@cdi/shared/le99-client';
 import { ArrowLeftIcon, QrCodeIcon } from '../../components/Icons.js';
 import { flushTelemetryBuffer, recordGameLaunch } from '../../lib/telemetry.js';
+import { acquireActiveGameLock } from '../pwa/activeGameRegistry.js';
 import { Le99LobbyView } from './Le99LobbyView.js';
 import { createLe99RoomClient, type Le99RoomClient } from './roomClient.js';
 import {
   clearRoomToken,
   readLastGuestPseudo,
+  readRoomToken,
   saveLastGuestPseudo,
   saveRoomToken,
 } from './roomStorage.js';
 import {
   createActionId,
   createInitialLe99ViewState,
+  HOST_TRANSFER_NOTICE_MS,
+  MANUAL_RETRY_DELAY_MS,
   mapTerminalError,
+  shouldClearRoomTokenOnFinished,
+  ST4_COPY,
+  STATUS_TOAST_DURATION_MS,
   TERMINAL_ERROR_CODES,
   type Le99ClientViewState,
 } from './roomStore.js';
 import { Le99TableView } from './Le99TableView.js';
+
+const RECONNECT_BACKOFF_MS = [300, 1000, 2000, 3500, 5000] as const;
 
 export interface Le99RoomHostProps {
   /** `null` when creating a new room from Fiche Le 99, otherwise the `/room/:code` to join. */
@@ -54,10 +63,31 @@ export function Le99RoomHost({
   const launchedRoundRef = useRef<number>(0);
   const sessionGenRef = useRef<number>(0);
   const viewStatusRef = useRef<Le99ClientViewState['status']>(view.status);
+  const activeRoomCodeRef = useRef<string | null>(null);
+  const activeTokenRef = useRef<string | null>(null);
+  const playerIdRef = useRef<string | null>(null);
+  const disconnectedAtRef = useRef<number | null>(null);
+  const retryAttemptRef = useRef<number>(0);
+  const retryTimerRef = useRef<number | null>(null);
+  const manualRetryTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const hostTransferTimerRef = useRef<number | null>(null);
+  const sessionStoppedRef = useRef<boolean>(false);
+  const reconnectInFlightRef = useRef<boolean>(false);
+  const initialRestoreForRef = useRef<string | null>(null);
+  const beginReconnectRef = useRef<((code?: string, token?: string) => void) | null>(null);
 
   useEffect(() => {
     viewStatusRef.current = view.status;
   }, [view.status]);
+
+  // Verrouillage des mises à jour PWA tant que le salon ou une reconnexion est actif.
+  useEffect(() => {
+    if (view.status !== 'active' && view.connectionStatus !== 'reconnecting') {
+      return;
+    }
+    return acquireActiveGameLock();
+  }, [view.status, view.connectionStatus]);
 
   useEffect(() => {
     if (roomCode === null) {
@@ -71,15 +101,72 @@ export function Le99RoomHost({
     }
   }, [authenticatedPseudo, pseudoInput]);
 
+  const clearReconnectTimers = useCallback(() => {
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    if (manualRetryTimerRef.current !== null) {
+      window.clearTimeout(manualRetryTimerRef.current);
+      manualRetryTimerRef.current = null;
+    }
+  }, []);
+
+  const clearFeedbackTimers = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    if (hostTransferTimerRef.current !== null) {
+      window.clearTimeout(hostTransferTimerRef.current);
+      hostTransferTimerRef.current = null;
+    }
+  }, []);
+
+  const showStatusToast = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setView((prev) => ({ ...prev, statusToast: message }));
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setView((prev) => ({ ...prev, statusToast: null }));
+    }, STATUS_TOAST_DURATION_MS);
+  }, []);
+
+  const showHostTransferNotice = useCallback((message: string) => {
+    if (hostTransferTimerRef.current !== null) {
+      window.clearTimeout(hostTransferTimerRef.current);
+    }
+    setView((prev) => ({ ...prev, hostTransferNotice: message }));
+    hostTransferTimerRef.current = window.setTimeout(() => {
+      hostTransferTimerRef.current = null;
+      setView((prev) => ({ ...prev, hostTransferNotice: null }));
+    }, HOST_TRANSFER_NOTICE_MS);
+  }, []);
+
   const teardownClient = useCallback(() => {
     sessionGenRef.current += 1;
     clientRef.current?.disconnect();
     clientRef.current = null;
   }, []);
 
+  const resetSessionRefs = useCallback(() => {
+    activeRoomCodeRef.current = null;
+    activeTokenRef.current = null;
+    playerIdRef.current = null;
+    disconnectedAtRef.current = null;
+    retryAttemptRef.current = 0;
+    reconnectInFlightRef.current = false;
+  }, []);
+
   // Reset when switching between create / another room code.
   useEffect(() => {
     if (view.status === 'connecting') {
+      sessionStoppedRef.current = false;
+      initialRestoreForRef.current = null;
+      clearReconnectTimers();
+      resetSessionRefs();
       teardownClient();
       launchedRoundRef.current = 0;
       setBusy(false);
@@ -87,6 +174,10 @@ export function Le99RoomHost({
       return;
     }
     if (view.status === 'active' && roomCode !== null && view.roomState?.roomCode !== roomCode) {
+      sessionStoppedRef.current = false;
+      initialRestoreForRef.current = null;
+      clearReconnectTimers();
+      resetSessionRefs();
       teardownClient();
       launchedRoundRef.current = 0;
       setBusy(false);
@@ -99,20 +190,29 @@ export function Le99RoomHost({
     if (view.status === 'active' && roomCode === null) {
       return;
     }
+    sessionStoppedRef.current = false;
+    initialRestoreForRef.current = null;
+    clearReconnectTimers();
+    resetSessionRefs();
     setView((prev) => ({
       ...prev,
+      connectionStatus: 'connected',
+      showManualRetry: false,
       inlineError: null,
       terminalError: null,
       ...(prev.status === 'terminal_error' ? { status: 'prompt' } : {}),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomCode, teardownClient]);
+  }, [roomCode, teardownClient, clearReconnectTimers, resetSessionRefs]);
 
   useEffect(() => {
     return () => {
+      sessionStoppedRef.current = true;
+      clearReconnectTimers();
+      clearFeedbackTimers();
       teardownClient();
     };
-  }, [teardownClient]);
+  }, [teardownClient, clearReconnectTimers, clearFeedbackTimers]);
 
   // OKR-2 / E04-REQ-13: emit game_launch with mode 'jouable_multi' when entering playing phase.
   useEffect(() => {
@@ -134,6 +234,10 @@ export function Le99RoomHost({
     }
     const client = createLe99RoomClient({
       onState: (nextState) => {
+        if (shouldClearRoomTokenOnFinished(nextState)) {
+          clearRoomToken(nextState.roomCode);
+          activeTokenRef.current = null;
+        }
         setView((prev) => {
           const shouldClearContest =
             nextState.phase === 'waiting' ||
@@ -165,12 +269,63 @@ export function Le99RoomHost({
           expiryWarning: warning,
         }));
       },
+      onPlayerReconnected: (payload) => {
+        if (playerIdRef.current && payload.playerId === playerIdRef.current) {
+          return;
+        }
+        showStatusToast(ST4_COPY.playerBackToast(payload.pseudo));
+      },
+      onHostTransferred: (payload) => {
+        showHostTransferNotice(ST4_COPY.hostTransferred(payload.newHostPseudo, payload.reason));
+      },
+      onSessionEvicted: (payload) => {
+        sessionStoppedRef.current = true;
+        clearReconnectTimers();
+        if (payload.reason !== 'multi_tab') {
+          clearRoomToken(payload.roomCode);
+          activeTokenRef.current = null;
+        }
+        activeRoomCodeRef.current = null;
+        teardownClient();
+        setBusy(false);
+        const title =
+          payload.reason === 'multi_tab'
+            ? ST4_COPY.multiTabEvictedTitle
+            : payload.reason === 'kicked'
+              ? ST4_COPY.kickedTitle
+              : 'Session expirée';
+        const message =
+          payload.reason === 'multi_tab'
+            ? ST4_COPY.multiTabEvictedMessage
+            : payload.reason === 'kicked'
+              ? ST4_COPY.kickedMessage
+              : payload.message;
+        setView((prev) => ({
+          ...prev,
+          status: 'terminal_error',
+          connectionStatus: 'connected',
+          showManualRetry: false,
+          hand: [],
+          terminalError: {
+            code: payload.reason === 'multi_tab' ? 'UNAUTHORIZED' : 'SESSION_EXPIRED',
+            title,
+            message,
+            canCreateRoom: payload.reason !== 'multi_tab',
+          },
+        }));
+      },
       onRoomExpired: (expired) => {
+        sessionStoppedRef.current = true;
+        clearReconnectTimers();
         clearRoomToken(expired.roomCode);
+        activeTokenRef.current = null;
+        activeRoomCodeRef.current = null;
         teardownClient();
         setView((prev) => ({
           ...prev,
           status: 'terminal_error',
+          connectionStatus: 'connected',
+          showManualRetry: false,
           hand: [],
           terminalError: mapTerminalError('ROOM_EXPIRED', expired.message),
         }));
@@ -182,9 +337,10 @@ export function Le99RoomHost({
         }));
       },
       onConnectError: () => {
-        if (viewStatusRef.current !== 'active') {
-          teardownClient();
+        if (viewStatusRef.current === 'active' || reconnectInFlightRef.current) {
+          return;
         }
+        teardownClient();
         setView((prev) => ({
           ...prev,
           inlineError: 'Connexion temps réel impossible pour le moment.',
@@ -192,10 +348,275 @@ export function Le99RoomHost({
         }));
         setBusy(false);
       },
+      onDisconnect: () => {
+        if (sessionStoppedRef.current) {
+          return;
+        }
+        if (viewStatusRef.current === 'active' && activeRoomCodeRef.current && activeTokenRef.current) {
+          beginReconnectRef.current?.(activeRoomCodeRef.current, activeTokenRef.current);
+        }
+      },
     });
     clientRef.current = client;
     return client;
-  }, [teardownClient]);
+  }, [teardownClient, clearReconnectTimers, showStatusToast, showHostTransferNotice]);
+
+  const attemptReconnect = useCallback(
+    async (targetCode: string, token: string, immediate = false) => {
+      if (sessionStoppedRef.current) {
+        return;
+      }
+      if (reconnectInFlightRef.current) {
+        if (!immediate) {
+          return;
+        }
+        teardownClient();
+        reconnectInFlightRef.current = false;
+        retryAttemptRef.current = 0;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setView((prev) => ({ ...prev, connectionStatus: 'offline' }));
+        if (!immediate) {
+          const delay = RECONNECT_BACKOFF_MS[RECONNECT_BACKOFF_MS.length - 1];
+          retryTimerRef.current = window.setTimeout(() => {
+            retryTimerRef.current = null;
+            void attemptReconnect(targetCode, token);
+          }, delay);
+        }
+        return;
+      }
+
+      reconnectInFlightRef.current = true;
+      setView((prev) => ({
+        ...prev,
+        connectionStatus: 'reconnecting',
+        inlineError: null,
+      }));
+
+      teardownClient();
+      const client = ensureClient();
+      const requestGen = sessionGenRef.current;
+      const response = await client.reconnectRoom(targetCode, token);
+
+      if (sessionGenRef.current === requestGen) {
+        reconnectInFlightRef.current = false;
+      }
+      if (sessionStoppedRef.current || sessionGenRef.current !== requestGen) {
+        return;
+      }
+
+      if (!response.ok) {
+        if (
+          TERMINAL_ERROR_CODES.has(response.error.code) ||
+          response.error.code === 'INVALID_PAYLOAD'
+        ) {
+          sessionStoppedRef.current = true;
+          clearReconnectTimers();
+          clearRoomToken(targetCode);
+          activeTokenRef.current = null;
+          activeRoomCodeRef.current = null;
+          teardownClient();
+          setBusy(false);
+          setView((prev) => ({
+            ...prev,
+            status: 'terminal_error',
+            connectionStatus: 'connected',
+            showManualRetry: false,
+            hand: [],
+            terminalError: mapTerminalError(response.error.code, response.error.message),
+          }));
+          return;
+        }
+
+        const attemptIdx = Math.min(retryAttemptRef.current, RECONNECT_BACKOFF_MS.length - 1);
+        retryAttemptRef.current += 1;
+        const delay = RECONNECT_BACKOFF_MS[attemptIdx] ?? 5000;
+        retryTimerRef.current = window.setTimeout(() => {
+          retryTimerRef.current = null;
+          void attemptReconnect(targetCode, token);
+        }, delay);
+        return;
+      }
+
+      const elapsedMs =
+        disconnectedAtRef.current !== null
+          ? Math.max(0, Date.now() - disconnectedAtRef.current)
+          : response.data.reconnect_ms;
+      disconnectedAtRef.current = null;
+      retryAttemptRef.current = 0;
+      clearReconnectTimers();
+
+      activeRoomCodeRef.current = response.data.roomCode;
+      activeTokenRef.current = response.data.reconnectToken;
+      playerIdRef.current = response.data.playerId;
+
+      saveLastGuestPseudo(response.data.pseudo);
+      if (shouldClearRoomTokenOnFinished(response.data.state)) {
+        clearRoomToken(response.data.roomCode);
+        activeTokenRef.current = null;
+      } else {
+        saveRoomToken(response.data.roomCode, {
+          token: response.data.reconnectToken,
+          playerId: response.data.playerId,
+          pseudo: response.data.pseudo,
+        });
+      }
+
+      setBusy(false);
+      setView((prev) => ({
+        ...prev,
+        status: 'active',
+        connectionStatus: 'connected',
+        showManualRetry: false,
+        playerId: response.data.playerId,
+        pseudo: response.data.pseudo,
+        roomState: response.data.state,
+        hand: response.data.hand?.cards ?? [],
+        inlineError: null,
+        terminalError: null,
+      }));
+      showStatusToast(ST4_COPY.reconnectedToast(response.data.reconnect_ms || elapsedMs));
+    },
+    [ensureClient, teardownClient, clearReconnectTimers, showStatusToast],
+  );
+
+  const beginReconnect = useCallback(
+    (codeArg?: string, tokenArg?: string) => {
+      if (sessionStoppedRef.current) {
+        return;
+      }
+      const targetCode = codeArg ?? activeRoomCodeRef.current ?? roomCode;
+      const token =
+        tokenArg ??
+        activeTokenRef.current ??
+        (targetCode ? (readRoomToken(targetCode)?.token ?? null) : null);
+      if (!targetCode || !token) {
+        return;
+      }
+      activeRoomCodeRef.current = targetCode;
+      activeTokenRef.current = token;
+
+      if (disconnectedAtRef.current === null) {
+        disconnectedAtRef.current = Date.now();
+        retryAttemptRef.current = 0;
+      }
+
+      const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      setView((prev) => ({
+        ...prev,
+        connectionStatus: isOfflineNow ? 'offline' : 'reconnecting',
+      }));
+
+      if (manualRetryTimerRef.current === null) {
+        manualRetryTimerRef.current = window.setTimeout(() => {
+          manualRetryTimerRef.current = null;
+          setView((prev) => ({ ...prev, showManualRetry: true }));
+        }, MANUAL_RETRY_DELAY_MS);
+      }
+
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+
+      const attemptIdx = Math.min(retryAttemptRef.current, RECONNECT_BACKOFF_MS.length - 1);
+      const delay = isOfflineNow ? 5000 : (RECONNECT_BACKOFF_MS[attemptIdx] ?? 300);
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = null;
+        void attemptReconnect(targetCode, token);
+      }, delay);
+    },
+    [attemptReconnect, roomCode],
+  );
+
+  useEffect(() => {
+    beginReconnectRef.current = beginReconnect;
+  }, [beginReconnect]);
+
+  // Auto-reconnexion au montage / changement de route si un room_token:{roomCode} existe.
+  useEffect(() => {
+    if (!roomCode) return;
+    if (view.status !== 'prompt') return;
+    if (initialRestoreForRef.current === roomCode) return;
+    const stored = readRoomToken(roomCode);
+    if (!stored) return;
+
+    initialRestoreForRef.current = roomCode;
+    sessionStoppedRef.current = false;
+    activeRoomCodeRef.current = roomCode;
+    activeTokenRef.current = stored.token;
+    playerIdRef.current = stored.playerId;
+    disconnectedAtRef.current = Date.now();
+    retryAttemptRef.current = 0;
+
+    if (manualRetryTimerRef.current === null) {
+      manualRetryTimerRef.current = window.setTimeout(() => {
+        manualRetryTimerRef.current = null;
+        setView((prev) => ({ ...prev, showManualRetry: true }));
+      }, MANUAL_RETRY_DELAY_MS);
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setView((prev) => ({
+        ...prev,
+        connectionStatus: 'offline',
+        showManualRetry: true,
+      }));
+      return;
+    }
+
+    void attemptReconnect(roomCode, stored.token, true);
+  }, [roomCode, view.status, attemptReconnect]);
+
+  // Réaction immédiate aux événements navigateur offline / online (ST-4 / ST-5 < 100 ms).
+  useEffect(() => {
+    const handleOffline = () => {
+      if (sessionStoppedRef.current) return;
+      if (activeRoomCodeRef.current && activeTokenRef.current) {
+        if (disconnectedAtRef.current === null) {
+          disconnectedAtRef.current = Date.now();
+        }
+        setView((prev) => ({ ...prev, connectionStatus: 'offline' }));
+        if (manualRetryTimerRef.current === null) {
+          manualRetryTimerRef.current = window.setTimeout(() => {
+            manualRetryTimerRef.current = null;
+            setView((prev) => ({ ...prev, showManualRetry: true }));
+          }, MANUAL_RETRY_DELAY_MS);
+        }
+      }
+    };
+    const handleOnline = () => {
+      if (sessionStoppedRef.current) return;
+      const targetCode = activeRoomCodeRef.current;
+      const token = activeTokenRef.current;
+      if (targetCode && token && view.connectionStatus !== 'connected') {
+        if (retryTimerRef.current !== null) {
+          window.clearTimeout(retryTimerRef.current);
+          retryTimerRef.current = null;
+        }
+        void attemptReconnect(targetCode, token, true);
+      }
+    };
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [attemptReconnect, view.connectionStatus]);
+
+  const handleManualRetry = useCallback(() => {
+    const targetCode = activeRoomCodeRef.current ?? view.roomState?.roomCode ?? roomCode;
+    const token =
+      activeTokenRef.current ?? (targetCode ? (readRoomToken(targetCode)?.token ?? null) : null);
+    if (!targetCode || !token) return;
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    sessionStoppedRef.current = false;
+    void attemptReconnect(targetCode, token, true);
+  }, [attemptReconnect, roomCode, view.roomState?.roomCode]);
 
   const handleSubmitEntry = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -239,6 +660,14 @@ export function Le99RoomHost({
       return;
     }
 
+    sessionStoppedRef.current = false;
+    activeRoomCodeRef.current = response.data.roomCode;
+    activeTokenRef.current = response.data.reconnectToken;
+    playerIdRef.current = response.data.playerId;
+    disconnectedAtRef.current = null;
+    retryAttemptRef.current = 0;
+    clearReconnectTimers();
+
     saveLastGuestPseudo(validation.pseudo);
     saveRoomToken(response.data.roomCode, {
       token: response.data.reconnectToken,
@@ -249,6 +678,8 @@ export function Le99RoomHost({
     setView((prev) => ({
       ...prev,
       status: 'active',
+      connectionStatus: 'connected',
+      showManualRetry: false,
       playerId: response.data.playerId,
       pseudo: response.data.pseudo,
       roomState: response.data.state,
@@ -262,13 +693,18 @@ export function Le99RoomHost({
   };
 
   const handleLeaveAndExit = async () => {
-    const activeCode = view.roomState?.roomCode;
-    if (activeCode && clientRef.current) {
+    sessionStoppedRef.current = true;
+    clearReconnectTimers();
+    const activeCode = view.roomState?.roomCode ?? activeRoomCodeRef.current;
+    if (activeCode && clientRef.current?.isConnected()) {
       setBusy(true);
       await clientRef.current.leaveRoom(activeCode);
       clearRoomToken(activeCode);
       setBusy(false);
+    } else if (activeCode) {
+      clearRoomToken(activeCode);
     }
+    resetSessionRefs();
     teardownClient();
     launchedRoundRef.current = 0;
     onExitHome();
@@ -332,6 +768,39 @@ export function Le99RoomHost({
     if (!activeCode || !clientRef.current) return;
     setBusy(true);
     const res = await clientRef.current.contestScore(activeCode, createActionId('contest'));
+    setBusy(false);
+    if (!res.ok) {
+      setView((prev) => ({ ...prev, inlineError: res.error.message }));
+    }
+  };
+
+  const handleHostSkip = async (targetPlayerId: string) => {
+    const activeState = view.roomState;
+    if (!activeState || !clientRef.current) return;
+    setBusy(true);
+    setView((prev) => ({ ...prev, inlineError: null }));
+    const res = await clientRef.current.hostSkip({
+      roomCode: activeState.roomCode,
+      targetPlayerId,
+      turnId: activeState.turnId,
+      actionId: createActionId('skip'),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setView((prev) => ({ ...prev, inlineError: res.error.message }));
+    }
+  };
+
+  const handleHostKick = async (targetPlayerId: string) => {
+    const activeState = view.roomState;
+    if (!activeState || !clientRef.current) return;
+    setBusy(true);
+    setView((prev) => ({ ...prev, inlineError: null }));
+    const res = await clientRef.current.hostKick({
+      roomCode: activeState.roomCode,
+      targetPlayerId,
+      actionId: createActionId('kick'),
+    });
     setBusy(false);
     if (!res.ok) {
       setView((prev) => ({ ...prev, inlineError: res.error.message }));
@@ -407,7 +876,18 @@ export function Le99RoomHost({
         lastContested={view.lastContested}
         expiryWarning={view.expiryWarning}
         inlineError={view.inlineError}
+        connectionStatus={view.connectionStatus}
+        showManualRetry={view.showManualRetry}
+        statusToast={view.statusToast}
+        hostTransferNotice={view.hostTransferNotice}
         busy={busy}
+        onRetryReconnect={handleManualRetry}
+        onHostSkip={(targetPlayerId) => {
+          void handleHostSkip(targetPlayerId);
+        }}
+        onHostKick={(targetPlayerId) => {
+          void handleHostKick(targetPlayerId);
+        }}
         onPlayCard={(cardId, choice) => {
           void handlePlayCard(cardId, choice);
         }}
@@ -432,7 +912,12 @@ export function Le99RoomHost({
         roomState={view.roomState}
         currentPlayerId={view.playerId}
         inlineError={view.inlineError}
+        connectionStatus={view.connectionStatus}
+        showManualRetry={view.showManualRetry}
+        statusToast={view.statusToast}
+        hostTransferNotice={view.hostTransferNotice}
         busy={busy}
+        onRetryReconnect={handleManualRetry}
         onChangeDifficulty={(diff) => {
           void handleChangeDifficulty(diff);
         }}
@@ -477,6 +962,27 @@ export function Le99RoomHost({
           ? 'Choisis ton pseudo et la variante. Aucun compte requis.'
           : 'Entre ton pseudo (2 à 16 caractères) pour entrer en invité.'}
       </p>
+
+      {view.connectionStatus !== 'connected' ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="cel-outline-sm flex flex-col gap-2.5 rounded-[12px] bg-surface-slate-hi px-3 py-2.5 text-ink-light"
+        >
+          <span className="text-[14px] font-semibold leading-[1.35]">
+            {ST4_COPY.selfReconnecting}
+          </span>
+          {view.showManualRetry ? (
+            <button
+              type="button"
+              onClick={handleManualRetry}
+              className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-3 font-display text-[14px] font-black text-ink-on-amber uppercase"
+            >
+              {ST4_COPY.retryNow}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <form
         onSubmit={(event) => {

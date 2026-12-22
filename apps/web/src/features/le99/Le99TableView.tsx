@@ -20,8 +20,14 @@ import {
   RotateCwIcon,
   ScaleIcon,
   TrophyIcon,
+  WifiOffIcon,
 } from '../../components/Icons.js';
 import { Le99CardView } from './Le99CardView.js';
+import {
+  getHostRescueTargets,
+  ST4_COPY,
+  type Le99ConnectionStatus,
+} from './roomStore.js';
 
 interface Le99TableViewProps {
   roomState: Le99PublicRoomState;
@@ -30,7 +36,14 @@ interface Le99TableViewProps {
   lastContested: Le99ScoreContestedPayload | null;
   expiryWarning: Le99ExpiryWarningPayload | null;
   inlineError: string | null;
+  connectionStatus: Le99ConnectionStatus;
+  showManualRetry: boolean;
+  statusToast: string | null;
+  hostTransferNotice: string | null;
   busy: boolean;
+  onRetryReconnect: () => void;
+  onHostSkip: (targetPlayerId: string) => void;
+  onHostKick: (targetPlayerId: string) => void;
   onPlayCard: (cardId: string, jackChoice?: Le99JackChoice) => void;
   onContestScore: () => void;
   onDismissContest: () => void;
@@ -58,7 +71,14 @@ export function Le99TableView({
   lastContested,
   expiryWarning,
   inlineError,
+  connectionStatus,
+  showManualRetry,
+  statusToast,
+  hostTransferNotice,
   busy,
+  onRetryReconnect,
+  onHostSkip,
+  onHostKick,
   onPlayCard,
   onContestScore,
   onDismissContest,
@@ -77,7 +97,11 @@ export function Le99TableView({
 
   const isHost = roomState.hostPlayerId === currentPlayerId;
   const isFinished = roomState.phase === 'finished';
-  const isMyTurn = roomState.phase === 'playing' && roomState.currentTurnPlayerId === currentPlayerId;
+  const isConnectionLost = connectionStatus !== 'connected';
+  const isMyTurn =
+    roomState.phase === 'playing' &&
+    roomState.currentTurnPlayerId === currentPlayerId &&
+    !isConnectionLost;
 
   const currentTurnPlayer = roomState.players.find((p) => p.playerId === roomState.currentTurnPlayerId);
   const winnerPlayer = roomState.players.find((p) => p.playerId === roomState.winnerPlayerId);
@@ -85,7 +109,23 @@ export function Le99TableView({
     roomState.phase === 'playing' || roomState.phase === 'finished'
       ? roomState.players.filter((p) => roomState.playerOrder.includes(p.playerId))
       : roomState.players;
+  const disconnectedOtherPlayers = visiblePlayers.filter(
+    (p) => !p.isConnected && p.playerId !== currentPlayerId,
+  );
+  const rescueTargets = !isConnectionLost
+    ? getHostRescueTargets(roomState, currentPlayerId)
+    : [];
   const hiddenCount = Math.max(0, hand.length - 1);
+
+  // ST-4 / ST-5 (< 100 ms) : effacer immédiatement toute sélection privée dès perte réseau.
+  useEffect(() => {
+    if (!isConnectionLost) return;
+    hoveredCardIdRef.current = null;
+    setHoveredCardId(null);
+    setPendingCard(null);
+    setJackChoice(null);
+    setHandRevealed(false);
+  }, [isConnectionLost]);
 
   // Efface toute sélection obsolète lorsque le tour avance ou que la carte quitte la main.
   useEffect(() => {
@@ -244,6 +284,109 @@ export function Le99TableView({
           </div>
         ) : null}
 
+        {/* ST-4: Own connection lost / reconnecting banner */}
+        {isConnectionLost ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="cel-outline-sm flex flex-col gap-2.5 rounded-[12px] bg-surface-slate-hi px-3 py-2.5 text-ink-light"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="h-3 w-3 shrink-0 rounded-full border-2 border-ink-outline bg-diff-india" aria-hidden="true" />
+              <WifiOffIcon size={16} className="shrink-0 text-diff-india" />
+              <span className="text-[14px] font-semibold leading-[1.35]">
+                {ST4_COPY.selfReconnecting}
+              </span>
+            </div>
+            {showManualRetry ? (
+              <button
+                type="button"
+                onClick={onRetryReconnect}
+                className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary-amber px-3 font-display text-[14px] font-black text-ink-on-amber uppercase"
+              >
+                <RefreshIcon size={16} />
+                <span>{ST4_COPY.retryNow}</span>
+              </button>
+            ) : null}
+          </div>
+        ) : statusToast ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="cel-outline-sm flex items-center gap-2.5 rounded-[12px] bg-diff-souka px-3 py-2 text-white"
+          >
+            <span className="h-3 w-3 shrink-0 rounded-full border-2 border-ink-outline bg-white" aria-hidden="true" />
+            <span className="text-[14px] font-bold leading-[1.3]">{statusToast}</span>
+          </div>
+        ) : null}
+
+        {/* ST-4: Host transfer notification */}
+        {hostTransferNotice ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="cel-outline-sm flex items-center gap-2 rounded-[12px] bg-surface-slate-hi px-3 py-2 text-ink-light"
+          >
+            <CrownIcon size={16} className="shrink-0 text-primary-amber" />
+            <span className="text-[14px] font-semibold leading-[1.3]">{hostTransferNotice}</span>
+          </div>
+        ) : null}
+
+        {/* ST-4: Other players reconnecting banner */}
+        {!isFinished && disconnectedOtherPlayers.length > 0 ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="cel-outline-sm flex flex-col gap-1 rounded-[12px] bg-surface-slate-hi px-3 py-2 text-ink-light"
+          >
+            {disconnectedOtherPlayers.map((player) => (
+              <div key={player.playerId} className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-ink-outline bg-diff-india" aria-hidden="true" />
+                <span className="text-[14px] font-semibold leading-[1.3]">
+                  {ST4_COPY.playerReconnecting(player.pseudo)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {/* ST-4: Host rescue controls (opened strictly after 25 s at active player's turn) */}
+        {rescueTargets.map((target) => (
+          <section
+            key={target.playerId}
+            aria-label={`Secours hôte pour ${target.pseudo}`}
+            className="cel-outline-md flex flex-col gap-2.5 rounded-[16px] bg-surface-slate p-3.5 text-ink-light"
+          >
+            <div className="flex items-center gap-2">
+              <AlertIcon size={18} className="shrink-0 text-diff-india" />
+              <span className="font-display text-[15px] font-black uppercase">
+                Secours hôte · {target.pseudo}
+              </span>
+            </div>
+            <p className="text-[14px] font-medium leading-[1.35] text-ink-muted">
+              {target.pseudo} est absent depuis 25 s à son tour. Sa main est gardée jusqu&apos;à 120 s.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onHostSkip(target.playerId)}
+                className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-2.5 font-display text-[13px] font-black text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {ST4_COPY.skipTurn}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onHostKick(target.playerId)}
+                className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] bg-diff-nico px-2.5 font-display text-[13px] font-black text-white uppercase disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {ST4_COPY.kickPlayer}
+              </button>
+            </div>
+          </section>
+        ))}
+
         {/* Turn / phase status banner */}
         <div
           role="status"
@@ -302,9 +445,12 @@ export function Le99TableView({
                   active
                     ? 'bg-primary-amber text-ink-on-amber'
                     : 'bg-surface-slate text-ink-light'
-                }`}
+                } ${player.isConnected ? '' : 'opacity-70'}`}
               >
                 {player.isHost ? <CrownIcon size={13} /> : null}
+                {!player.isConnected ? (
+                  <WifiOffIcon size={13} className="shrink-0 text-diff-india" />
+                ) : null}
                 <span className="max-w-[96px] truncate font-display text-[13px] font-black">
                   {player.pseudo}
                 </span>
@@ -367,9 +513,9 @@ export function Le99TableView({
           {roomState.lastMove ? (
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || isConnectionLost}
               onClick={onContestScore}
-              className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-surface-slate-hi px-3.5 font-display text-[13px] font-black tracking-[0.02em] text-ink-light uppercase"
+              className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[12px] bg-surface-slate-hi px-3.5 font-display text-[13px] font-black tracking-[0.02em] text-ink-light uppercase disabled:cursor-not-allowed disabled:opacity-60"
             >
               <ScaleIcon size={16} className="text-primary-amber" />
               <span>Contester le calcul</span>
@@ -432,9 +578,9 @@ export function Le99TableView({
               {isHost && roomState.players.filter((p) => p.isConnected).length >= roomState.minPlayers ? (
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || isConnectionLost}
                   onClick={onRestart}
-                  className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
+                  className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <RefreshIcon size={18} />
                   <span>Rejouer</span>
@@ -450,7 +596,7 @@ export function Le99TableView({
               </button>
             </div>
           </section>
-        ) : pendingCard ? (
+        ) : pendingCard && !isConnectionLost ? (
           /* H-6: Confirmation pill displays ONLY the selected card while the other 3 remain face down */
           <section
             aria-label="Confirmation de pose de carte"
@@ -521,7 +667,7 @@ export function Le99TableView({
           /* ST-5: HoldToReveal private hand tray */
           <div className="cel-outline-md rounded-[18px] bg-surface-slate p-3.5">
             <HoldToReveal
-              forceHidden={isFinished || hand.length === 0}
+              forceHidden={isFinished || hand.length === 0 || isConnectionLost}
               onRevealChange={setHandRevealed}
             >
               {(revealed) => (

@@ -2,9 +2,61 @@ import type {
   Le99Card,
   Le99ErrorCode,
   Le99ExpiryWarningPayload,
+  Le99HostTransferReason,
+  Le99PublicPlayer,
   Le99PublicRoomState,
   Le99ScoreContestedPayload,
 } from '@cdi/shared/le99-client';
+
+export type Le99ConnectionStatus = 'connected' | 'reconnecting' | 'offline';
+
+export const MANUAL_RETRY_DELAY_MS = 5_000;
+export const STATUS_TOAST_DURATION_MS = 2_000;
+export const HOST_TRANSFER_NOTICE_MS = 5_000;
+
+export const ST4_COPY = {
+  selfReconnecting: 'Connexion perdue — Reconnexion en cours… Ta main reste au chaud.',
+  retryNow: 'Réessayer maintenant',
+  playerReconnecting: (pseudo: string) => `${pseudo} se reconnecte… Sa main reste au chaud.`,
+  skipTurn: 'Passer son tour',
+  kickPlayer: 'Retirer du salon',
+  reconnectedToast: (reconnectMs: number) =>
+    `De retour en ligne (${formatReconnectSeconds(reconnectMs)} s).`,
+  playerBackToast: (pseudo: string) => `${pseudo} est de retour à la table.`,
+  hostTransferred: (newHostPseudo: string, reason: Le99HostTransferReason) =>
+    reason === 'leave'
+      ? `${newHostPseudo} reprend le rôle d'hôte.`
+      : `Relais automatique : ${newHostPseudo} est maintenant l'hôte.`,
+  multiTabEvictedTitle: 'Session reprise ailleurs',
+  multiTabEvictedMessage: 'Cette partie est maintenant ouverte sur un autre onglet ou appareil.',
+  kickedTitle: 'Retiré du salon',
+  kickedMessage: "Tu as été retiré du salon par l'hôte.",
+} as const;
+
+export function formatReconnectSeconds(ms: number): string {
+  const safeMs = Math.max(0, ms);
+  return (safeMs / 1000).toFixed(1).replace('.', ',');
+}
+
+export function shouldClearRoomTokenOnFinished(state: Le99PublicRoomState): boolean {
+  if (state.phase !== 'finished') {
+    return false;
+  }
+  return state.players.length < state.minPlayers;
+}
+
+export function getHostRescueTargets(
+  roomState: Le99PublicRoomState,
+  currentPlayerId: string,
+): Le99PublicPlayer[] {
+  if (roomState.phase !== 'playing' || roomState.hostPlayerId !== currentPlayerId) {
+    return [];
+  }
+  return roomState.players.filter(
+    (player) =>
+      !player.isConnected && player.hostRescueReady && player.playerId !== currentPlayerId,
+  );
+}
 
 export const TERMINAL_ERROR_CODES: ReadonlySet<Le99ErrorCode> = new Set([
   'ROOM_NOT_FOUND',
@@ -53,6 +105,13 @@ export function mapTerminalError(code: Le99ErrorCode, fallbackMessage: string): 
         message: 'Trop de salons sont ouverts en même temps. Réessaie dans un instant.',
         canCreateRoom: false,
       };
+    case 'SESSION_EXPIRED':
+      return {
+        code,
+        title: 'Session expirée',
+        message: "Tu es resté absent trop longtemps (120 s) ou tu as été retiré du salon.",
+        canCreateRoom: true,
+      };
     default:
       return {
         code,
@@ -73,6 +132,10 @@ export function createActionId(prefix = 'act'): string {
 
 export interface Le99ClientViewState {
   readonly status: 'prompt' | 'connecting' | 'active' | 'terminal_error';
+  readonly connectionStatus: Le99ConnectionStatus;
+  readonly showManualRetry: boolean;
+  readonly statusToast: string | null;
+  readonly hostTransferNotice: string | null;
   readonly playerId: string | null;
   readonly pseudo: string;
   readonly roomState: Le99PublicRoomState | null;
@@ -86,6 +149,10 @@ export interface Le99ClientViewState {
 export function createInitialLe99ViewState(initialPseudo = ''): Le99ClientViewState {
   return {
     status: 'prompt',
+    connectionStatus: 'connected',
+    showManualRetry: false,
+    statusToast: null,
+    hostTransferNotice: null,
     playerId: null,
     pseudo: initialPseudo,
     roomState: null,
