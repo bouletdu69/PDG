@@ -45,12 +45,19 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 ### État actuel
 
 - **V1 mergée sur `main`** (PR #3) : `E01` à `E04` complets (`https://cdi.bouletech.com`), `cdi-app` + `cdi-db` derrière Caddy, timer `systemd` `cdi-db-backup.timer` actif (backup quotidien `pg_dump` gzippé).
-- **Branches / PRs ouvertes empilées** (la prod `cdi-app` tourne actuellement sur `feat-dice-cards-play`) :
+- **Branches / PRs ouvertes empilées** (la prod `cdi-app` tourne actuellement sur `feat-retours-maxime`) :
   - PR #4 `feat-welcome-guide` → guide d'accueil 3 étapes (`WelcomeGuideDrawer`, clé `cdi_welcome_guide_seen_v2`) + fix viewport barre Android 3 boutons (`fixed inset-0` / `h-full` dans `AppShell.tsx` et `GameShell.tsx`, pas de `viewport-fit=cover`).
   - PR #5 `feat-feedback-box` → boîte à idées & bugs (`feedback_items`, migration `apps/server/drizzle/0001_add_feedback_items.sql`, routes `GET/POST/DELETE /api/feedback`) + dock du bas `Code QR` (remplace `QG`).
   - PR #6 `feat-dice-cards-play` → 18 jeux de dés, 52 cartes et tarot 78 cartes jouables sur 1 tel (`packages/shared/src/games/tabletop.ts` + `apps/web/src/features/tabletop/`), correctif Kinito (2 options : *Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*), variante par défaut `souka`, règle combo *Plu ou moin*, retrait de *Le podeck*.
-- **Catalogue actuel** : **27 jeux** (**24 jouables** sur téléphone : 6 `E03` + 17 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) est encore vide (`OQ-1`).
-- **Ordre de merge** : `#4` → `#5` → `#6` (ne jamais pousser directement sur `main`).
+  - `feat-retours-maxime` (partie de la PR #6, PR à ouvrir) → retours de Maxime :
+    - Jeux de cartes arbitrés par le téléphone (*Plu ou moin*, *Autobus*, *Dealeur*, *Gay-guerre*, *Chevaux* avec mises, *Traversée du désert*, *Plus ou moins* cartes).
+    - *Chiffou-doigts* fusionné en un seul jeu, *Plus ou moins* version dés supprimé, *Double face* marqué brouillon (vraies règles attendues).
+    - Le Bar : 7 cocktails avec affiche et ingrédients, sans doses.
+    - Fausses pubs plein écran (`features/ads/`) : toutes les 5 min de jeu, après 4 s sans toucher l'écran, désactivables, jamais dans *Le 99*.
+    - Noms des joueurs (`features/players/`) : demandés à chaque ouverture de l'appli, bouton `Joueurs` sur l'accueil et en partie, stockés uniquement sur le téléphone. Le moteur écrit toujours « Joueur N », remplacé à l'affichage.
+    - Salle d'attente du *99* débloquée : ne pas rendre `<main>` `inert` avec `isGameActive`, qui est déjà vrai dans la salle d'attente.
+- **Catalogue actuel** : **27 jeux** (**24 jouables** sur téléphone : 6 `E03` + 17 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 7 cocktails ; doses et préparation manquent encore (`OQ-1`).
+- **Ordre de merge** : `#4` → `#5` → `#6` → `feat-retours-maxime` (ne jamais pousser directement sur `main`).
 - **Revue en attente** : les derniers commits de PR #6 (tabletop, Kinito, feedback catalog) n'ont pas encore eu de revue par un second agent (quota 429 lors du lancement).
 
 ### Architecture réelle du code
@@ -63,7 +70,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 
 ### Commandes vérifiées
 
-- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `220/220` tests — `@cdi/shared` 81, `@cdi/server` 42, `@cdi/web` 97).
+- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `250/250` tests — `@cdi/shared` 101, `@cdi/server` 42, `@cdi/web` 107).
 - Valider Compose sans jamais fuiter `.env` : `docker compose config --quiet` (ne jamais lancer `docker compose config` sans `--quiet`).
 - Avant tout redéploiement prod : vérifier qu'aucun salon Socket.IO n'est actif via `docker logs --since 10m cdi-app`, puis `docker compose up -d --build cdi-app` et contrôler `docker ps` + `https://cdi.bouletech.com/`.
 - Note Docker : `node:26-alpine` n'embarque pas Corepack ; `docker/Dockerfile` installe `pnpm@12.30.1` via `npm install -g`.
@@ -73,6 +80,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 
 - Ne jamais mettre *Le 99* trop en avant dans l'UI ou le guide (« c'est un jeu comme un autre »).
 - Conserver le fix viewport Android (`fixed inset-0` / `h-full` dans `AppShell.tsx` et `GameShell.tsx`).
+- Le Bar ne contient que les cocktails : ne pas y mettre les noms des joueurs ni d'autres réglages.
 - Ouvrir directement les fiches de jeux sur la variante `souka` quand elle existe.
 - Kinito : uniquement 2 options après une annonce (*Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*).
 - Zéro URL CDN, zéro emoji système (icônes SVG `24×24`, `strokeWidth={2.4}`), zéro `zod`/`node:fs` dans `apps/web`.
