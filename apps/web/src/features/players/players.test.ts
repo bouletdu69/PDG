@@ -25,7 +25,7 @@ describe('noms des joueurs', () => {
     expect(addPlayerName(Array.from({ length: 16 }, (_, i) => `P${i}`), 'Zed').ok).toBe(false);
   });
 
-  it('asks who plays once per evening', () => {
+  it('asks who plays once per session, then again after 12 hours', () => {
     const storage = createSafeStorage({ local: null, session: null });
     const now = Date.now();
     expect(shouldAskPlayers(storage, now)).toBe(true);

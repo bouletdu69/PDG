@@ -35,6 +35,7 @@ import {
   markWelcomeGuideSeen,
   shouldAutoOpenWelcomeGuide,
 } from '../features/onboarding/welcomeGuideState.js';
+import { usePlayerNames } from '../features/players/playerNames.js';
 import { PlayersStart } from '../features/players/PlayersStart.js';
 import { markPlayersAsked, shouldAskPlayers } from '../features/players/playersPrompt.js';
 import { TavernScene } from '../features/tavern/TavernScene.js';
@@ -70,6 +71,7 @@ import {
   HomeIcon,
   QrCodeIcon,
   UserIcon,
+  UsersIcon,
 } from './Icons.js';
 
 export type ActiveDrawer = null | 'bar' | 'games' | 'profile' | 'guide' | 'players';
@@ -171,6 +173,7 @@ export function AppShell({
 
   const { totalCount, playableCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
+  const playerCount = usePlayerNames().length;
   const isGameActive = useIsGameActive();
   const syncQueueRef = useRef<
     ((
@@ -662,6 +665,20 @@ export function AppShell({
               )}
             </main>
           </>
+        ) : null}
+
+        {!isLe99SurfaceOpen && !isGameActive && !qgJoinOpen ? (
+          <button
+            type="button"
+            inert={Boolean(activeDrawer)}
+            aria-hidden={activeDrawer ? true : undefined}
+            onClick={() => setActiveDrawer('players')}
+            className="cel-outline-sm cel-press absolute right-3.5 z-[19] inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase tabular-nums"
+            style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 64px)' }}
+          >
+            <UsersIcon size={18} className="text-primary-amber" />
+            <span>{playerCount > 0 ? `Joueurs (${playerCount})` : 'Joueurs'}</span>
+          </button>
         ) : null}
 
         {/* Fixed Bottom Mechanical Dock (1 tap INV-3, hidden during active game) */}

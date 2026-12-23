@@ -159,3 +159,10 @@ export function createSafeStorage(candidates?: SafeStorageCandidates): SafeStora
 }
 
 export const safeStorage: SafeStorage = createSafeStorage();
+
+/** Survit à un rechargement, mais pas à la fermeture de l'appli. */
+export const appSessionStorage: SafeStorage = createSafeStorage({
+  get session() {
+    return readWindowStorage('sessionStorage');
+  },
+});

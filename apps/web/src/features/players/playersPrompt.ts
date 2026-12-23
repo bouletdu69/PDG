@@ -1,12 +1,12 @@
-import { safeStorage, type KeyValueStorage } from '../../lib/storage.js';
+import { appSessionStorage, type KeyValueStorage } from '../../lib/storage.js';
 
 /** Heure de la dernière réponse : une appli mobile peut rester ouverte plusieurs jours. */
 export const PLAYERS_ASKED_AT_KEY = 'cdi_players_asked_at_v1';
 export const PLAYERS_PROMPT_INTERVAL_MS = 12 * 60 * 60_000;
 
-/** Une fois par soirée : à l'ouverture de l'appli, sinon au premier jeu lancé. */
+/** À chaque ouverture de l'appli, ou au premier jeu lancé si elle est restée ouverte. */
 export function shouldAskPlayers(
-  storage: KeyValueStorage | null = typeof window === 'undefined' ? null : safeStorage,
+  storage: KeyValueStorage | null = typeof window === 'undefined' ? null : appSessionStorage,
   now: number = Date.now(),
 ): boolean {
   if (!storage) return false;
@@ -16,7 +16,7 @@ export function shouldAskPlayers(
 }
 
 export function markPlayersAsked(
-  storage: KeyValueStorage = safeStorage,
+  storage: KeyValueStorage = appSessionStorage,
   now: number = Date.now(),
 ): void {
   storage.setItem(PLAYERS_ASKED_AT_KEY, String(now));
