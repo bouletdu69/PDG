@@ -215,19 +215,11 @@ describe('Kinito engine (E03-REQ-02)', () => {
 });
 
 describe('Précho engine (E03-REQ-03)', () => {
-  it('uses 0 / 1 / 2 dice for souka / india / nico', () => {
-    expect(getPrechoDiceCount('souka')).toBe(0);
+  it('uses 1 / 2 dice for india / nico, and never plays without a die', () => {
     expect(getPrechoDiceCount('india')).toBe(1);
     expect(getPrechoDiceCount('nico')).toBe(2);
 
-    const souka = rollPrechoTurn(
-      createPrechoState({ difficulty: 'souka', playerCount: 2 }),
-      createSequenceRng([capsuleSample('up'), capsuleSample('up')]),
-    );
-    expect(souka.lastResult?.dice).toEqual([]);
-    expect(souka.lastResult?.kind).toBe('give');
-    expect(souka.lastResult?.sips).toBe(1);
-    expect(souka.totalSipsGiven).toBe(1);
+    expect(createPrechoState({ difficulty: 'souka' }).difficulty).toBe('india');
 
     const india = rollPrechoTurn(
       createPrechoState({ difficulty: 'india', playerCount: 2 }),

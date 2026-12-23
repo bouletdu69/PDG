@@ -258,6 +258,7 @@ function isValidDifficultyForSlug(slug: SupportedLocalGameSlug, value: unknown):
     case 'kinito':
       return value === 'unique';
     case 'precho':
+      return value === 'india' || value === 'nico';
     case 'finito':
     case 'jeu-des-duels':
     case 'chiffou-doigts':

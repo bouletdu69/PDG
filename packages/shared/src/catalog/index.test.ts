@@ -117,11 +117,13 @@ describe('catalog integrity (E01-REQ-07)', () => {
   });
 
   it('selects souka as default variant when present, otherwise first available', () => {
+    const finito = CATALOG_GAMES.find((entry) => entry.id === 'finito')!;
     const precho = CATALOG_GAMES.find((entry) => entry.id === 'precho')!;
     const cultureG = CATALOG_GAMES.find((entry) => entry.id === 'jeu-de-la-culture-g')!;
     const kinito = CATALOG_GAMES.find((entry) => entry.id === 'kinito')!;
 
-    expect(getDefaultVariantLevel(precho)).toBe('souka');
+    expect(getDefaultVariantLevel(finito)).toBe('souka');
+    expect(getDefaultVariantLevel(precho)).toBe('india');
     expect(getDefaultVariantLevel(cultureG)).toBe('souka');
     expect(getDefaultVariantLevel(kinito)).toBe('unique');
     expect(getVariantLabel('unique')).toBe('Règle unique');

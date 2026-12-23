@@ -34,7 +34,7 @@ describe('catalogViewState helpers', () => {
     const cultureG = findGameById('jeu-de-la-culture-g')!;
     const kinito = findGameById('kinito')!;
 
-    expect(resolveSelectedVariant(precho, null)?.level).toBe('souka');
+    expect(resolveSelectedVariant(precho, null)?.level).toBe('india');
     expect(resolveSelectedVariant(precho, 'nico')?.level).toBe('nico');
     expect(resolveSelectedVariant(cultureG, 'india')?.level).toBe('souka');
     expect(resolveSelectedVariant(kinito, null)?.level).toBe('unique');

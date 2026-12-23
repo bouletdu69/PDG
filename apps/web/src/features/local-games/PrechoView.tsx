@@ -30,16 +30,14 @@ interface PrechoViewProps {
   onRequestExit: () => void;
 }
 
-const PRECHO_LEVELS: readonly PrechoDifficulty[] = ['souka', 'india', 'nico'];
+const PRECHO_LEVELS: readonly PrechoDifficulty[] = ['india', 'nico'];
 
 const LEVEL_STYLES: Readonly<Record<PrechoDifficulty, string>> = {
-  souka: 'bg-diff-souka text-white',
   india: 'bg-diff-india text-ink-on-amber',
   nico: 'bg-diff-nico text-white',
 };
 
 const LEVEL_LABELS: Readonly<Record<PrechoDifficulty, string>> = {
-  souka: 'Souka · 0 dé',
   india: 'India · 1 dé',
   nico: 'Nico · 2 dés',
 };
@@ -170,7 +168,7 @@ export function PrechoView({
   return (
     <div className="flex flex-col gap-3.5">
       {/* Variant selector */}
-      <div role="group" aria-label="Choisir la difficulté Précho" className="grid grid-cols-3 gap-2">
+      <div role="group" aria-label="Choisir la difficulté Précho" className="grid grid-cols-2 gap-2">
         {PRECHO_LEVELS.map((level) => {
           const active = state.difficulty === level;
           return (
@@ -229,19 +227,11 @@ export function PrechoView({
               <CapsuleBadge face={state.lastResult.capsules[1]} index={1} />
             </div>
 
-            {state.lastResult.dice.length > 0 ? (
-              <div className="flex items-center justify-center gap-3">
-                {state.lastResult.dice.map((die, idx) => (
-                  <DiceFace key={idx} value={die} size={54} accent />
-                ))}
-              </div>
-            ) : (
-              <p className="font-mono text-[12px] font-bold text-ink-light uppercase">
-                {state.lastResult.sips > 0
-                  ? 'Mode sans dé (1 gorgée fixe)'
-                  : 'Mode sans dé (aucune gorgée)'}
-              </p>
-            )}
+            <div className="flex items-center justify-center gap-3">
+              {state.lastResult.dice.map((die, idx) => (
+                <DiceFace key={idx} value={die} size={54} accent />
+              ))}
+            </div>
           </>
         ) : state.lastResult?.kind === 'weird_figure' ? (
           <div className="flex flex-col items-center gap-2 text-center text-ink-light">

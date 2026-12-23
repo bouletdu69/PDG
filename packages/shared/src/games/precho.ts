@@ -2,7 +2,7 @@ import type { DifficultyLevel } from '../catalog/types.js';
 import { createDefaultRng, rollDie } from './dice.js';
 import { clampLocalPlayerCount, type DieValue, type Rng } from './types.js';
 
-export type PrechoDifficulty = Extract<DifficultyLevel, 'souka' | 'india' | 'nico'>;
+export type PrechoDifficulty = Extract<DifficultyLevel, 'india' | 'nico'>;
 
 export type CapsuleFace = 'up' | 'down';
 
@@ -45,16 +45,11 @@ export interface CreatePrechoOptions {
 const PRECHO_HISTORY_LIMIT = 8;
 
 export function normalizePrechoDifficulty(level?: DifficultyLevel): PrechoDifficulty {
-  if (level === 'souka' || level === 'india' || level === 'nico') {
-    return level;
-  }
-  return 'india';
+  return level === 'nico' ? 'nico' : 'india';
 }
 
-export function getPrechoDiceCount(difficulty: PrechoDifficulty): 0 | 1 | 2 {
-  if (difficulty === 'souka') return 0;
-  if (difficulty === 'india') return 1;
-  return 2;
+export function getPrechoDiceCount(difficulty: PrechoDifficulty): 1 | 2 {
+  return difficulty === 'nico' ? 2 : 1;
 }
 
 export function rollCapsule(rng: Rng = createDefaultRng()): CapsuleFace {
@@ -130,7 +125,7 @@ export function rollPrechoTurn(state: PrechoState, rng: Rng = createDefaultRng()
     dice.push(rollDie(rng));
   }
 
-  const rawSipValue = diceCount === 0 ? 1 : dice.reduce((sum, die) => sum + die, 0);
+  const rawSipValue = dice.reduce((sum, die) => sum + die, 0);
   const turnNumber = state.turnNumber + 1;
   const playerIndex = state.currentPlayerIndex;
 

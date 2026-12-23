@@ -226,17 +226,7 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02..06)', () => {
     expect(html).not.toContain('Score suffisant');
   });
 
-  it('renders PrechoView on souka, india and nico with expected dice count labels', () => {
-    const soukaHtml = renderToStaticMarkup(
-      createElement(PrechoView, {
-        initialDifficulty: 'souka',
-        onRequestExit: () => {},
-      }),
-    );
-    expect(soukaHtml).toContain('Souka · 0 dé');
-    expect(soukaHtml).toContain('Lancer (0 dé)');
-    expect(soukaHtml).toContain('Figure bizarre');
-
+  it('renders PrechoView on india and nico with expected dice count labels', () => {
     const indiaHtml = renderToStaticMarkup(
       createElement(PrechoView, {
         initialDifficulty: 'india',
@@ -244,7 +234,8 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02..06)', () => {
       }),
     );
     expect(indiaHtml).toContain('Lancer (1 dé)');
-    expect(indiaHtml).toContain('Précho');
+    expect(indiaHtml).toContain('Figure bizarre');
+    expect(indiaHtml).not.toContain('0 dé');
 
     const nicoHtml = renderToStaticMarkup(
       createElement(PrechoView, {
