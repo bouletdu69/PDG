@@ -143,7 +143,7 @@ export function auditCatalogForPublicRelease(
     checkField('recipe', recipe.id, 'id', recipe.id);
     checkField('recipe', recipe.id, 'slug', recipe.slug);
     checkField('recipe', recipe.id, 'name', recipe.name);
-    checkField('recipe', recipe.id, 'instructions', recipe.instructions);
+    checkField('recipe', recipe.id, 'instructions', recipe.instructions ?? '');
     recipe.ingredients.forEach((ingredient, idx) => {
       checkField('recipe', recipe.id, `ingredients[${idx}]`, ingredient);
     });

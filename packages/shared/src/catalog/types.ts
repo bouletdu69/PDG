@@ -31,9 +31,11 @@ export interface RecipeEntry {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
-  readonly intensity: Exclude<DifficultyLevel, 'unique'>;
+  readonly intensity?: Exclude<DifficultyLevel, 'unique'>;
   readonly ingredients: readonly string[];
-  readonly instructions: string;
+  readonly instructions?: string;
+  /** Affiche locale servie par la PWA, aussi utilisée par les fausses pubs. */
+  readonly poster?: string;
   readonly publicSafe: boolean;
 }
 

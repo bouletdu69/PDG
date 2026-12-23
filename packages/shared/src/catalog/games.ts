@@ -155,7 +155,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
           'Il faut enchaîner au moins 3 cartes justes pour pouvoir passer la main au suivant (qui garde la pile).',
           'Erreur : le joueur boit autant de gorgées que de cartes retournées sur la pile.',
           'Égalité sur une annonce plus/moins : cul sec et on repart de zéro.',
-          'Annonce groupée (combo) : tu peux annoncer plusieurs cartes d’affilée d’un coup (ex. « rouge, noir, plus ») et le croupier les retourne à la suite. Erreur = tu bois la pile et tu rejoues ; tout juste = tu passes ton tour (bonus optionnel à distribuer selon l’accord de la table).',
+          'Annonce groupée (combo) : tu peux annoncer plusieurs cartes d’affilée d’un coup (ex. « rouge, noir, plus ») et le croupier les retourne à la suite. Erreur = tu bois la pile et tu rejoues ; tout juste = les cartes comptent toutes dans ta série, et dès 3 cartes tu peux passer ton tour (bonus optionnel à distribuer selon l’accord de la table).',
         ],
       },
       {
@@ -163,7 +163,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         summary: '5 cartes d’affilée exigées avant de pouvoir passer la main.',
         rules: [
           'Mêmes règles que la version India (rouge/noir autorisé à tout moment, erreur = nombre de cartes de la pile, égalité sur plus/moins = cul sec et retour à zéro).',
-          'Annonce groupée (combo) autorisée : enchaîne plusieurs annonces d’un coup. Erreur = tu bois la pile et rejoues ; tout juste = tu passes ton tour (bonus optionnel selon la table).',
+          'Annonce groupée (combo) autorisée : enchaîne plusieurs annonces d’un coup. Erreur = tu bois la pile et rejoues ; tout juste = les cartes comptent toutes dans ta série (bonus optionnel selon la table).',
           'Pour passer son tour au joueur suivant, il faut cette fois réussir 5 cartes d’affilée.',
         ],
       },
@@ -353,7 +353,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         level: 'souka',
         summary: 'Erreur = retour au début + palier actuel × 2 gorgées.',
         rules: [
-          '4 paliers sont alignés : (1) rouge ou noir, (2) plus ou moins, (3) entre ou extérieur, (4) As à 4 / 5 à 9 / bûche (10, V, D, R).',
+          '4 paliers sont alignés : (1) rouge ou noir, (2) plus ou moins, (3) entre ou extérieur, (4) symbole de la carte (cœur, carreau, pique ou trèfle).',
           'Le but est d’enchaîner les 4 bonnes réponses d’affilée pour passer la main.',
           'En cas d’erreur, le joueur boit (numéro du palier actuel × 2) gorgées et recommence au palier 1.',
         ],

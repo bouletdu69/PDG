@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { FakeAdBanner } from '../features/ads/FakeAdBanner.js';
 import { acquireActiveGameLock } from '../features/pwa/activeGameRegistry.js';
 import {
   cancelGameShellExit,
@@ -264,6 +265,7 @@ export function GameShell({
           {typeof children === 'function'
             ? children({ exitImmediately: handleConfirmExit })
             : children}
+          <FakeAdBanner />
         </main>
 
         {isConfirmingExit ? (

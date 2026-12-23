@@ -191,6 +191,29 @@ export function isValidCardTabletopState(
     return false;
   }
   if (value.lastMessage !== null && typeof value.lastMessage !== 'string') return false;
+  if (
+    value.guessOutcome != null &&
+    (!isPlainRecord(value.guessOutcome) ||
+      !['win', 'lose', 'cul_sec'].includes(value.guessOutcome.kind as string))
+  ) {
+    return false;
+  }
+  if (
+    value.dealerHint != null &&
+    (!isPlainRecord(value.dealerHint) ||
+      typeof value.dealerHint.rank !== 'string' ||
+      (value.dealerHint.direction !== 'plus' && value.dealerHint.direction !== 'moins'))
+  ) {
+    return false;
+  }
+  if (
+    value.duelSeries != null &&
+    (!isPlainRecord(value.duelSeries) ||
+      typeof value.duelSeries.lossStreak !== 'number' ||
+      typeof value.duelSeries.culSecAtStake !== 'boolean')
+  ) {
+    return false;
+  }
   return true;
 }
 

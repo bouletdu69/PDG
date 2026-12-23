@@ -857,6 +857,24 @@ export interface SecretDealerCardState {
   readonly revealed: boolean;
 }
 
+/** Verdict affiché après une annonce : l'appli dit qui boit, distribue ou passe. */
+export interface CardGuessOutcome {
+  readonly kind: 'win' | 'lose' | 'cul_sec';
+  /** `null` pour un cul sec ou une victoire sans gorgées. */
+  readonly sips: number | null;
+}
+
+export interface DealerHint {
+  readonly rank: string;
+  readonly direction: 'plus' | 'moins';
+}
+
+export interface DuelSeries {
+  readonly lastLoser: 1 | 2 | null;
+  readonly lossStreak: number;
+  readonly culSecAtStake: boolean;
+}
+
 export interface CardTabletopState {
   readonly slug: TabletopGameSlug;
   readonly difficulty: DifficultyLevel;
@@ -875,6 +893,9 @@ export interface CardTabletopState {
   readonly streak: number;
   readonly actionCount: number;
   readonly lastMessage: string | null;
+  readonly guessOutcome?: CardGuessOutcome | null;
+  readonly dealerHint?: DealerHint | null;
+  readonly duelSeries?: DuelSeries | null;
 }
 
 const FLOWER_LABELS: readonly string[] = [
@@ -891,8 +912,12 @@ const AUTOBUS_LABELS: readonly string[] = [
   'Palier 1 · Rouge/Noir',
   'Palier 2 · Plus/Moins',
   'Palier 3 · Entre/Ext.',
-  'Palier 4 · Famille',
+  'Palier 4 · Symbole',
 ];
+
+function formatSips(count: number): string {
+  return `${count} gorgée${count > 1 ? 's' : ''}`;
+}
 
 function drawWithReshuffle(
   drawPile: readonly TabletopCard[],
@@ -981,7 +1006,7 @@ function buildInitialLayout(
           faceUp: false,
         };
       });
-      lastMessage = 'Enchaîne les 4 paliers sans erreur.';
+      lastMessage = 'Palier 1 : rouge ou noir ?';
       break;
     }
     case 'ligne_verte': {
@@ -1062,7 +1087,7 @@ function buildInitialLayout(
       const cardA = drawPile.shift() ?? null;
       const cardB = drawPile.shift() ?? null;
       duel = { cardA, cardB, revealed: false };
-      lastMessage = 'Retourne les 2 cartes pour lancer le duel.';
+      lastMessage = 'Appuie sur Jouer pour retourner 2 cartes.';
       break;
     }
     case 'pile': {
@@ -1085,7 +1110,7 @@ function buildInitialLayout(
     case 'secret_draw': {
       const card = drawPile.shift() ?? null;
       secretCard = { card, revealed: false };
-      lastMessage = 'Le croupier regarde la carte secrètement puis répond « plus » ou « moins ».';
+      lastMessage = 'Le téléphone est le croupier : choisis une valeur, tu as 2 essais.';
       break;
     }
     case 'free': {
@@ -1182,6 +1207,9 @@ export function redealBoard(
   return {
     ...state,
     ...next,
+    guessOutcome: null,
+    dealerHint: null,
+    duelSeries: null,
     streak: 0,
     actionCount: state.actionCount + 1,
     lastMessage: 'Nouvelle donne distribuée.',
@@ -1247,6 +1275,7 @@ export function clearPile(
     discardPile: res.discardPile,
     piles: nextPiles,
     streak: state.layout === 'pile' ? 0 : state.streak,
+    guessOutcome: null,
     actionCount: state.actionCount + 1,
     lastMessage: `Pile vidée (${removed.length} carte${removed.length > 1 ? 's' : ''}) · nouvelle carte posée.`,
   };
@@ -1282,21 +1311,49 @@ export function revealDuelPair(state: CardTabletopState): CardTabletopState {
     return state;
   }
   const { cardA, cardB } = state.duel;
-  const gap = Math.abs(cardA.numericValue - cardB.numericValue);
-  let msg: string;
-  if (cardA.numericValue === cardB.numericValue) {
-    msg = 'BATAILLE ! Égalité → Cul sec !';
-  } else if (cardA.numericValue > cardB.numericValue) {
-    msg = `Joueur 1 gagne (écart ${gap} · max ${cardA.numericValue}).`;
-  } else {
-    msg = `Joueur 2 gagne (écart ${gap} · max ${cardB.numericValue}).`;
-  }
-  return {
-    ...state,
-    duel: { ...state.duel, revealed: true },
-    actionCount: state.actionCount + 1,
-    lastMessage: msg,
+  const series: DuelSeries = state.duelSeries ?? {
+    lastLoser: null,
+    lossStreak: 0,
+    culSecAtStake: false,
   };
+  const reveal = (duelSeries: DuelSeries, lastMessage: string): CardTabletopState => ({
+    ...state,
+    duel: { cardA, cardB, revealed: true },
+    duelSeries,
+    actionCount: state.actionCount + 1,
+    lastMessage,
+  });
+
+  if (cardA.numericValue === cardB.numericValue) {
+    return state.difficulty === 'souka'
+      ? reveal(series, 'Bataille ! Égalité, on rejoue.')
+      : reveal(
+          { ...series, culSecAtStake: true },
+          'BATAILLE ! Cul sec en jeu : le prochain perdant le prend.',
+        );
+  }
+
+  const loser: 1 | 2 = cardA.numericValue < cardB.numericValue ? 1 : 2;
+  const lossStreak = series.lastLoser === loser ? series.lossStreak + 1 : 1;
+  const nextSeries: DuelSeries = { lastLoser: loser, lossStreak, culSecAtStake: false };
+  if (series.culSecAtStake) {
+    return reveal(nextSeries, `Joueur ${loser} perd la bataille : cul sec !`);
+  }
+  const high = Math.max(cardA.numericValue, cardB.numericValue);
+  const gap = Math.abs(cardA.numericValue - cardB.numericValue);
+  const sips =
+    state.difficulty === 'souka' ? 1 + lossStreak : state.difficulty === 'nico' ? high : gap;
+  const streakNote =
+    state.difficulty === 'souka' && lossStreak > 1 ? ` (${lossStreak} défaites d’affilée)` : '';
+  return reveal(nextSeries, `Joueur ${loser} boit ${formatSips(sips)}${streakNote}.`);
+}
+
+/** Un seul geste : distribue si besoin, puis retourne les 2 cartes et donne le verdict. */
+export function playDuelRound(
+  state: CardTabletopState,
+  rng: Rng = createDefaultRng(),
+): CardTabletopState {
+  return revealDuelPair(state.duel?.revealed ? dealDuelPair(state, rng) : state);
 }
 
 export function drawSecretDealerCard(
@@ -1316,10 +1373,12 @@ export function drawSecretDealerCard(
     drawPile: res.drawPile,
     discardPile: res.discardPile,
     secretCard: { card, revealed: false },
+    guessOutcome: null,
+    dealerHint: null,
     actionCount: state.actionCount + 1,
     lastMessage: res.reshuffled
-      ? 'Paquet remélangé · nouvelle carte secrète prête.'
-      : 'Nouvelle carte secrète prête · maintiens pour regarder.',
+      ? 'Paquet remélangé · nouvelle carte à deviner.'
+      : 'Nouvelle carte à deviner.',
   };
 }
 
@@ -1651,6 +1710,9 @@ export function reshuffleFullDeck(
   return {
     ...state,
     ...next,
+    guessOutcome: null,
+    dealerHint: null,
+    duelSeries: null,
     streak: 0,
     actionCount: state.actionCount + 1,
     lastMessage: 'Paquet complet remélangé.',
@@ -1664,7 +1726,8 @@ export function setCardTabletopDifficulty(
   if (state.difficulty === difficulty) {
     return state;
   }
-  return { ...state, difficulty };
+  // Un cul sec en jeu ne suit pas dans une variante qui ne le connaît pas.
+  return { ...state, difficulty, duelSeries: null };
 }
 
 export function finishCardTabletop(state: CardTabletopState): CardTabletopState {
@@ -1676,4 +1739,288 @@ export function finishCardTabletop(state: CardTabletopState): CardTabletopState 
 
 export function getTarotPotTotal(state: CardTabletopState): number {
   return state.tarotPot.reduce((sum, card) => sum + card.numericValue, 0);
+}
+
+/* ========================================================================== */
+/*  Annonces arbitrées : Plu ou moin, L'autobus, Le dealeur                   */
+/* ========================================================================== */
+
+export type PileCall = 'red' | 'black' | 'higher' | 'lower';
+
+export const PILE_CALL_LIMIT = 8;
+
+/** Nombre de cartes justes d'affilée exigé avant de pouvoir passer la main. */
+export function getPileStreakGoal(difficulty: DifficultyLevel): number {
+  return difficulty === 'nico' ? 5 : 3;
+}
+
+function isPileCallCorrect(call: PileCall, card: TabletopCard, previous: TabletopCard): boolean {
+  switch (call) {
+    case 'red':
+      return card.isRed;
+    case 'black':
+      return !card.isRed;
+    case 'higher':
+      return card.numericValue > previous.numericValue;
+    case 'lower':
+      return card.numericValue < previous.numericValue;
+  }
+}
+
+/** Retourne autant de cartes que d'annonces, puis dit si le joueur boit ou peut passer. */
+export function playPileCalls(
+  state: CardTabletopState,
+  calls: readonly PileCall[],
+  rng: Rng = createDefaultRng(),
+): CardTabletopState {
+  const pile = state.piles[0] ?? [];
+  const start = pile[pile.length - 1];
+  if (
+    state.phase === 'finished' ||
+    state.guessOutcome ||
+    !start ||
+    calls.length === 0 ||
+    calls.length > PILE_CALL_LIMIT
+  ) {
+    return state;
+  }
+  if (state.drawPile.length + state.discardPile.length < calls.length) {
+    return { ...state, lastMessage: 'Plus assez de cartes : vide la pile pour continuer.' };
+  }
+  const res = drawWithReshuffle(state.drawPile, state.discardPile, calls.length, rng);
+  const nextPile = [...pile, ...res.drawn];
+
+  let failed = false;
+  let tied = false;
+  let previous = start;
+  res.drawn.forEach((card, index) => {
+    const call = calls[index];
+    if (call && !failed && !tied && !isPileCallCorrect(call, card, previous)) {
+      const isTie =
+        (call === 'higher' || call === 'lower') && card.numericValue === previous.numericValue;
+      if (isTie) tied = true;
+      else failed = true;
+    }
+    previous = card;
+  });
+
+  const base: CardTabletopState = {
+    ...state,
+    drawPile: res.drawPile,
+    discardPile: res.discardPile,
+    piles: [nextPile],
+    actionCount: state.actionCount + 1,
+  };
+  if (tied) {
+    return {
+      ...base,
+      streak: 0,
+      guessOutcome: { kind: 'cul_sec', sips: null },
+      lastMessage: 'Égalité : cul sec, et on repart de zéro !',
+    };
+  }
+  if (failed) {
+    return {
+      ...base,
+      streak: 0,
+      guessOutcome: { kind: 'lose', sips: nextPile.length },
+      lastMessage: `Raté ! Bois ${formatSips(nextPile.length)}, puis rejoue.`,
+    };
+  }
+  const streak = state.streak + calls.length;
+  const missing = getPileStreakGoal(state.difficulty) - streak;
+  return {
+    ...base,
+    streak,
+    lastMessage:
+      missing > 0
+        ? `Bien vu ! Encore ${missing} carte${missing > 1 ? 's' : ''} avant de pouvoir passer.`
+        : 'Bien vu ! Tu peux passer ton tour ou continuer.',
+  };
+}
+
+/** Le joueur suivant garde la pile, mais sa série repart de zéro. */
+export function passPileTurn(state: CardTabletopState): CardTabletopState {
+  if (
+    state.phase === 'finished' ||
+    state.guessOutcome ||
+    state.streak < getPileStreakGoal(state.difficulty)
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    streak: 0,
+    actionCount: state.actionCount + 1,
+    lastMessage: 'Tour passé : au joueur suivant, la pile reste.',
+  };
+}
+
+export type AutobusAnswer =
+  | 'red'
+  | 'black'
+  | 'higher'
+  | 'lower'
+  | 'between'
+  | 'outside'
+  | StandardSuit;
+
+const AUTOBUS_ANSWERS: readonly (readonly AutobusAnswer[])[] = [
+  ['red', 'black'],
+  ['higher', 'lower'],
+  ['between', 'outside'],
+  STANDARD_SUITS,
+];
+
+const AUTOBUS_QUESTIONS: readonly string[] = [
+  'Palier 1 : rouge ou noir ?',
+  'Palier 2 : plus ou moins ?',
+  'Palier 3 : entre ou extérieur ?',
+  'Palier 4 : quel symbole ?',
+];
+
+/** Palier en cours (0 à 3), ou `null` si la ligne est terminée. */
+export function getAutobusStage(state: CardTabletopState): number | null {
+  if (state.layout !== 'autobus' || state.guessOutcome) return null;
+  const index = state.slots.findIndex((slot) => !slot.faceUp);
+  return index === -1 ? null : index;
+}
+
+export function getAutobusAnswers(state: CardTabletopState): readonly AutobusAnswer[] {
+  const stage = getAutobusStage(state);
+  return stage === null ? [] : (AUTOBUS_ANSWERS[stage] ?? []);
+}
+
+export function answerAutobus(state: CardTabletopState, answer: AutobusAnswer): CardTabletopState {
+  const stage = getAutobusStage(state);
+  if (state.phase === 'finished' || stage === null || !getAutobusAnswers(state).includes(answer)) {
+    return state;
+  }
+  const card = state.slots[stage]?.card;
+  if (!card) return state;
+  const value = card.numericValue;
+  const first = state.slots[0]?.card.numericValue ?? value;
+  const second = state.slots[1]?.card.numericValue ?? value;
+  const low = Math.min(first, second);
+  const high = Math.max(first, second);
+
+  let correct = false;
+  let tie = false;
+  if (stage === 0) {
+    correct = card.isRed === (answer === 'red');
+  } else if (stage === 1) {
+    tie = value === first;
+    correct = answer === 'higher' ? value > first : value < first;
+  } else if (stage === 2) {
+    tie = value === low || value === high;
+    correct = answer === 'between' ? value > low && value < high : value < low || value > high;
+  } else {
+    correct = card.suit === answer;
+  }
+
+  const slots = state.slots.map((slot, index) =>
+    index === stage ? { ...slot, faceUp: true } : slot,
+  );
+  const base: CardTabletopState = { ...state, slots, actionCount: state.actionCount + 1 };
+  const label = formatTabletopCardLabel(card);
+
+  if (tie && state.difficulty !== 'souka') {
+    return {
+      ...base,
+      guessOutcome: { kind: 'cul_sec', sips: null },
+      lastMessage: `${label} : égalité, cul sec ! Retour au palier 1.`,
+    };
+  }
+  if (!correct) {
+    const sips =
+      state.difficulty === 'nico'
+        ? slots
+            .slice(0, stage + 1)
+            .reduce((sum, slot) => sum + slot.card.numericValue, 0)
+        : (stage + 1) * 2;
+    return {
+      ...base,
+      guessOutcome: { kind: 'lose', sips },
+      lastMessage: `${label} : raté ! Bois ${formatSips(sips)}. Retour au palier 1.`,
+    };
+  }
+  if (stage === state.slots.length - 1) {
+    return {
+      ...base,
+      guessOutcome: { kind: 'win', sips: null },
+      lastMessage: `${label} : 4 sur 4, tu descends du bus ! Au suivant.`,
+    };
+  }
+  return { ...base, lastMessage: `${label} : bien vu ! ${AUTOBUS_QUESTIONS[stage + 1] ?? ''}` };
+}
+
+function getStandardRankValue(rank: string): number | null {
+  return STANDARD52_RANKS.find((entry) => entry.rank === rank)?.numericValue ?? null;
+}
+
+/** Valeurs encore possibles : présentes dans le paquet et compatibles avec l'indice. */
+export function getDealerChoices(state: CardTabletopState): readonly string[] {
+  if (state.guessOutcome || !state.secretCard?.card || state.secretCard.revealed) return [];
+  const counts = getRemainingRankCounts(state);
+  const hint = state.dealerHint ?? null;
+  const hintValue = hint ? getStandardRankValue(hint.rank) : null;
+  return STANDARD52_RANKS.filter((entry) => {
+    if ((counts[entry.rank] ?? 0) === 0) return false;
+    if (!hint || hintValue === null) return true;
+    return hint.direction === 'plus'
+      ? entry.numericValue > hintValue
+      : entry.numericValue < hintValue;
+  }).map((entry) => entry.rank);
+}
+
+export function guessDealerCard(state: CardTabletopState, rank: string): CardTabletopState {
+  const card = state.secretCard?.card;
+  const guessed = getStandardRankValue(rank);
+  if (
+    state.phase === 'finished' ||
+    !card ||
+    guessed === null ||
+    !getDealerChoices(state).includes(rank)
+  ) {
+    return state;
+  }
+  const isSecondTry = Boolean(state.dealerHint);
+  const base: CardTabletopState = { ...state, actionCount: state.actionCount + 1 };
+
+  if (card.rank !== rank && !isSecondTry) {
+    const direction = card.numericValue > guessed ? 'plus' : 'moins';
+    return {
+      ...base,
+      dealerHint: { rank, direction },
+      lastMessage: `Ce n’est pas ${rank} : c’est ${direction}. Dernier essai !`,
+    };
+  }
+
+  const revealed = { card, revealed: true };
+  const label = formatTabletopCardLabel(card);
+  if (card.rank !== rank) {
+    const sips = Math.abs(card.numericValue - guessed);
+    return {
+      ...base,
+      secretCard: revealed,
+      guessOutcome: { kind: 'lose', sips },
+      lastMessage: `${label} : raté ! Bois ${formatSips(sips)}.`,
+    };
+  }
+
+  const closesRank =
+    state.difficulty !== 'souka' && !state.drawPile.some((entry) => entry.rank === card.rank);
+  const sips = closesRank
+    ? card.numericValue * 2
+    : state.difficulty === 'nico'
+      ? card.numericValue
+      : isSecondTry
+        ? 5
+        : 10;
+  return {
+    ...base,
+    secretCard: revealed,
+    guessOutcome: { kind: 'win', sips },
+    lastMessage: `${label} : trouvé ! Distribue ${formatSips(sips)}${closesRank ? ' (fermeture ×2)' : ''}.`,
+  };
 }

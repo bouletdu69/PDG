@@ -29,20 +29,34 @@ export function BarDrawer({ recipes, onReturnHome }: BarDrawerProps) {
               key={recipe.id}
               className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-night p-4"
             >
+              {recipe.poster ? (
+                <img
+                  src={recipe.poster}
+                  alt={`Affiche du cocktail ${recipe.name}`}
+                  width={640}
+                  height={640}
+                  loading="lazy"
+                  className="h-auto w-full rounded-[10px] border-2 border-ink-outline"
+                />
+              ) : null}
               <div className="flex items-start justify-between gap-2">
                 <h3 className="font-display text-[16px] font-extrabold tracking-[0.02em] text-primary-amber uppercase">
                   {recipe.name}
                 </h3>
-                <span className="shrink-0 rounded-[8px] border-2 border-ink-outline bg-surface-slate-hi px-2 py-0.5 font-mono text-[12px] font-bold text-ink-light uppercase">
-                  {getVariantShortLabel(recipe.intensity)}
-                </span>
+                {recipe.intensity ? (
+                  <span className="shrink-0 rounded-[8px] border-2 border-ink-outline bg-surface-slate-hi px-2 py-0.5 font-mono text-[12px] font-bold text-ink-light uppercase">
+                    {getVariantShortLabel(recipe.intensity)}
+                  </span>
+                ) : null}
               </div>
               <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[14px] text-ink-light">
                 {recipe.ingredients.map((ingredient) => (
                   <li key={ingredient}>{ingredient}</li>
                 ))}
               </ul>
-              <p className="text-[14px] leading-[1.42] text-ink-muted">{recipe.instructions}</p>
+              {recipe.instructions ? (
+                <p className="text-[14px] leading-[1.42] text-ink-muted">{recipe.instructions}</p>
+              ) : null}
             </li>
           ))}
         </ul>

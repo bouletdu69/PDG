@@ -19,6 +19,7 @@ import {
   TrashIcon,
   UserIcon,
 } from '../../components/Icons.js';
+import { FakeAdsToggle } from '../ads/FakeAdsToggle.js';
 import { FeedbackBoxView } from '../feedback/FeedbackBoxView.js';
 import { AvatarArtwork } from './AvatarArtwork.js';
 import { LegalPrivacyView } from './LegalPrivacyView.js';
@@ -290,6 +291,8 @@ export function ProfileDrawer({
           <span>Boîte à idées &amp; bugs</span>
         </button>
 
+        <FakeAdsToggle />
+
         {onOpenGuide ? (
           <button
             type="button"
@@ -491,6 +494,8 @@ export function ProfileDrawer({
           <MessageSquareIcon size={16} />
           <span>Boîte à idées &amp; bugs</span>
         </button>
+
+        <FakeAdsToggle />
 
         {onOpenGuide ? (
           <button

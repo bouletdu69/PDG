@@ -199,7 +199,8 @@ describe('TabletopCardsView SSR smoke', () => {
       }),
     );
     expect(dealerHtml).toContain('fermeture');
-    expect(dealerHtml).toContain('Maintenir (croupier)');
+    expect(dealerHtml).toContain('Essai 1 sur 2');
+    expect(dealerHtml).toContain('Annoncer A, 4 restantes');
   });
 });
 

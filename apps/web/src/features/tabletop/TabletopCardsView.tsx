@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
-  STANDARD52_RANK_ORDER,
   STANDARD_SUITS,
   STANDARD_SUIT_LABELS,
   clearPile,
   clearSecretHandToDiscard,
   createCardTabletopState,
-  dealDuelPair,
   discardFromSecretHand,
   discardSlotCard,
   drawHorseCard,
-  drawSecretDealerCard,
   drawTarotTrump,
   drawToFreeTable,
   drawToPile,
@@ -19,16 +16,14 @@ import {
   finishCardTabletop,
   flipBoardSlot,
   formatTabletopCardLabel,
-  getRemainingRankCounts,
   getTabletopPreset,
   getTarotPotTotal,
+  playDuelRound,
   redealBoard,
   resetHorsesRace,
   resetTarotPot,
   reshuffleFullDeck,
-  revealDuelPair,
   revealHorseMilestone,
-  revealSecretDealerCard,
   setCardTabletopDifficulty,
   stepBackHorse,
   type CardTabletopState,
@@ -38,12 +33,12 @@ import {
 import { HoldToReveal } from '../../components/HoldToReveal.js';
 import {
   CardsIcon,
-  EyeIcon,
   MinusIcon,
   RefreshIcon,
   TrashIcon,
   TrophyIcon,
 } from '../../components/Icons.js';
+import { AutobusBoard, DealerBoard, PileCallsBoard } from './CardGuessBoards.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
 import {
   isValidCardTabletopState,
@@ -275,49 +270,8 @@ export function TabletopCardsView({
         );
       }
 
-      case 'autobus': {
-        const revealedSum = state.slots
-          .filter((s) => s.faceUp)
-          .reduce((sum, s) => sum + s.card.numericValue, 0);
-        return (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              {state.slots.map((slot) => (
-                <div
-                  key={slot.id}
-                  className="flex flex-col items-center gap-1.5 rounded-[12px] bg-surface-night/35 p-2"
-                >
-                  <PlayingCardView
-                    card={slot.card}
-                    faceDown={!slot.faceUp}
-                    size="md"
-                    ariaLabel={
-                      slot.faceUp
-                        ? `${slot.label} : ${formatTabletopCardLabel(slot.card)}`
-                        : `Retourner ${slot.label}`
-                    }
-                    onClick={() => setState((prev) => flipBoardSlot(prev, slot.id))}
-                  />
-                  <span className="text-center font-mono text-[11px] font-bold leading-tight text-ink-light">
-                    {slot.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="text-center font-mono text-[12px] font-bold text-primary-amber tabular-nums">
-              Somme retournée : {revealedSum}
-            </p>
-            <button
-              type="button"
-              onClick={() => setState((prev) => redealBoard(prev))}
-              className="cel-outline-md cel-press inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[15px] font-black text-ink-on-amber uppercase"
-            >
-              <RefreshIcon size={18} />
-              <span>Recommencer au palier 1</span>
-            </button>
-          </div>
-        );
-      }
+      case 'autobus':
+        return <AutobusBoard state={state} update={setState} />;
 
       case 'ligne_verte': {
         const giveRow = state.slots.filter((s) => s.group === 'distribuer');
@@ -552,21 +506,20 @@ export function TabletopCardsView({
             </div>
             <button
               type="button"
-              onClick={() =>
-                setState((prev) =>
-                  duel.revealed ? dealDuelPair(prev) : revealDuelPair(prev),
-                )
-              }
+              onClick={() => setState((prev) => playDuelRound(prev))}
               className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
             >
-              {duel.revealed ? <CardsIcon size={18} /> : <EyeIcon size={18} />}
-              <span>{duel.revealed ? 'Nouveau duel' : 'Retourner les 2 cartes'}</span>
+              <CardsIcon size={18} />
+              <span>Jouer</span>
             </button>
           </div>
         );
       }
 
       case 'pile': {
+        if (slug === 'plu-ou-moin') {
+          return <PileCallsBoard state={state} update={setState} />;
+        }
         const pile = state.piles[0] ?? [];
         const topCard = pile[pile.length - 1] ?? null;
         const prevCard = pile.length >= 2 ? pile[pile.length - 2] ?? null : null;
@@ -658,74 +611,8 @@ export function TabletopCardsView({
         );
       }
 
-      case 'secret_draw': {
-        const secret = state.secretCard;
-        const rankCounts = preset.showRankTracker ? getRemainingRankCounts(state) : null;
-        return (
-          <div className="flex flex-col gap-3">
-            {secret?.card && !secret.revealed ? (
-              <HoldToReveal
-                hiddenLabel="Maintenir (croupier)"
-                revealedLabel="Relâche pour cacher"
-              >
-                {(revealed) => (
-                  <div className="flex justify-center py-2">
-                    <PlayingCardView card={secret.card} faceDown={!revealed} size="lg" />
-                  </div>
-                )}
-              </HoldToReveal>
-            ) : (
-              <div className="flex justify-center py-2">
-                <PlayingCardView card={secret?.card ?? null} faceDown={!secret?.revealed} size="lg" />
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() =>
-                setState((prev) =>
-                  secret?.card && !secret.revealed
-                    ? revealSecretDealerCard(prev)
-                    : drawSecretDealerCard(prev),
-                )
-              }
-              className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
-            >
-              {secret?.card && !secret.revealed ? <EyeIcon size={18} /> : <CardsIcon size={18} />}
-              <span>
-                {secret?.card && !secret.revealed
-                  ? 'Révéler à la table'
-                  : 'Carte secrète suivante'}
-              </span>
-            </button>
-
-            {rankCounts ? (
-              <div className="rounded-[12px] border-2 border-ink-outline bg-surface-night/75 p-2.5">
-                <p className="font-mono text-[11px] font-bold text-ink-muted uppercase">
-                  Restantes par valeur (0 = fermeture ×2)
-                </p>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {STANDARD52_RANK_ORDER.map((rank) => {
-                    const count = rankCounts[rank] ?? 0;
-                    return (
-                      <span
-                        key={rank}
-                        className={`rounded-[6px] border border-ink-outline px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
-                          count === 0
-                            ? 'bg-diff-nico text-white'
-                            : 'bg-surface-slate text-ink-light'
-                        }`}
-                      >
-                        {rank}:{count}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        );
-      }
+      case 'secret_draw':
+        return <DealerBoard state={state} update={setState} />;
 
       case 'free': {
         return (

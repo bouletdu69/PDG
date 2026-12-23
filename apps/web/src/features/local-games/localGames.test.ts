@@ -407,7 +407,7 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02..06)', () => {
     expect(v2Html).toContain('Palier 4 joueurs : 8 gorgées à distribuer');
   });
 
-  it('renders WizzWazzWouzzView with Wazz/Wouzz disabled on turn 1 and duplicate warning when active', () => {
+  it('renders WizzWazzWouzzView as an animal tracker with a duplicate warning', () => {
     const turn1Html = renderToStaticMarkup(
       createElement(WizzWazzWouzzView, {
         initialDifficulty: 'india',
@@ -416,12 +416,9 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02..06)', () => {
     );
     expect(turn1Html).toContain('Guide oral hors-ligne');
     expect(turn1Html).toContain('1er tour : Wazz et Wouzz sont interdits.');
-    expect(turn1Html).toContain('Animal · 5g');
-    expect(turn1Html).toContain('Wazz/lent · 8g');
-    expect(turn1Html).toContain('Wizz · 10g');
-    // Wazz and Wouzz buttons disabled on turn 1
-    const disabledCount = (turn1Html.match(/disabled=""/g) ?? []).length;
-    expect(disabledCount).toBe(2);
+    expect(turn1Html).toContain('Animaux cités (0)');
+    // Retour de la bande : le téléphone ne suit plus qui joue, seulement les animaux.
+    expect(turn1Html).not.toContain('Joueur 1');
 
     // After turn 1 with duplicate animal warning
     let after = playWizz(createWizzState({ difficulty: 'india', playerCount: 4 }));
