@@ -37,3 +37,44 @@ Monorepo greenfield de la PWA mobile de jeux de soirée et cocktails maison *La 
 - Exclure `/api/*` et `/socket.io/*` du `navigateFallback` Fastify et Service Worker, et activer `trustProxy: true` dans Fastify pour les cookies `Secure` et callbacks OAuth derrière Caddy.
 
 <!-- /bmad:context -->
+
+## Reprise rapide (mis à jour le 2026-12-23)
+
+Cette section vit hors des balises `bmad:context` pour être conservée au refresh et donner immédiatement le contexte réel à toute IA arrivant dans le dépôt (ne jamais y mettre de secret, IP, port SSH, token ou nom civil — le dépôt Git est public).
+
+### État actuel
+
+- **V1 mergée sur `main`** (PR #3) : `E01` à `E04` complets (`https://cdi.bouletech.com`), `cdi-app` + `cdi-db` derrière Caddy, timer `systemd` `cdi-db-backup.timer` actif (backup quotidien `pg_dump` gzippé).
+- **Branches / PRs ouvertes empilées** (la prod `cdi-app` tourne actuellement sur `feat-dice-cards-play`) :
+  - PR #4 `feat-welcome-guide` → guide d'accueil 3 étapes (`WelcomeGuideDrawer`, clé `cdi_welcome_guide_seen_v2`) + fix viewport barre Android 3 boutons (`fixed inset-0` / `h-full` dans `AppShell.tsx` et `GameShell.tsx`, pas de `viewport-fit=cover`).
+  - PR #5 `feat-feedback-box` → boîte à idées & bugs (`feedback_items`, migration `apps/server/drizzle/0001_add_feedback_items.sql`, routes `GET/POST/DELETE /api/feedback`) + dock du bas `Code QR` (remplace `QG`).
+  - PR #6 `feat-dice-cards-play` → 18 jeux de dés, 52 cartes et tarot 78 cartes jouables sur 1 tel (`packages/shared/src/games/tabletop.ts` + `apps/web/src/features/tabletop/`), correctif Kinito (2 options : *Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*), variante par défaut `souka`, règle combo *Plu ou moin*, retrait de *Le podeck*.
+- **Catalogue actuel** : **29 jeux** (**26 jouables** sur téléphone : 7 `E03` + 18 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) est encore vide (`OQ-1`).
+- **Ordre de merge** : `#4` → `#5` → `#6` (ne jamais pousser directement sur `main`).
+- **Revue en attente** : les derniers commits de PR #6 (tabletop, Kinito, feedback catalog) n'ont pas encore eu de revue par un second agent (quota 429 lors du lancement).
+
+### Architecture réelle du code
+
+- `packages/shared` (`@cdi/shared`) :
+  - Client-safe (zéro `zod`, zéro `node:fs`) : `./catalog`, `./games`, `./le99-engine`, `./le99-client`, `./profile-client`, `./session-client`, `./feedback-client`.
+  - Serveur (avec Zod) : `./env`, `./errors`, `./telemetry`, `./profile`, `./session`, `./feedback`, `./le99`.
+- `apps/server` (`@cdi/server`) : Fastify + Better Auth (Google OAuth + invité) + Socket.IO (*Le 99*, projection privée `INV-4`) + Drizzle ORM (`apps/server/drizzle/`) + `POST /api/telemetry` + `GET/POST/DELETE /api/feedback`.
+- `apps/web` (`@cdi/web`) : React 19 + Vite 8 + Tailwind 4 + `vite-plugin-pwa` (`registerType: 'prompt'`).
+
+### Commandes vérifiées
+
+- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `220/220` tests — `@cdi/shared` 81, `@cdi/server` 42, `@cdi/web` 97).
+- Valider Compose sans jamais fuiter `.env` : `docker compose config --quiet` (ne jamais lancer `docker compose config` sans `--quiet`).
+- Avant tout redéploiement prod : vérifier qu'aucun salon Socket.IO n'est actif via `docker logs --since 10m cdi-app`, puis `docker compose up -d --build cdi-app` et contrôler `docker ps` + `https://cdi.bouletech.com/`.
+- Note Docker : `node:26-alpine` n'embarque pas Corepack ; `docker/Dockerfile` installe `pnpm@12.30.1` via `npm install -g`.
+- Vérifier les idées / bugs soumis par les amis : lire la table `feedback_items` dans `cdi-db` (via `docker exec cdi-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" ...'`).
+
+### Décisions & préférences utilisateur à respecter
+
+- Ne jamais mettre *Le 99* trop en avant dans l'UI ou le guide (« c'est un jeu comme un autre »).
+- Conserver le fix viewport Android (`fixed inset-0` / `h-full` dans `AppShell.tsx` et `GameShell.tsx`).
+- Ouvrir directement les fiches de jeux sur la variante `souka` quand elle existe.
+- Kinito : uniquement 2 options après une annonce (*Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*).
+- Zéro URL CDN, zéro emoji système (icônes SVG `24×24`, `strokeWidth={2.4}`), zéro `zod`/`node:fs` dans `apps/web`.
+- Ne jamais commiter `.env`, `_bmad-output/backup-discord-jeux.md` ni la liste noire `INV-7`.
+
