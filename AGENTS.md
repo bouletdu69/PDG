@@ -59,7 +59,8 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
     - *La fleure* : vraie fleur (`FlowerBoard.tsx`), arbitrée par le téléphone. Un joueur annonce les 7 cartes, l'appli compte ses gorgées bues et données, puis passe au suivant. As = 14, une égalité est ratée.
     - Tours et gorgées par joueur (`CardPlayers.tsx`, `state.players`) pour *La fleure*, *Plu ou moin*, *Dealeur* (As fort ou faible, choisi avant la première annonce), *Autobus*, *Traversée du désert* (une pyramide chacun) et *Plus ou moins* cartes. À l'*Autobus* et aux deux *Plus ou moins*, une erreur garde la main au même joueur.
     - *421*, *Jeu des dés*, *Jeu du dé* et *Quintuplo* arbitrés (`games/dice-table.ts`, `DiceTableView.tsx`) : tours, duels, bluff, verdict nominatif et scores par joueur. En India et Nico, un 1 contre un 6 donne des shots à la place de l'écart.
-    - Pas encore arbitrés de bout en bout : *Ligne verte*, *Pyramide de l'ivresse*, *Le rato*, *Dutch*, *Double face* (brouillon), *Wizz Wazz Wouzz* et *Chiffou-doigts* (oraux).
+    - *Ligne verte* (`games/green-line.ts`, `GreenLineView.tsx`) : une ligne par joueur, une carte annoncée par tour. *Le rato* (`games/rato.ts`, `RatoView.tsx`) : on se passe le téléphone, chacun pose en secret, l'appli révèle et désigne le gagnant (égalité : la table choisit le vainqueur du chifoudoigt).
+    - Pas encore arbitrés de bout en bout : *Pyramide de l'ivresse*, *Dutch*, *Double face* (brouillon), *Wizz Wazz Wouzz* et *Chiffou-doigts* (oraux).
     - Dés animés dans tous les jeux de dés (`local-games/diceRoll.ts`, `DiceTray.tsx`) : le résultat reste caché 850 ms, rien ne bouge si le téléphone réduit les animations.
     - Salle d'attente du *99* débloquée : ne pas rendre `<main>` `inert` avec `isGameActive`, qui est déjà vrai dans la salle d'attente.
 - **Catalogue actuel** : **27 jeux** (**24 jouables** sur téléphone : 6 `E03` + 17 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 7 cocktails ; doses et préparation manquent encore (`OQ-1`).
@@ -76,7 +77,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 
 ### Commandes vérifiées
 
-- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `273/273` tests — `@cdi/shared` 123, `@cdi/server` 42, `@cdi/web` 108).
+- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `287/287` tests — `@cdi/shared` 136, `@cdi/server` 42, `@cdi/web` 109).
 - Valider Compose sans jamais fuiter `.env` : `docker compose config --quiet` (ne jamais lancer `docker compose config` sans `--quiet`).
 - Avant tout redéploiement prod : vérifier qu'aucun salon Socket.IO n'est actif via `docker logs --since 10m cdi-app`, puis `docker compose up -d --build cdi-app` et contrôler `docker ps` + `https://cdi.bouletech.com/`.
 - Note Docker : `node:26-alpine` n'embarque pas Corepack ; `docker/Dockerfile` installe `pnpm@12.30.1` via `npm install -g`.

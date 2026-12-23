@@ -8,7 +8,6 @@ import {
   createCardTabletopState,
   discardFromSecretHand,
   discardSlotCard,
-  drawTarotTrump,
   drawToFreeTable,
   drawToPile,
   drawToSecretHand,
@@ -16,11 +15,9 @@ import {
   flipBoardSlot,
   formatTabletopCardLabel,
   getTabletopPreset,
-  getTarotPotTotal,
   hasCardPlayers,
   playDuelRound,
   redealBoard,
-  resetTarotPot,
   reshuffleFullDeck,
   setCardTabletopDifficulty,
   setCardPlayerCount,
@@ -256,50 +253,6 @@ export function TabletopCardsView({
       case 'autobus':
         return <AutobusBoard state={state} update={setState} />;
 
-      case 'ligne_verte': {
-        const giveRow = state.slots.filter((s) => s.group === 'distribuer');
-        const midRow = state.slots.filter((s) => s.group === 'centre');
-        const drinkRow = state.slots.filter((s) => s.group === 'boire');
-        const renderGroup = (title: string, items: typeof state.slots, toneClass: string) => (
-          <div className="flex flex-col gap-1.5">
-            <span className={`font-mono text-[12px] font-bold uppercase ${toneClass}`}>
-              {title}
-            </span>
-            <div className="flex flex-wrap justify-center gap-2">
-              {items.map((slot) => (
-                <PlayingCardView
-                  key={slot.id}
-                  card={slot.card}
-                  faceDown={!slot.faceUp}
-                  size="xs"
-                  ariaLabel={
-                    slot.faceUp
-                      ? `${slot.label} : ${formatTabletopCardLabel(slot.card)}`
-                      : `Retourner ${slot.label}`
-                  }
-                  onClick={() => setState((prev) => flipBoardSlot(prev, slot.id))}
-                />
-              ))}
-            </div>
-          </div>
-        );
-        return (
-          <div className="flex flex-col gap-3">
-            {renderGroup('Distribuer (4)', giveRow, 'text-primary-amber')}
-            {renderGroup('Centre · Symbole (2)', midRow, 'text-ink-light')}
-            {renderGroup('Boire (4)', drinkRow, 'text-ink-light')}
-            <button
-              type="button"
-              onClick={() => setState((prev) => redealBoard(prev))}
-              className="cel-outline-md cel-press inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[15px] font-black text-ink-on-amber uppercase"
-            >
-              <RefreshIcon size={18} />
-              <span>Nouvelle donne</span>
-            </button>
-          </div>
-        );
-      }
-
       case 'pyramid': {
         if (slug === 'traversee-du-desert') {
           return <DesertBoard state={state} update={setState} />;
@@ -507,48 +460,6 @@ export function TabletopCardsView({
         );
       }
 
-      case 'tarot': {
-        const potTotal = getTarotPotTotal(state);
-        return (
-          <div className="flex flex-col gap-3">
-            <div className="cel-outline-sm rounded-[14px] bg-surface-night/75 p-3 text-center">
-              <p className="font-mono text-[12px] font-bold text-ink-muted uppercase">
-                Pot d’atouts ({state.tarotPot.length})
-              </p>
-              <p className="mt-0.5 font-display text-[26px] font-black text-primary-amber tabular-nums">
-                {potTotal} gorgée{potTotal > 1 ? 's' : ''}
-              </p>
-            </div>
-
-            {state.tarotPot.length > 0 ? (
-              <div className="flex flex-wrap justify-center gap-2 py-1">
-                {state.tarotPot.map((card) => (
-                  <PlayingCardView key={card.id} card={card} size="md" />
-                ))}
-              </div>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={() => setState((prev) => drawTarotTrump(prev))}
-              className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
-            >
-              <CardsIcon size={18} />
-              <span>Retourner un atout</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={state.tarotPot.length === 0}
-              onClick={() => setState((prev) => resetTarotPot(prev))}
-              className="cel-outline-sm cel-press inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[13px] font-extrabold text-ink-light uppercase disabled:opacity-50"
-            >
-              <TrashIcon size={16} />
-              <span>Vider le pot d’atouts</span>
-            </button>
-          </div>
-        );
-      }
     }
   };
 

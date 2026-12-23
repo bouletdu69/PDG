@@ -5,6 +5,12 @@ import {
   CARD_MAX_PLAYERS,
   CARD_MIN_PLAYERS,
   hasCardPlayers,
+  GREEN_LINE_CARDS,
+  GREEN_LINE_MAX_PLAYERS,
+  GREEN_LINE_MIN_PLAYERS,
+  RATO_HAND_SIZE,
+  RATO_MAX_PLAYERS,
+  RATO_MIN_PLAYERS,
   HORSE_MAX_BET,
   HORSE_MAX_PLAYERS,
   HORSE_MIN_PLAYERS,
@@ -13,6 +19,8 @@ import {
   type CardTabletopState,
   type DiceTableSlug,
   type DiceTableState,
+  type GreenLineState,
+  type RatoState,
   type TabletopGameSlug,
 } from '@cdi/shared/games';
 import type { KeyValueStorage } from '../../lib/storage.js';
@@ -30,7 +38,6 @@ const VALID_DIFFICULTIES = new Set<string>(['souka', 'india', 'nico', 'unique'])
 const VALID_CARD_LAYOUTS = new Set<string>([
   'flower',
   'autobus',
-  'ligne_verte',
   'pyramid',
   'horses',
   'duel',
@@ -38,7 +45,6 @@ const VALID_CARD_LAYOUTS = new Set<string>([
   'three_piles',
   'secret_draw',
   'free',
-  'tarot',
 ]);
 const VALID_DECK_TYPES = new Set<string>(['standard52', 'tarot78']);
 const VALID_SUITS = new Set<string>(['hearts', 'diamonds', 'spades', 'clubs', 'trump', 'excuse']);
@@ -219,7 +225,6 @@ export function isValidCardTabletopState(
     if (!Array.isArray(pile) || !pile.every(isValidTabletopCard)) return false;
   }
   if (!Array.isArray(value.secretHand) || !value.secretHand.every(isValidTabletopCard)) return false;
-  if (!Array.isArray(value.tarotPot) || !value.tarotPot.every(isValidTabletopCard)) return false;
   if (typeof value.streak !== 'number' || !Number.isFinite(value.streak) || value.streak < 0) {
     return false;
   }
@@ -304,6 +309,76 @@ export function isValidCardTabletopState(
     return false;
   }
   return true;
+}
+
+function isValidCardScore(value: unknown): boolean {
+  return (
+    isPlainRecord(value) &&
+    [value.drunk, value.given, value.shots ?? 0, value.culSecs ?? 0].every((entry) => isCount(entry))
+  );
+}
+
+function isCardList(value: unknown, max: number): value is unknown[] {
+  return Array.isArray(value) && value.length <= max && value.every(isValidTabletopCard);
+}
+
+function hasValidTableBase(value: Record<string, unknown>, min: number, max: number): boolean {
+  return (
+    (value.phase === 'playing' || value.phase === 'finished') &&
+    Array.isArray(value.scores) &&
+    value.scores.length >= min &&
+    value.scores.length <= max &&
+    value.scores.every(isValidCardScore) &&
+    isCount(value.moveCount) &&
+    (value.verdict === null || typeof value.verdict === 'string')
+  );
+}
+
+export function isValidGreenLineState(value: unknown): value is GreenLineState {
+  if (!isPlainRecord(value) || value.slug !== 'ligne-verte') return false;
+  if (!['souka', 'india', 'nico'].includes(value.difficulty as string)) return false;
+  if (!hasValidTableBase(value, GREEN_LINE_MIN_PLAYERS, GREEN_LINE_MAX_PLAYERS)) return false;
+  const count = (value.scores as unknown[]).length;
+  return (
+    isCount(value.turn, count - 1) &&
+    (value.step === 'answer' || value.step === 'result') &&
+    (value.lastCorrect === null || typeof value.lastCorrect === 'boolean') &&
+    Array.isArray(value.boards) &&
+    value.boards.length === count &&
+    value.boards.every(
+      (board) =>
+        isPlainRecord(board) &&
+        isCardList(board.cards, GREEN_LINE_CARDS) &&
+        board.cards.length === GREEN_LINE_CARDS &&
+        isCount(board.revealed, GREEN_LINE_CARDS),
+    )
+  );
+}
+
+export function isValidRatoState(value: unknown): value is RatoState {
+  if (!isPlainRecord(value) || value.slug !== 'le-rato' || value.difficulty !== 'unique') return false;
+  if (!hasValidTableBase(value, RATO_MIN_PLAYERS, RATO_MAX_PLAYERS)) return false;
+  const count = (value.scores as unknown[]).length;
+  const { hands, plays, tied } = value;
+  return (
+    ['choose', 'tie', 'reveal'].includes(value.step as string) &&
+    Array.isArray(hands) &&
+    hands.length === count &&
+    hands.every((hand) => isCardList(hand, RATO_HAND_SIZE)) &&
+    Array.isArray(plays) &&
+    plays.length <= count &&
+    (value.step !== 'choose' || plays.length < count) &&
+    plays.every((cards) => isCardList(cards, RATO_HAND_SIZE)) &&
+    isCardList(value.drawPile, 56) &&
+    isCardList(value.discardPile, 56) &&
+    isCardList(value.trumpPile, 21) &&
+    Array.isArray(value.trumps) &&
+    value.trumps.length > 0 &&
+    value.trumps.every(isValidTabletopCard) &&
+    Array.isArray(tied) &&
+    tied.every((player) => isCount(player, count - 1)) &&
+    (value.winner === null || isCount(value.winner, count - 1))
+  );
 }
 
 export function saveActiveTabletopGame(

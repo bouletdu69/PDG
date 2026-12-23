@@ -45,15 +45,13 @@ export interface DiceTabletopPreset {
 export type TabletopCardLayout =
   | 'flower'
   | 'autobus'
-  | 'ligne_verte'
   | 'pyramid'
   | 'horses'
   | 'duel'
   | 'pile'
   | 'three_piles'
   | 'secret_draw'
-  | 'free'
-  | 'tarot';
+  | 'free';
 
 export type TabletopDeckType = 'standard52' | 'tarot78';
 
@@ -68,7 +66,13 @@ export interface CardTabletopPreset {
   readonly highlightDoubleFace?: boolean;
 }
 
-export type TabletopPreset = DiceTabletopPreset | CardTabletopPreset;
+/** Jeu de cartes avec son propre moteur (green-line.ts, rato.ts). */
+export interface OwnEnginePreset {
+  readonly kind: 'own_engine';
+  readonly deckType: TabletopDeckType;
+}
+
+export type TabletopPreset = DiceTabletopPreset | CardTabletopPreset | OwnEnginePreset;
 
 export function getTabletopPreset(
   slug: TabletopGameSlug,
@@ -85,7 +89,7 @@ export function getTabletopPreset(
     case 'l-autobus':
       return { kind: 'cards', deckType: 'standard52', layout: 'autobus' };
     case 'ligne-verte':
-      return { kind: 'cards', deckType: 'standard52', layout: 'ligne_verte' };
+      return { kind: 'own_engine', deckType: 'standard52' };
     case 'traversee-du-desert':
       return {
         kind: 'cards',
@@ -134,13 +138,7 @@ export function getTabletopPreset(
         defaultHandSize: 4,
       };
     case 'le-rato':
-      return {
-        kind: 'cards',
-        deckType: 'tarot78',
-        layout: 'tarot',
-        allowSecretHand: true,
-        defaultHandSize: 3,
-      };
+      return { kind: 'own_engine', deckType: 'tarot78' };
   }
 }
 
@@ -156,7 +154,7 @@ export function getTabletopCtaLabel(slug: TabletopGameSlug): string {
 }
 
 export function getTabletopKind(slug: TabletopGameSlug): 'dice' | 'cards' {
-  return getTabletopPreset(slug).kind;
+  return getTabletopPreset(slug).kind === 'dice' ? 'dice' : 'cards';
 }
 
 /* ========================================================================== */
@@ -622,6 +620,7 @@ export interface CardPlayerScore {
   readonly drunk: number;
   readonly given: number;
   readonly culSecs?: number;
+  readonly shots?: number;
 }
 
 /** Tour et gorgées de chacun dans les jeux de cartes arbitrés par joueur. */
@@ -644,7 +643,6 @@ export interface CardTabletopState {
   readonly secretCard: SecretDealerCardState | null;
   readonly secretHand: readonly TabletopCard[];
   readonly horses: HorsesRaceState | null;
-  readonly tarotPot: readonly TabletopCard[];
   readonly streak: number;
   readonly actionCount: number;
   readonly lastMessage: string | null;
@@ -725,7 +723,6 @@ function buildInitialLayout(
   secretCard: SecretDealerCardState | null;
   secretHand: TabletopCard[];
   horses: HorsesRaceState | null;
-  tarotPot: TabletopCard[];
   lastMessage: string | null;
 } {
   const fullDeck = createDeckForType(deckType);
@@ -736,7 +733,6 @@ function buildInitialLayout(
   let duel: CardDuelState | null = null;
   let secretCard: SecretDealerCardState | null = null;
   let horses: HorsesRaceState | null = null;
-  let tarotPot: TabletopCard[] = [];
   let lastMessage: string | null = null;
 
   switch (layout) {
@@ -766,37 +762,6 @@ function buildInitialLayout(
         };
       });
       lastMessage = 'Palier 1 : rouge ou noir ?';
-      break;
-    }
-    case 'ligne_verte': {
-      for (let i = 0; i < 4; i += 1) {
-        slots.push({
-          id: `lv-give-${i + 1}`,
-          label: `Distribuer ${i + 1}`,
-          group: 'distribuer',
-          card: drawPile.shift()!,
-          faceUp: false,
-        });
-      }
-      for (let i = 0; i < 2; i += 1) {
-        slots.push({
-          id: `lv-mid-${i + 1}`,
-          label: `Centre ${i + 1}`,
-          group: 'centre',
-          card: drawPile.shift()!,
-          faceUp: false,
-        });
-      }
-      for (let i = 0; i < 4; i += 1) {
-        slots.push({
-          id: `lv-drink-${i + 1}`,
-          label: `Boire ${i + 1}`,
-          group: 'boire',
-          card: drawPile.shift()!,
-          faceUp: false,
-        });
-      }
-      lastMessage = 'Retourne les cartes face à face : distribue d’un côté, bois de l’autre.';
       break;
     }
     case 'pyramid': {
@@ -877,11 +842,6 @@ function buildInitialLayout(
       lastMessage = 'Pioche sur la table ou distribue une main privée.';
       break;
     }
-    case 'tarot': {
-      tarotPot = [];
-      lastMessage = 'Retourne un atout pour lancer la manche ou distribue 3 cartes privées.';
-      break;
-    }
   }
 
   return {
@@ -893,7 +853,6 @@ function buildInitialLayout(
     secretCard,
     secretHand: [],
     horses,
-    tarotPot,
     lastMessage,
   };
 }
@@ -994,7 +953,7 @@ export function createCardTabletopState(
 ): CardTabletopState {
   const preset = getTabletopPreset(slug, difficulty);
   if (preset.kind !== 'cards') {
-    throw new Error(`Le jeu ${slug} n'est pas un jeu de cartes.`);
+    throw new Error(`Le jeu ${slug} n'utilise pas la table de cartes commune.`);
   }
   const initial = buildInitialLayout(slug, preset.layout, preset.deckType, rng);
   return {
@@ -1575,62 +1534,6 @@ export function clearSecretHandToDiscard(state: CardTabletopState): CardTabletop
   };
 }
 
-export function drawTarotTrump(
-  state: CardTabletopState,
-  rng: Rng = createDefaultRng(),
-): CardTabletopState {
-  if (state.phase === 'finished' || state.deckType !== 'tarot78') {
-    return state;
-  }
-  let nextDraw = [...state.drawPile];
-  let nextDiscard = [...state.discardPile];
-  let trumpIndex = nextDraw.findIndex((card) => card.suit === 'trump');
-  let reshuffled = false;
-
-  if (trumpIndex === -1) {
-    const discardedTrumps = nextDiscard.filter((card) => card.suit === 'trump');
-    if (discardedTrumps.length === 0) {
-      return {
-        ...state,
-        lastMessage: 'Tous les atouts sont déjà sur le pot — lance une nouvelle manche.',
-      };
-    }
-    const nonTrumpsDiscard = nextDiscard.filter((card) => card.suit !== 'trump');
-    nextDraw = shuffleTabletopCards([...nextDraw, ...discardedTrumps], rng);
-    nextDiscard = nonTrumpsDiscard;
-    trumpIndex = nextDraw.findIndex((card) => card.suit === 'trump');
-    reshuffled = true;
-  }
-
-  const [trump] = nextDraw.splice(trumpIndex, 1);
-  if (!trump) {
-    return state;
-  }
-  const nextPot = [...state.tarotPot, trump];
-  const potTotal = nextPot.reduce((sum, c) => sum + c.numericValue, 0);
-  return {
-    ...state,
-    drawPile: nextDraw,
-    discardPile: nextDiscard,
-    tarotPot: nextPot,
-    actionCount: state.actionCount + 1,
-    lastMessage: `${formatTabletopCardLabel(trump)} retourné · pot cumulé : ${potTotal} gorgées${reshuffled ? ' (atouts remélangés)' : ''}.`,
-  };
-}
-
-export function resetTarotPot(state: CardTabletopState): CardTabletopState {
-  if (state.phase === 'finished' || state.deckType !== 'tarot78') {
-    return state;
-  }
-  return {
-    ...state,
-    discardPile: [...state.tarotPot, ...state.discardPile],
-    tarotPot: [],
-    actionCount: state.actionCount + 1,
-    lastMessage: 'Pot d’atouts remis à zéro.',
-  };
-}
-
 export function reshuffleFullDeck(
   state: CardTabletopState,
   rng: Rng = createDefaultRng(),
@@ -1669,10 +1572,6 @@ export function finishCardTabletop(state: CardTabletopState): CardTabletopState 
     return state;
   }
   return { ...state, phase: 'finished' };
-}
-
-export function getTarotPotTotal(state: CardTabletopState): number {
-  return state.tarotPot.reduce((sum, card) => sum + card.numericValue, 0);
 }
 
 /* ========================================================================== */

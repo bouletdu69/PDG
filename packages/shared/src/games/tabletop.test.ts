@@ -12,7 +12,6 @@ import {
   discardSlotCard,
   drawHorseCard,
   drawSecretDealerCard,
-  drawTarotTrump,
   drawToFreeTable,
   drawToPile,
   drawToSecretHand,
@@ -24,10 +23,8 @@ import {
   getRemainingRankCounts,
   getTabletopCtaLabel,
   getTabletopPreset,
-  getTarotPotTotal,
   isTabletopGameSlug,
   resetHorsesRace,
-  resetTarotPot,
   revealDuelPair,
   revealHorseMilestone,
   revealSecretDealerCard,
@@ -146,7 +143,7 @@ describe('tabletop card & tarot engine', () => {
     expect(s1.map((c) => c.id)).toEqual(s2.map((c) => c.id));
   });
 
-  it('initializes flower, autobus, ligne_verte and pyramid layouts with expected slot counts', () => {
+  it('initializes flower, autobus and pyramid layouts with expected slot counts', () => {
     const flower = createCardTabletopState('la-fleure', 'souka', createSeqRng([0.2]));
     expect(flower.slots).toHaveLength(7);
     expect(flower.drawPile).toHaveLength(45);
@@ -156,10 +153,6 @@ describe('tabletop card & tarot engine', () => {
     const autobus = createCardTabletopState('l-autobus', 'india', createSeqRng([0.3]));
     expect(autobus.slots).toHaveLength(4);
     expect(autobus.drawPile).toHaveLength(48);
-
-    const lv = createCardTabletopState('ligne-verte', 'nico', createSeqRng([0.4]));
-    expect(lv.slots).toHaveLength(10);
-    expect(lv.drawPile).toHaveLength(42);
 
     const pyr = createCardTabletopState('traversee-du-desert', 'india', createSeqRng([0.5]));
     expect(pyr.slots).toHaveLength(10);
@@ -230,7 +223,7 @@ describe('tabletop card & tarot engine', () => {
     expect(dealer.secretCard?.revealed).toBe(false);
   });
 
-  it('handles free table, secret hands and Tarot 78 trumps without duplicate card IDs', () => {
+  it('handles the free table and secret hands', () => {
     let dutch = createCardTabletopState('dutch', 'souka', createSeqRng([0.1]));
     dutch = drawToFreeTable(dutch, true, createSeqRng([0.2]));
     dutch = drawToSecretHand(dutch, 4, createSeqRng([0.3]));
@@ -241,28 +234,5 @@ describe('tabletop card & tarot engine', () => {
     dutch = clearSecretHandToDiscard(dutch);
     expect(dutch.secretHand).toHaveLength(0);
     expect(dutch.discardPile).toHaveLength(5);
-
-    let rato = createCardTabletopState('le-rato', 'unique', createSeqRng([0.15]));
-    expect(rato.drawPile).toHaveLength(78);
-    rato = drawTarotTrump(rato, createSeqRng([0.2]));
-    rato = drawTarotTrump(rato, createSeqRng([0.3]));
-    rato = drawToSecretHand(rato, 3, createSeqRng([0.4]));
-    expect(rato.tarotPot).toHaveLength(2);
-    expect(rato.tarotPot.every((c) => c.suit === 'trump')).toBe(true);
-    expect(getTarotPotTotal(rato)).toBe(
-      rato.tarotPot.reduce((sum, c) => sum + c.numericValue, 0),
-    );
-    const allIds = [
-      ...rato.drawPile,
-      ...rato.discardPile,
-      ...rato.tarotPot,
-      ...rato.secretHand,
-    ].map((c) => c.id);
-    expect(allIds).toHaveLength(78);
-    expect(new Set(allIds).size).toBe(78);
-
-    rato = resetTarotPot(rato);
-    expect(rato.tarotPot).toHaveLength(0);
-    expect(rato.discardPile).toHaveLength(2);
   });
 });

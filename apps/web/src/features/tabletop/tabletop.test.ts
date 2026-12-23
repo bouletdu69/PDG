@@ -7,6 +7,8 @@ import {
   createCardTabletopState,
   callQuintuploLiar,
   createDiceTableState,
+  createGreenLineState,
+  createRatoState,
   createStandard52Deck,
   DICE_TABLE_SLUGS,
   rollDiceTable,
@@ -17,6 +19,8 @@ import { GameDetailView } from '../catalog/GameDetailView.js';
 import { PlayingCardView } from './PlayingCardView.js';
 import { TabletopCardsView } from './TabletopCardsView.js';
 import { DiceTableView } from './DiceTableView.js';
+import { GreenLineView } from './GreenLineView.js';
+import { RatoView } from './RatoView.js';
 import { TabletopGameCta } from './TabletopGameCta.js';
 import {
   ACTIVE_TABLETOP_GAME_KEY,
@@ -26,6 +30,8 @@ import {
   readActiveTabletopGame,
   readTabletopGameState,
   isValidDiceTableState,
+  isValidGreenLineState,
+  isValidRatoState,
   isValidCardTabletopState,
   saveActiveTabletopGame,
   saveTabletopGameState,
@@ -143,15 +149,14 @@ describe('TabletopCardsView SSR smoke', () => {
     'traversee-du-desert',
     'jeu-des-chevaux',
     'le-dealeur',
-    'le-rato',
     'dutch',
   ] as const)('renders %s cleanly without emojis or "99" card back', (slug) => {
     const html = renderToStaticMarkup(
       createElement(TabletopCardsView, {
         game: getGame(slug),
         slug,
-        initialDifficulty: slug === 'le-rato' ? 'unique' : 'india',
-        initialState: createCardTabletopState(slug, slug === 'le-rato' ? 'unique' : 'india', () => 0.2),
+        initialDifficulty: 'india',
+        initialState: createCardTabletopState(slug, 'india', () => 0.2),
         onRequestExit: () => {},
       }),
     );
@@ -160,19 +165,7 @@ describe('TabletopCardsView SSR smoke', () => {
     expect(html).not.toMatch(EMOJI_PATTERN);
   });
 
-  it('renders tarot trump button for le-rato and rank tracker for le-dealeur', () => {
-    const ratoHtml = renderToStaticMarkup(
-      createElement(TabletopCardsView, {
-        game: getGame('le-rato'),
-        slug: 'le-rato',
-        initialDifficulty: 'unique',
-        initialState: createCardTabletopState('le-rato', 'unique', () => 0.2),
-        onRequestExit: () => {},
-      }),
-    );
-    expect(ratoHtml).toContain('Retourner un atout');
-    expect(ratoHtml).toContain('Main secrète');
-
+  it('renders the rank tracker for le-dealeur', () => {
     const dealerHtml = renderToStaticMarkup(
       createElement(TabletopCardsView, {
         game: getGame('le-dealeur'),
@@ -185,6 +178,43 @@ describe('TabletopCardsView SSR smoke', () => {
     expect(dealerHtml).toContain('fermeture');
     expect(dealerHtml).toContain('Essai 1 sur 2');
     expect(dealerHtml).toContain('Annoncer A, 4 restantes');
+  });
+});
+
+describe('Ligne verte and Rato views', () => {
+  it('starts with player 1 and one question', () => {
+    const state = createGreenLineState('souka', 3);
+    const html = renderToStaticMarkup(
+      createElement(GreenLineView, {
+        game: getGame('ligne-verte'),
+        initialDifficulty: 'souka',
+        initialState: state,
+        onRequestExit: () => {},
+      }),
+    );
+    expect(html).toContain('À Joueur 1 de jouer');
+    expect(html).toContain('Rouge ou noir ?');
+    expect(html).not.toMatch(EMOJI_PATTERN);
+    const saved: unknown = JSON.parse(JSON.stringify(state));
+    expect(isValidGreenLineState(saved)).toBe(true);
+    expect(isValidGreenLineState({ ...state, boards: [] })).toBe(false);
+  });
+
+  it('never shows a hand before its owner asks for it', () => {
+    const state = createRatoState(3);
+    const html = renderToStaticMarkup(
+      createElement(RatoView, {
+        game: getGame('le-rato'),
+        initialState: state,
+        onRequestExit: () => {},
+      }),
+    );
+    expect(html).toContain('Passe le téléphone à Joueur 1');
+    for (const card of state.hands.flat()) expect(html).not.toContain(card.id);
+    expect(html).not.toMatch(EMOJI_PATTERN);
+    const saved: unknown = JSON.parse(JSON.stringify(state));
+    expect(isValidRatoState(saved)).toBe(true);
+    expect(isValidRatoState({ ...state, trumps: [] })).toBe(false);
   });
 });
 

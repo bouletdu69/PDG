@@ -3,6 +3,7 @@ import {
   CARD_MAX_PLAYERS,
   getCardPlayers,
   setCardPlayerCount,
+  type CardPlayerScore,
   type CardTabletopState,
 } from '@cdi/shared/games';
 import { PlayerCountStepper } from '../local-games/PlayerCountStepper.js';
@@ -24,8 +25,24 @@ export function CardTurnTitle({ state }: { state: CardTabletopState }) {
 }
 
 export function CardScores({ state }: { state: CardTabletopState }) {
-  const playerLabel = usePlayerLabel();
   const { turn, scores } = getCardPlayers(state);
+  return (
+    <ScoreList
+      scores={scores}
+      turn={state.phase === 'playing' ? turn : null}
+      showGiven={state.layout === 'flower' || state.layout === 'secret_draw'}
+    />
+  );
+}
+
+interface ScoreListProps {
+  scores: readonly CardPlayerScore[];
+  turn: number | null;
+  showGiven?: boolean;
+}
+
+export function ScoreList({ scores, turn, showGiven = false }: ScoreListProps) {
+  const playerLabel = usePlayerLabel();
   return (
     <ul
       aria-label="Gorgées de la partie"
@@ -35,7 +52,7 @@ export function CardScores({ state }: { state: CardTabletopState }) {
         <li
           key={index}
           className={`flex items-center justify-between gap-2 rounded-[8px] px-2 py-1 ${
-            index === turn && state.phase === 'playing' ? 'bg-surface-slate-hi' : ''
+            index === turn ? 'bg-surface-slate-hi' : ''
           }`}
         >
           <span className="truncate font-display text-[14px] font-extrabold text-ink-light">
@@ -43,9 +60,8 @@ export function CardScores({ state }: { state: CardTabletopState }) {
           </span>
           <span className="shrink-0 font-mono text-[12px] font-bold text-primary-amber tabular-nums">
             {score.drunk} bues
-            {score.given > 0 || state.layout === 'flower' || state.layout === 'secret_draw'
-              ? ` · ${score.given} données`
-              : ''}
+            {score.given > 0 || showGiven ? ` · ${score.given} données` : ''}
+            {score.shots ? ` · ${score.shots} shot${score.shots > 1 ? 's' : ''}` : ''}
             {score.culSecs ? ` · ${score.culSecs} cul sec` : ''}
           </span>
         </li>

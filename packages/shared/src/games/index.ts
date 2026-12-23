@@ -168,7 +168,6 @@ export {
   discardSlotCard,
   drawHorseCard,
   drawSecretDealerCard,
-  drawTarotTrump,
   drawToFreeTable,
   drawToPile,
   drawToSecretHand,
@@ -183,11 +182,9 @@ export {
   getTabletopCtaLabel,
   getTabletopKind,
   getTabletopPreset,
-  getTarotPotTotal,
   isTabletopGameSlug,
   redealBoard,
   resetHorsesRace,
-  resetTarotPot,
   reshuffleFullDeck,
   revealDuelPair,
   revealHorseMilestone,
@@ -261,3 +258,5 @@ export {
 } from './tabletop.js';
 
 export * from './dice-table.js';
+export * from './green-line.js';
+export * from './rato.js';

@@ -10,6 +10,8 @@ import { GameShell } from '../../components/GameShell.js';
 import { flushTelemetryBuffer, recordGameLaunch, recordLocalGameFinish } from '../../lib/telemetry.js';
 import { useWakeLock } from '../local-games/useWakeLock.js';
 import { DiceTableView } from './DiceTableView.js';
+import { GreenLineView } from './GreenLineView.js';
+import { RatoView } from './RatoView.js';
 import { TabletopCardsView } from './TabletopCardsView.js';
 import {
   clearActiveTabletopGame,
@@ -150,6 +152,21 @@ export function TabletopGameHost({
           game={game}
           slug={slug}
           initialDifficulty={initialDifficulty}
+          onFinishSummary={handleFinishSummary}
+          onRestart={handleRestart}
+          onRequestExit={handleExit}
+        />
+      ) : slug === 'ligne-verte' ? (
+        <GreenLineView
+          game={game}
+          initialDifficulty={initialDifficulty}
+          onFinishSummary={handleFinishSummary}
+          onRestart={handleRestart}
+          onRequestExit={handleExit}
+        />
+      ) : slug === 'le-rato' ? (
+        <RatoView
+          game={game}
           onFinishSummary={handleFinishSummary}
           onRestart={handleRestart}
           onRequestExit={handleExit}

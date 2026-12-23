@@ -564,9 +564,9 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         level: 'souka',
         summary: 'Paliers de 1, 2, 3, 4 puis 8 gorgées.',
         rules: [
-          'Dispose 2 lignes de 4 cartes face à face retournées et 2 cartes entre les deux lignes.',
+          'Chacun a 2 lignes de 4 cartes face à face et 2 cartes entre les deux. À son tour, chacun annonce une seule carte, puis passe la main : peu importe qui finit en premier.',
           'Une ligne fait boire en cas d’échec ; l’autre fait distribuer en cas de réussite.',
-          'Les annonces fonctionnent comme L’autobus, sauf les cartes centrales où l’on devine le symbole.',
+          'Annonces de chaque ligne : rouge ou noir, plus ou moins, entre ou extérieur, puis As à 4, 5 à 9 ou bûche. Pour les cartes centrales, on devine le symbole : juste, tu distribues ; faux, tu bois.',
           'Gorgées progressives : 1 / 2 / 3 / 4 puis 8 gorgées.',
         ],
       },
@@ -857,6 +857,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         rules: [
           'Chaque joueur conserve toujours 3 cartes en main.',
           'Les atouts retournés représentent les gorgées en jeu.',
+          'Chacun pose en secret 1 à 3 cartes, dont la somme ne dépasse pas l’atout.',
           'Le joueur qui approche le numéro de l’atout au plus près sans le dépasser gagne et distribue ce nombre de gorgées.',
           'Si personne ne peut jouer, un nouvel atout est retourné et s’additionne au précédent.',
           'Les égalités sont départagées par un tournoi de chifoudoigt.',
