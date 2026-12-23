@@ -3,6 +3,7 @@ import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
   clearPile,
   clearSecretHandToDiscard,
+  FLOWER_MAX_PLAYERS,
   HORSE_MAX_PLAYERS,
   createCardTabletopState,
   discardFromSecretHand,
@@ -21,6 +22,7 @@ import {
   resetTarotPot,
   reshuffleFullDeck,
   setCardTabletopDifficulty,
+  setFlowerPlayerCount,
   setHorsePlayerCount,
   type CardTabletopState,
   type LocalGameFinishSummary,
@@ -41,7 +43,7 @@ import {
 } from '../players/playerNames.js';
 import { AutobusBoard, DealerBoard, PileCallsBoard } from './CardGuessBoards.js';
 import { DesertBoard, HorsesBoard, ThreePilesBoard } from './CardTableBoards.js';
-import { FlowerBoard } from './FlowerBoard.js';
+import { FlowerBoard, FlowerScores } from './FlowerBoard.js';
 import { PlayingCardView } from './PlayingCardView.js';
 import {
   isValidCardTabletopState,
@@ -60,9 +62,12 @@ export interface TabletopCardsViewProps {
   onRequestExit: () => void;
 }
 
-/** La course propose d'emblée un pari par joueur saisi. */
+/** La course et la fleur comptent d'emblée les joueurs saisis. */
 function createNamedCardState(slug: TabletopGameSlug, difficulty: DifficultyLevel) {
   const fresh = createCardTabletopState(slug, difficulty);
+  if (slug === 'la-fleure') {
+    return setFlowerPlayerCount(fresh, Math.min(FLOWER_MAX_PLAYERS, getDefaultPlayerCount(2)));
+  }
   return slug === 'jeu-des-chevaux'
     ? setHorsePlayerCount(fresh, Math.min(HORSE_MAX_PLAYERS, getDefaultPlayerCount(4)))
     : fresh;
@@ -101,7 +106,10 @@ export function TabletopCardsView({
   }
 
   const handleRestart = () => {
-    setState(createNamedCardState(slug, state.difficulty));
+    const fresh = createNamedCardState(slug, state.difficulty);
+    setState(
+      state.flower ? setFlowerPlayerCount(fresh, state.flower.scores.length) : fresh,
+    );
     onRestart?.();
   };
 
@@ -112,7 +120,7 @@ export function TabletopCardsView({
       difficulty: state.difficulty,
       status: 'terminee',
       outcome: `${state.actionCount} action${state.actionCount > 1 ? 's' : ''}`,
-      playerCount: game.minPlayers,
+      playerCount: state.flower?.scores.length ?? game.minPlayers,
     });
   };
 
@@ -130,6 +138,7 @@ export function TabletopCardsView({
             {state.actionCount} action{state.actionCount > 1 ? 's' : ''} jouée
             {state.actionCount > 1 ? 's' : ''}.
           </p>
+          {state.layout === 'flower' ? <FlowerScores state={state} /> : null}
           <div className="mt-1 flex w-full flex-col gap-2.5">
             <button
               type="button"
@@ -542,26 +551,28 @@ export function TabletopCardsView({
       />
 
       {/* Compact deck status HUD */}
-      <div className="cel-outline-sm flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-surface-slate px-3 py-2">
-        <div className="flex items-center gap-3 font-mono text-[12px] font-bold tabular-nums">
-          <span className="text-primary-amber">Pioche : {state.drawPile.length}</span>
-          <span className="text-ink-muted">Défausse : {state.discardPile.length}</span>
+      {state.layout === 'flower' ? null : (
+        <div className="cel-outline-sm flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-surface-slate px-3 py-2">
+          <div className="flex items-center gap-3 font-mono text-[12px] font-bold tabular-nums">
+            <span className="text-primary-amber">Pioche : {state.drawPile.length}</span>
+            <span className="text-ink-muted">Défausse : {state.discardPile.length}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setState((prev) => reshuffleFullDeck(prev))}
+            className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-surface-slate-hi px-3 font-display text-[12px] font-extrabold text-ink-light uppercase"
+          >
+            <RefreshIcon size={14} />
+            <span>Mélanger</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setState((prev) => reshuffleFullDeck(prev))}
-          className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-surface-slate-hi px-3 font-display text-[12px] font-extrabold text-ink-light uppercase"
-        >
-          <RefreshIcon size={14} />
-          <span>Mélanger</span>
-        </button>
-      </div>
+      )}
 
       {/* Main felt card board */}
       <div className="cel-outline-md rounded-[18px] bg-surface-felt p-3.5">{renderBoard()}</div>
 
       {/* Status message */}
-      {state.lastMessage ? (
+      {state.lastMessage && state.layout !== 'flower' ? (
         <p
           role="status"
           aria-live="polite"
@@ -580,7 +591,7 @@ export function TabletopCardsView({
           className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[13px] font-extrabold text-ink-light uppercase"
         >
           <RefreshIcon size={16} />
-          <span>Nouvelle donne</span>
+          <span>{state.layout === 'flower' ? 'Tout recommencer' : 'Nouvelle donne'}</span>
         </button>
         <button
           type="button"

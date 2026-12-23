@@ -38,22 +38,8 @@ export function isTabletopGameSlug(slug: string): slug is TabletopGameSlug {
   return TABLETOP_GAME_SLUG_SET.has(slug);
 }
 
-export type DiceEvaluatorKind =
-  | 'quintuplo'
-  | '421'
-  | 'simultaneous_players'
-  | 'jeu_du_de';
-
 export interface DiceTabletopPreset {
   readonly kind: 'dice';
-  readonly defaultCount: number;
-  readonly minCount: number;
-  readonly maxCount: number;
-  readonly defaultCupHidden: boolean;
-  readonly allowLock: boolean;
-  readonly evaluator: DiceEvaluatorKind;
-  readonly showTimer: boolean;
-  readonly simultaneousPlayers: boolean;
 }
 
 export type TabletopCardLayout =
@@ -90,53 +76,10 @@ export function getTabletopPreset(
 ): TabletopPreset {
   switch (slug) {
     case 'le-quintuplo':
-      return {
-        kind: 'dice',
-        defaultCount: 5,
-        minCount: 1,
-        maxCount: 6,
-        defaultCupHidden: true,
-        allowLock: true,
-        evaluator: 'quintuplo',
-        showTimer: false,
-        simultaneousPlayers: false,
-      };
     case '421':
-      return {
-        kind: 'dice',
-        defaultCount: 3,
-        minCount: 1,
-        maxCount: 6,
-        defaultCupHidden: false,
-        allowLock: true,
-        evaluator: '421',
-        showTimer: false,
-        simultaneousPlayers: false,
-      };
     case 'jeu-des-des':
-      return {
-        kind: 'dice',
-        defaultCount: 4,
-        minCount: 2,
-        maxCount: 12,
-        defaultCupHidden: false,
-        allowLock: false,
-        evaluator: 'simultaneous_players',
-        showTimer: false,
-        simultaneousPlayers: true,
-      };
     case 'le-jeu-du-de':
-      return {
-        kind: 'dice',
-        defaultCount: 1,
-        minCount: 1,
-        maxCount: 6,
-        defaultCupHidden: false,
-        allowLock: false,
-        evaluator: 'jeu_du_de',
-        showTimer: true,
-        simultaneousPlayers: false,
-      };
+      return { kind: 'dice' };
     case 'la-fleure':
       return { kind: 'cards', deckType: 'standard52', layout: 'flower' };
     case 'l-autobus':
@@ -217,159 +160,8 @@ export function getTabletopKind(slug: TabletopGameSlug): 'dice' | 'cards' {
 }
 
 /* ========================================================================== */
-/*  Moteur de dés                                                             */
+/*  Évaluateurs de dés (moteur : dice-table.ts)                               */
 /* ========================================================================== */
-
-export interface DiceRollHistoryEntry {
-  readonly values: readonly DieValue[];
-  readonly total: number;
-}
-
-export interface DiceTabletopState {
-  readonly slug: TabletopGameSlug;
-  readonly difficulty: DifficultyLevel;
-  readonly phase: 'playing' | 'finished';
-  readonly diceCount: number;
-  readonly values: readonly DieValue[];
-  readonly locked: readonly boolean[];
-  readonly cupHidden: boolean;
-  readonly hasRolled: boolean;
-  readonly rollCount: number;
-  readonly previousTotal: number | null;
-  readonly history: readonly DiceRollHistoryEntry[];
-}
-
-export const DICE_HISTORY_LIMIT = 10;
-
-export function createDiceTabletopState(
-  slug: TabletopGameSlug,
-  difficulty: DifficultyLevel = 'india',
-): DiceTabletopState {
-  const preset = getTabletopPreset(slug, difficulty);
-  if (preset.kind !== 'dice') {
-    throw new Error(`Le jeu ${slug} n'est pas un jeu de dés.`);
-  }
-  return {
-    slug,
-    difficulty,
-    phase: 'playing',
-    diceCount: preset.defaultCount,
-    values: Array.from({ length: preset.defaultCount }, () => 1 as DieValue),
-    locked: Array.from({ length: preset.defaultCount }, () => false),
-    cupHidden: preset.defaultCupHidden,
-    hasRolled: false,
-    rollCount: 0,
-    previousTotal: null,
-    history: [],
-  };
-}
-
-function sumDice(values: readonly DieValue[]): number {
-  return values.reduce<number>((sum, val) => sum + val, 0);
-}
-
-export function rollTabletopDice(
-  state: DiceTabletopState,
-  rng: Rng = createDefaultRng(),
-): DiceTabletopState {
-  if (state.phase === 'finished') {
-    return state;
-  }
-  const allLocked = state.locked.length > 0 && state.locked.every(Boolean);
-  const nextValues: DieValue[] = state.values.map((current, index) => {
-    if (!state.hasRolled || allLocked || !state.locked[index]) {
-      return rollDie(rng);
-    }
-    return current;
-  });
-  const total = sumDice(nextValues);
-  const previousTotal = state.hasRolled ? sumDice(state.values) : null;
-  const nextHistory: DiceRollHistoryEntry[] = [
-    { values: nextValues, total },
-    ...state.history,
-  ].slice(0, DICE_HISTORY_LIMIT);
-
-  return {
-    ...state,
-    values: nextValues,
-    locked: allLocked ? state.locked.map(() => false) : state.locked,
-    hasRolled: true,
-    rollCount: state.rollCount + 1,
-    previousTotal,
-    history: nextHistory,
-  };
-}
-
-export function toggleTabletopDieLock(
-  state: DiceTabletopState,
-  index: number,
-): DiceTabletopState {
-  if (!state.hasRolled || state.phase === 'finished') {
-    return state;
-  }
-  if (index < 0 || index >= state.locked.length) {
-    return state;
-  }
-  const preset = getTabletopPreset(state.slug, state.difficulty);
-  if (preset.kind !== 'dice' || !preset.allowLock) {
-    return state;
-  }
-  return {
-    ...state,
-    locked: state.locked.map((flag, i) => (i === index ? !flag : flag)),
-  };
-}
-
-export function setTabletopDiceCount(
-  state: DiceTabletopState,
-  nextCount: number,
-): DiceTabletopState {
-  const preset = getTabletopPreset(state.slug, state.difficulty);
-  if (preset.kind !== 'dice') {
-    return state;
-  }
-  const clamped = Math.max(preset.minCount, Math.min(preset.maxCount, Math.round(nextCount)));
-  if (clamped === state.diceCount) {
-    return state;
-  }
-  return {
-    ...state,
-    diceCount: clamped,
-    values: Array.from({ length: clamped }, (_, i) => state.values[i] ?? (1 as DieValue)),
-    locked: Array.from({ length: clamped }, () => false),
-    hasRolled: false,
-    previousTotal: null,
-  };
-}
-
-export function setTabletopCupHidden(
-  state: DiceTabletopState,
-  hidden: boolean,
-): DiceTabletopState {
-  if (state.cupHidden === hidden) {
-    return state;
-  }
-  return { ...state, cupHidden: hidden };
-}
-
-export function setDiceTabletopDifficulty(
-  state: DiceTabletopState,
-  difficulty: DifficultyLevel,
-): DiceTabletopState {
-  if (state.difficulty === difficulty) {
-    return state;
-  }
-  return { ...state, difficulty };
-}
-
-export function finishDiceTabletop(state: DiceTabletopState): DiceTabletopState {
-  if (state.phase === 'finished') {
-    return state;
-  }
-  return { ...state, phase: 'finished' };
-}
-
-/* ---------- Évaluateurs de dés ---------- */
 
 export interface DiceComboEvaluation {
   readonly label: string;
@@ -826,6 +618,17 @@ export interface HorseBetsState {
   readonly locked: boolean;
 }
 
+export interface FlowerScore {
+  readonly drunk: number;
+  readonly given: number;
+}
+
+/** Tour de La fleure : chaque joueur répond aux 7 cartes, puis passe la main. */
+export interface FlowerTurnState {
+  readonly turn: number;
+  readonly scores: readonly FlowerScore[];
+}
+
 export interface CardTabletopState {
   readonly slug: TabletopGameSlug;
   readonly difficulty: DifficultyLevel;
@@ -848,6 +651,7 @@ export interface CardTabletopState {
   readonly dealerHint?: DealerHint | null;
   readonly duelSeries?: DuelSeries | null;
   readonly horseBets?: HorseBetsState | null;
+  readonly flower?: FlowerTurnState | null;
 }
 
 const FLOWER_LABELS: readonly string[] = [
@@ -944,7 +748,7 @@ function buildInitialLayout(
           faceUp: false,
         };
       });
-      lastMessage = 'Touche une carte pour la retourner dans l’ordre (1 à 7).';
+      lastMessage = null;
       break;
     }
     case 'autobus': {
@@ -1110,6 +914,7 @@ export function createCardTabletopState(
     ...initial,
     streak: 0,
     actionCount: 0,
+    ...(preset.layout === 'flower' ? { flower: DEFAULT_FLOWER_TURN } : {}),
   };
 }
 
@@ -2049,6 +1854,155 @@ export function answerAutobus(state: CardTabletopState, answer: AutobusAnswer): 
     };
   }
   return { ...base, lastMessage: `${label} : bien vu ! ${AUTOBUS_QUESTIONS[stage + 1] ?? ''}` };
+}
+
+export type FlowerAnswer = AutobusAnswer | 'even' | 'odd' | 'present' | 'absent';
+
+export const FLOWER_MIN_PLAYERS = 2;
+export const FLOWER_MAX_PLAYERS = 12;
+
+const FLOWER_ANSWERS: readonly (readonly FlowerAnswer[])[] = [
+  ['even', 'odd'],
+  ['red', 'black'],
+  ['higher', 'lower'],
+  ['present', 'absent'],
+  ['between', 'outside'],
+  STANDARD_SUITS,
+  ['present', 'absent'],
+];
+
+const FLOWER_SOUKA_SIPS: readonly number[] = [1, 2, 3, 4, 6, 8, 10];
+const EMPTY_FLOWER_SCORE: FlowerScore = { drunk: 0, given: 0 };
+const DEFAULT_FLOWER_TURN: FlowerTurnState = {
+  turn: 0,
+  scores: [EMPTY_FLOWER_SCORE, EMPTY_FLOWER_SCORE],
+};
+
+export function getFlowerTurn(state: CardTabletopState): FlowerTurnState {
+  return state.flower ?? DEFAULT_FLOWER_TURN;
+}
+
+/** Carte à annoncer (0 à 6), ou `null` si la fleur est terminée. */
+export function getFlowerStage(state: CardTabletopState): number | null {
+  if (state.layout !== 'flower') return null;
+  const index = state.slots.findIndex((slot) => !slot.faceUp);
+  return index === -1 ? null : index;
+}
+
+export function getFlowerAnswers(state: CardTabletopState): readonly FlowerAnswer[] {
+  const stage = getFlowerStage(state);
+  return stage === null ? [] : (FLOWER_ANSWERS[stage] ?? []);
+}
+
+/** Les scores des joueurs restants sont gardés : on peut arriver ou partir entre deux fleurs. */
+export function setFlowerPlayerCount(state: CardTabletopState, count: number): CardTabletopState {
+  if (state.layout !== 'flower' || count < FLOWER_MIN_PLAYERS || count > FLOWER_MAX_PLAYERS) {
+    return state;
+  }
+  const current = getFlowerTurn(state);
+  return {
+    ...state,
+    flower: {
+      turn: current.turn < count ? current.turn : 0,
+      scores: Array.from({ length: count }, (_, i) => current.scores[i] ?? EMPTY_FLOWER_SCORE),
+    },
+  };
+}
+
+function isFlowerAnswerCorrect(
+  cards: readonly TabletopCard[],
+  stage: number,
+  answer: FlowerAnswer,
+): boolean {
+  const card = cards[stage];
+  if (!card) return false;
+  const value = card.numericValue;
+  const before = cards.slice(0, stage);
+  const valueAt = (index: number) => cards[index]?.numericValue ?? value;
+  switch (stage) {
+    case 0:
+      return (value % 2 === 0) === (answer === 'even');
+    case 1:
+      return card.isRed === (answer === 'red');
+    case 2:
+      return answer === 'higher' ? value > valueAt(1) : value < valueAt(1);
+    case 3:
+      return before.some((entry) => entry.suit === card.suit) === (answer === 'present');
+    case 4: {
+      const low = Math.min(valueAt(2), valueAt(3));
+      const high = Math.max(valueAt(2), valueAt(3));
+      return answer === 'between' ? value > low && value < high : value < low || value > high;
+    }
+    case 5:
+      return card.suit === answer;
+    default:
+      return before.some((entry) => entry.rank === card.rank) === (answer === 'present');
+  }
+}
+
+function getFlowerSips(
+  difficulty: DifficultyLevel,
+  cards: readonly TabletopCard[],
+  stage: number,
+): number {
+  const value = cards[stage]?.numericValue ?? 0;
+  if (difficulty === 'nico') return value;
+  if (difficulty === 'india') return Math.abs(value - (cards[stage - 1]?.numericValue ?? 0));
+  return FLOWER_SOUKA_SIPS[stage] ?? 0;
+}
+
+/** Retourne la carte annoncée : bonne réponse, le joueur distribue ; sinon il boit. */
+export function answerFlower(state: CardTabletopState, answer: FlowerAnswer): CardTabletopState {
+  const stage = getFlowerStage(state);
+  if (state.phase === 'finished' || stage === null || !getFlowerAnswers(state).includes(answer)) {
+    return state;
+  }
+  const cards = state.slots.map((slot) => slot.card);
+  const card = cards[stage];
+  if (!card) return state;
+  const correct = isFlowerAnswerCorrect(cards, stage, answer);
+  const sips = getFlowerSips(state.difficulty, cards, stage);
+  const { turn, scores } = getFlowerTurn(state);
+  const player = `Joueur ${turn + 1}`;
+  const verdict =
+    sips === 0
+      ? `${correct ? 'bien vu' : 'raté'}, mais 0 gorgée en jeu.`
+      : correct
+        ? `bien vu ! ${player} distribue ${formatSips(sips)}.`
+        : `raté ! ${player} boit ${formatSips(sips)}.`;
+  return {
+    ...state,
+    slots: state.slots.map((slot, index) => (index === stage ? { ...slot, faceUp: true } : slot)),
+    flower: {
+      turn,
+      scores: scores.map((score, index) =>
+        index !== turn
+          ? score
+          : correct
+            ? { ...score, given: score.given + sips }
+            : { ...score, drunk: score.drunk + sips },
+      ),
+    },
+    guessOutcome: { kind: correct ? 'win' : 'lose', sips },
+    actionCount: state.actionCount + 1,
+    lastMessage: `${formatTabletopCardLabel(card)} : ${verdict}`,
+  };
+}
+
+/** Fleur terminée : nouvelle fleur pour le joueur suivant, les scores continuent. */
+export function nextFlowerPlayer(
+  state: CardTabletopState,
+  rng: Rng = createDefaultRng(),
+): CardTabletopState {
+  if (state.phase === 'finished' || state.layout !== 'flower' || getFlowerStage(state) !== null) {
+    return state;
+  }
+  const { turn, scores } = getFlowerTurn(state);
+  return {
+    ...redealBoard(state, rng),
+    flower: { turn: (turn + 1) % scores.length, scores },
+    lastMessage: null,
+  };
 }
 
 function getStandardRankValue(rank: string): number | null {

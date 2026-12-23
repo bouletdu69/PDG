@@ -1,12 +1,17 @@
 import type { DifficultyLevel } from '@cdi/shared/catalog';
 import {
+  DICE_TABLE_MAX_PLAYERS,
+  DICE_TABLE_MIN_PLAYERS,
+  FLOWER_MAX_PLAYERS,
+  FLOWER_MIN_PLAYERS,
   HORSE_MAX_BET,
   HORSE_MAX_PLAYERS,
   HORSE_MIN_PLAYERS,
   STANDARD_SUITS,
   isTabletopGameSlug,
   type CardTabletopState,
-  type DiceTabletopState,
+  type DiceTableSlug,
+  type DiceTableState,
   type TabletopGameSlug,
 } from '@cdi/shared/games';
 import type { KeyValueStorage } from '../../lib/storage.js';
@@ -110,48 +115,78 @@ export function isValidActiveTabletopGameRecord(
   );
 }
 
-export function isValidDiceTabletopState(
-  slug: TabletopGameSlug,
+function isCount(value: unknown, max = Number.MAX_SAFE_INTEGER): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+}
+
+export function isValidDiceTableState(
+  slug: DiceTableSlug,
   value: unknown,
-): value is DiceTabletopState {
-  if (!isPlainRecord(value)) return false;
-  if (value.slug !== slug) return false;
+): value is DiceTableState {
+  if (!isPlainRecord(value) || value.slug !== slug) return false;
   if (typeof value.difficulty !== 'string' || !VALID_DIFFICULTIES.has(value.difficulty)) return false;
   if (value.phase !== 'playing' && value.phase !== 'finished') return false;
   if (
-    typeof value.diceCount !== 'number' ||
-    !Number.isInteger(value.diceCount) ||
-    value.diceCount < 1 ||
-    value.diceCount > 12
+    !Array.isArray(value.scores) ||
+    value.scores.length < DICE_TABLE_MIN_PLAYERS ||
+    value.scores.length > DICE_TABLE_MAX_PLAYERS ||
+    !value.scores.every(
+      (score) =>
+        isPlainRecord(score) &&
+        [score.drunk, score.given, score.shots, score.culSecs].every((entry) => isCount(entry)),
+    )
+  ) {
+    return false;
+  }
+  const last = value.scores.length - 1;
+  const isPlayer = (entry: unknown) => isCount(entry, last);
+  const isPlayerOrNull = (entry: unknown) => entry === null || isPlayer(entry);
+  const { dice, round421, quintuplo, losses } = value;
+  if (!isPlayer(value.turn) || !isCount(value.rollCount)) return false;
+  if (!Array.isArray(dice) || !dice.every(isValidDieValue)) return false;
+  if (value.verdict !== null && typeof value.verdict !== 'string') return false;
+  if (value.baseSips !== 2 && value.baseSips !== 3) return false;
+  if (value.startedAtMs !== null && !isCount(value.startedAtMs)) return false;
+  if (typeof value.awaitingLastHand !== 'boolean') return false;
+  if (!Array.isArray(losses) || losses.length !== last + 1 || !losses.every((n) => isCount(n))) {
+    return false;
+  }
+  if (
+    !isPlainRecord(round421) ||
+    !['main', 'best', 'worst'].includes(round421.stage as string) ||
+    !Array.isArray(round421.queue) ||
+    round421.queue.length === 0 ||
+    !round421.queue.every(isPlayer) ||
+    !Array.isArray(round421.worst) ||
+    !round421.worst.every(isPlayer) ||
+    !isPlayerOrNull(round421.winner) ||
+    (round421.sips !== null && !isCount(round421.sips)) ||
+    !Array.isArray(round421.throws) ||
+    !round421.throws.every(
+      (entry) =>
+        isPlainRecord(entry) &&
+        isPlayer(entry.player) &&
+        Array.isArray(entry.values) &&
+        entry.values.length === 3 &&
+        entry.values.every(isValidDieValue),
+    )
   ) {
     return false;
   }
   if (
-    !Array.isArray(value.values) ||
-    value.values.length !== value.diceCount ||
-    !value.values.every(isValidDieValue)
+    !isPlainRecord(quintuplo) ||
+    !['roll', 'announce', 'respond', 'reveal'].includes(quintuplo.step as string) ||
+    !isPlayerOrNull(quintuplo.target) ||
+    !isCount(quintuplo.pot) ||
+    (quintuplo.step !== 'roll' && dice.length !== 5)
   ) {
     return false;
   }
-  if (
-    !Array.isArray(value.locked) ||
-    value.locked.length !== value.diceCount ||
-    !value.locked.every((item) => typeof item === 'boolean')
-  ) {
-    return false;
-  }
-  if (typeof value.cupHidden !== 'boolean' || typeof value.hasRolled !== 'boolean') return false;
-  if (typeof value.rollCount !== 'number' || !Number.isFinite(value.rollCount) || value.rollCount < 0) {
-    return false;
-  }
-  if (
-    value.previousTotal !== null &&
-    (typeof value.previousTotal !== 'number' || !Number.isFinite(value.previousTotal))
-  ) {
-    return false;
-  }
-  if (!Array.isArray(value.history)) return false;
-  return true;
+  const { claim } = quintuplo;
+  return (
+    claim === null ||
+    (isPlainRecord(claim) && isCount(claim.rank, 8) && claim.rank > 0 && isValidDieValue(claim.face))
+  );
 }
 
 export function isValidCardTabletopState(
@@ -231,6 +266,26 @@ export function isValidCardTabletopState(
       ) {
         return false;
       }
+    }
+  }
+  // Une fleur d'avant l'arbitrage n'a pas de joueurs : on repart sur une partie neuve.
+  if (value.layout === 'flower' && value.flower == null) return false;
+  if (value.flower != null) {
+    if (
+      !isPlainRecord(value.flower) ||
+      !Array.isArray(value.flower.scores) ||
+      value.flower.scores.length < FLOWER_MIN_PLAYERS ||
+      value.flower.scores.length > FLOWER_MAX_PLAYERS ||
+      typeof value.flower.turn !== 'number' ||
+      !Number.isInteger(value.flower.turn) ||
+      value.flower.turn < 0 ||
+      value.flower.turn >= value.flower.scores.length ||
+      !value.flower.scores.every(
+        (score) =>
+          isPlainRecord(score) && Number.isFinite(score.drunk) && Number.isFinite(score.given),
+      )
+    ) {
+      return false;
     }
   }
   if (

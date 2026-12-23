@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
   answerAutobus,
+  answerFlower,
   clearPile,
   createCardTabletopState,
   createStandard52Deck,
   drawSecretDealerCard,
   getAutobusAnswers,
   getDealerChoices,
+  getFlowerAnswers,
+  getFlowerTurn,
   guessDealerCard,
+  nextFlowerPlayer,
   passPileTurn,
   playDuelRound,
   playPileCalls,
   redealBoard,
   setCardTabletopDifficulty,
+  setFlowerPlayerCount,
   type CardTabletopState,
+  type FlowerAnswer,
   type TabletopCard,
 } from './index.js';
 import type { DifficultyLevel } from '../catalog/types.js';
@@ -116,6 +122,60 @@ describe('L’autobus : 4 paliers arbitrés', () => {
     expect(tie('souka')).toEqual({ kind: 'lose', sips: 4 });
     const start = bus('india', cards);
     expect(answerAutobus(start, 'hearts')).toBe(start);
+  });
+});
+
+describe('La fleure : 7 annonces arbitrées', () => {
+  const CARDS = [
+    c('4', 'hearts'),
+    c('9', 'spades'),
+    c('6', 'clubs'),
+    c('V', 'hearts'),
+    c('8', 'diamonds'),
+    c('R', 'spades'),
+    c('9', 'clubs'),
+  ];
+  const RIGHT: FlowerAnswer[] = ['even', 'black', 'lower', 'present', 'between', 'spades', 'present'];
+  const WRONG: FlowerAnswer[] = ['odd', 'red', 'higher', 'absent', 'outside', 'hearts', 'absent'];
+
+  function flower(difficulty: DifficultyLevel, cards = CARDS): CardTabletopState {
+    const base = setFlowerPlayerCount(createCardTabletopState('la-fleure', difficulty), 3);
+    return { ...base, slots: base.slots.map((slot, i) => ({ ...slot, card: cards[i]! })) };
+  }
+  const play = (state: CardTabletopState, answers: FlowerAnswer[]) =>
+    answers.reduce(answerFlower, state);
+
+  it.each([
+    ['souka', 34],
+    ['india', 4 + 5 + 3 + 5 + 3 + 5 + 4],
+    ['nico', 4 + 9 + 6 + 11 + 8 + 13 + 9],
+  ] as const)('counts given or drunk sips over the 7 cards in %s', (level, total) => {
+    expect(getFlowerTurn(play(flower(level), RIGHT)).scores[0]).toEqual({ drunk: 0, given: total });
+    expect(getFlowerTurn(play(flower(level), WRONG)).scores[0]).toEqual({ drunk: total, given: 0 });
+  });
+
+  it('names who drinks or gives, and treats a tie as a miss', () => {
+    expect(play(flower('souka'), ['even']).lastMessage).toContain('Joueur 1 distribue 1 gorgée.');
+    const tie = CARDS.map((card, i) => (i === 2 ? c('9', 'clubs') : card));
+    for (const answer of ['higher', 'lower'] as const) {
+      const state = play(flower('souka', tie), ['even', 'black', answer]);
+      expect(state.lastMessage).toContain('Joueur 1 boit 3 gorgées.');
+      expect(play(flower('india', tie), ['even', 'black', answer]).lastMessage).toContain('0 gorgée');
+    }
+  });
+
+  it('passes to the next player only after 7 cards, and keeps every score', () => {
+    const middle = play(flower('souka'), RIGHT.slice(0, 6));
+    expect(nextFlowerPlayer(middle)).toBe(middle);
+    expect(answerFlower(middle, 'red')).toBe(middle);
+    let state = play(middle, ['present']);
+    expect(getFlowerAnswers(state)).toEqual([]);
+    state = nextFlowerPlayer(state);
+    expect(getFlowerTurn(state).turn).toBe(1);
+    expect(getFlowerTurn(state).scores[0]?.given).toBe(34);
+    expect(state.slots.every((slot) => !slot.faceUp)).toBe(true);
+    expect(getFlowerTurn({ ...state, flower: { ...getFlowerTurn(state), turn: 2 } }).turn).toBe(2);
+    expect(getFlowerTurn(setFlowerPlayerCount(state, 2)).scores).toHaveLength(2);
   });
 });
 

@@ -3,16 +3,20 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CATALOG_GAMES } from '@cdi/shared/catalog';
 import {
+  announceQuintuplo,
   createCardTabletopState,
-  createDiceTabletopState,
+  callQuintuploLiar,
+  createDiceTableState,
   createStandard52Deck,
-  rollTabletopDice,
+  DICE_TABLE_SLUGS,
+  rollDiceTable,
+  type DiceTableState,
 } from '@cdi/shared/games';
 import type { KeyValueStorage } from '../../lib/storage.js';
 import { GameDetailView } from '../catalog/GameDetailView.js';
 import { PlayingCardView } from './PlayingCardView.js';
 import { TabletopCardsView } from './TabletopCardsView.js';
-import { TabletopDiceView } from './TabletopDiceView.js';
+import { DiceTableView } from './DiceTableView.js';
 import { TabletopGameCta } from './TabletopGameCta.js';
 import {
   ACTIVE_TABLETOP_GAME_KEY,
@@ -21,7 +25,7 @@ import {
   getTabletopGameStateKey,
   readActiveTabletopGame,
   readTabletopGameState,
-  isValidDiceTabletopState,
+  isValidDiceTableState,
   isValidCardTabletopState,
   saveActiveTabletopGame,
   saveTabletopGameState,
@@ -104,52 +108,32 @@ describe('TabletopGameCta in GameDetailView', () => {
   });
 });
 
-describe('TabletopDiceView SSR smoke', () => {
-  it.each(['le-quintuplo', '421', 'jeu-des-des', 'le-jeu-du-de'] as const)(
-    'renders %s cleanly without emojis',
-    (slug) => {
-      const game = getGame(slug);
-      const html = renderToStaticMarkup(
-        createElement(TabletopDiceView, {
-          game,
-          slug,
-          initialDifficulty: 'india',
-          initialState: createDiceTabletopState(slug, 'india'),
-          onRequestExit: () => {},
-        }),
-      );
-      expect(html).toContain('Lancer les dés');
-      expect(html).not.toMatch(EMOJI_PATTERN);
-    },
-  );
-
-  it('shows HoldToReveal cup when le-quintuplo has rolled under hidden cup', () => {
-    const rolled = rollTabletopDice(createDiceTabletopState('le-quintuplo', 'india'), () => 0.4);
-    const html = renderToStaticMarkup(
-      createElement(TabletopDiceView, {
-        game: getGame('le-quintuplo'),
-        slug: 'le-quintuplo',
-        initialDifficulty: 'india',
-        initialState: rolled,
+describe('DiceTableView SSR smoke', () => {
+  const render = (state: DiceTableState) =>
+    renderToStaticMarkup(
+      createElement(DiceTableView, {
+        game: getGame(state.slug),
+        slug: state.slug,
+        initialDifficulty: state.difficulty,
+        initialState: state,
         onRequestExit: () => {},
       }),
     );
-    expect(html).toContain('Maintenir pour voir les dés');
-    expect(html).toContain('Soulever pour la table');
+
+  it.each(DICE_TABLE_SLUGS)('renders %s with a turn, a score list and no emoji', (slug) => {
+    const html = render(createDiceTableState(slug, 'india', 3));
+    expect(html).toContain(slug === 'jeu-des-des' ? 'Tout le monde lance' : 'À Joueur 1 de lancer');
+    expect(html).toContain('Gorgées de la partie');
+    expect(html).not.toMatch(EMOJI_PATTERN);
   });
 
-  it('shows 5-min stopwatch on le-jeu-du-de', () => {
-    const html = renderToStaticMarkup(
-      createElement(TabletopDiceView, {
-        game: getGame('le-jeu-du-de'),
-        slug: 'le-jeu-du-de',
-        initialDifficulty: 'india',
-        initialState: createDiceTabletopState('le-jeu-du-de', 'india'),
-        onRequestExit: () => {},
-      }),
-    );
-    expect(html).toContain('Chrono 5 min');
-    expect(html).toContain('00:00');
+  it('never shows the quintuplo dice before the reveal', () => {
+    const rolled = rollDiceTable(createDiceTableState('le-quintuplo', 'souka', 2), () => 0.99);
+    expect(render(rolled)).not.toContain('Quinte de 6');
+    const claimed = announceQuintuplo(rolled, { rank: 1, face: 6 }, 1);
+    expect(render(claimed)).toContain('Menteur !');
+    expect(render(claimed)).not.toContain('Quinte de 6');
+    expect(render(callQuintuploLiar(claimed))).toContain('Quinte de 6');
   });
 });
 
@@ -171,8 +155,8 @@ describe('TabletopCardsView SSR smoke', () => {
         onRequestExit: () => {},
       }),
     );
-    expect(html).toContain('Pioche');
-    expect(html).toContain('Défausse');
+    expect(html).toContain(slug === 'la-fleure' ? 'Carte 1' : 'Pioche');
+    expect(html).toContain(slug === 'la-fleure' ? 'Impaire' : 'Défausse');
     expect(html).not.toMatch(EMOJI_PATTERN);
   });
 
@@ -232,12 +216,12 @@ describe('tabletopPersistence', () => {
     expect(readActiveTabletopGame(storage)).toBeNull();
 
     // Dice state round-trip
-    const diceState = createDiceTabletopState('le-quintuplo', 'souka');
+    const diceState = rollDiceTable(createDiceTableState('le-quintuplo', 'souka', 4));
     saveTabletopGameState('le-quintuplo', diceState, storage);
     expect(
       readTabletopGameState(
         'le-quintuplo',
-        (v): v is typeof diceState => isValidDiceTabletopState('le-quintuplo', v),
+        (v): v is typeof diceState => isValidDiceTableState('le-quintuplo', v),
         storage,
       ),
     ).toEqual(diceState);

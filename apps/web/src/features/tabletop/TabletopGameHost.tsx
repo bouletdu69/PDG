@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
-  getTabletopKind,
+  isDiceTableSlug,
   type LocalGameFinishSummary,
   type TabletopGameSlug,
 } from '@cdi/shared/games';
@@ -9,8 +9,8 @@ import type { GameSessionInput } from '@cdi/shared/session-client';
 import { GameShell } from '../../components/GameShell.js';
 import { flushTelemetryBuffer, recordGameLaunch, recordLocalGameFinish } from '../../lib/telemetry.js';
 import { useWakeLock } from '../local-games/useWakeLock.js';
+import { DiceTableView } from './DiceTableView.js';
 import { TabletopCardsView } from './TabletopCardsView.js';
-import { TabletopDiceView } from './TabletopDiceView.js';
 import {
   clearActiveTabletopGame,
   clearTabletopGameState,
@@ -50,7 +50,6 @@ export function TabletopGameHost({
   const finishedRef = useRef(false);
   const startedAtRef = useRef<number>(startedAtMs ?? Date.now());
   const clientSessionIdRef = useRef<string>(createTabletopClientSessionId(slug));
-  const kind = getTabletopKind(slug);
 
   useWakeLock(true);
 
@@ -146,8 +145,8 @@ export function TabletopGameHost({
       exitConfirmDescription="Ta manche sur la table sera fermée."
       onExit={handleExit}
     >
-      {kind === 'dice' ? (
-        <TabletopDiceView
+      {isDiceTableSlug(slug) ? (
+        <DiceTableView
           game={game}
           slug={slug}
           initialDifficulty={initialDifficulty}

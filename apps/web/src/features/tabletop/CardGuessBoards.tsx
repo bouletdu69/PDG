@@ -24,11 +24,11 @@ import { CardsIcon, CheckIcon, RefreshIcon } from '../../components/Icons.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
 import { PRIMARY_BTN, SECONDARY_BTN, type BoardProps } from './boardStyles.js';
 
-const RED = 'bg-diff-nico text-white';
-const BLACK = 'bg-ink-outline text-white';
-const PAPER = 'bg-surface-paper text-ink-paper';
+export const RED = 'bg-diff-nico text-white';
+export const BLACK = 'bg-ink-outline text-white';
+export const PAPER = 'bg-surface-paper text-ink-paper';
 
-function choiceClass(tone: string): string {
+export function choiceClass(tone: string): string {
   return `cel-outline-sm cel-press inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-1.5 rounded-[12px] px-2 font-display text-[15px] font-black uppercase disabled:cursor-not-allowed disabled:opacity-50 ${tone}`;
 }
 
@@ -156,7 +156,7 @@ export function PileCallsBoard({ state, update }: BoardProps) {
   );
 }
 
-const AUTOBUS_LABELS: Readonly<Record<AutobusAnswer, string>> = {
+export const AUTOBUS_LABELS: Readonly<Record<AutobusAnswer, string>> = {
   red: 'Rouge',
   black: 'Noir',
   higher: 'Plus',
@@ -169,7 +169,7 @@ const AUTOBUS_LABELS: Readonly<Record<AutobusAnswer, string>> = {
   clubs: STANDARD_SUIT_LABELS.clubs,
 };
 
-function autobusTone(answer: AutobusAnswer): string {
+export function autobusTone(answer: AutobusAnswer): string {
   if (answer === 'red' || answer === 'hearts' || answer === 'diamonds') return RED;
   if (answer === 'black' || answer === 'spades' || answer === 'clubs') return BLACK;
   return PAPER;

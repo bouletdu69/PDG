@@ -5,7 +5,6 @@ import {
   clearPile,
   clearSecretHandToDiscard,
   createCardTabletopState,
-  createDiceTabletopState,
   createStandard52Deck,
   createTarot78Deck,
   dealDuelPair,
@@ -32,13 +31,8 @@ import {
   revealDuelPair,
   revealHorseMilestone,
   revealSecretDealerCard,
-  rollTabletopDice,
-  setDiceTabletopDifficulty,
-  setTabletopCupHidden,
-  setTabletopDiceCount,
   shuffleTabletopCards,
   stepBackHorse,
-  toggleTabletopDieLock,
 } from './tabletop.js';
 
 function createSeqRng(values: readonly number[]): () => number {
@@ -98,39 +92,6 @@ describe('tabletop registry & catalog alignment', () => {
 });
 
 describe('tabletop dice engine & evaluators', () => {
-  it('rolls unlocked dice, respects locks, auto-resets when all locked, and clamps count', () => {
-    let state = createDiceTabletopState('le-quintuplo', 'india');
-    expect(state.diceCount).toBe(5);
-    expect(state.cupHidden).toBe(true);
-
-    // Deterministic roll: 1, 2, 3, 4, 5
-    state = rollTabletopDice(state, createSeqRng([0.0, 0.2, 0.4, 0.6, 0.8]));
-    expect(state.values).toEqual([1, 2, 3, 4, 5]);
-    expect(state.hasRolled).toBe(true);
-    expect(state.rollCount).toBe(1);
-
-    // Lock first 3 dice, reroll last 2 -> 6, 6
-    state = toggleTabletopDieLock(state, 0);
-    state = toggleTabletopDieLock(state, 1);
-    state = toggleTabletopDieLock(state, 2);
-    state = rollTabletopDice(state, createSeqRng([0.99, 0.99]));
-    expect(state.values).toEqual([1, 2, 3, 6, 6]);
-    expect(state.previousTotal).toBe(15);
-
-    // Lock remaining dice -> all locked triggers full reroll & clears locks
-    state = toggleTabletopDieLock(state, 3);
-    state = toggleTabletopDieLock(state, 4);
-    state = rollTabletopDice(state, createSeqRng([0.5]));
-    expect(state.values).toEqual([4, 4, 4, 4, 4]);
-    expect(state.locked.every((f) => !f)).toBe(true);
-
-    state = setTabletopCupHidden(state, false);
-    expect(state.cupHidden).toBe(false);
-
-    state = setTabletopDiceCount(state, 99);
-    expect(state.diceCount).toBe(6);
-  });
-
   it('evaluates Quintuplo, 421, Simultaneous and Jeu du dé accurately', () => {
     expect(evaluateQuintuplo([6, 6, 6, 6, 6], 'souka').label).toBe('Quinte de 6');
     expect(evaluateQuintuplo([6, 6, 6, 6, 6], 'india').sipsLabel).toBe('20 gorgées');
