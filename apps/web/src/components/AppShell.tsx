@@ -35,6 +35,8 @@ import {
   markWelcomeGuideSeen,
   shouldAutoOpenWelcomeGuide,
 } from '../features/onboarding/welcomeGuideState.js';
+import { PlayersStart } from '../features/players/PlayersStart.js';
+import { markPlayersAsked, shouldAskPlayers } from '../features/players/playersPrompt.js';
 import { TavernScene } from '../features/tavern/TavernScene.js';
 import { useIsGameActive } from '../features/pwa/activeGameRegistry.js';
 import {
@@ -70,7 +72,7 @@ import {
   UserIcon,
 } from './Icons.js';
 
-export type ActiveDrawer = null | 'bar' | 'games' | 'profile' | 'guide';
+export type ActiveDrawer = null | 'bar' | 'games' | 'profile' | 'guide' | 'players';
 
 interface AppShellProps {
   route: AppRoute;
@@ -132,18 +134,22 @@ export function AppShell({
     };
   });
   const [activeTabletopGame, setActiveTabletopGame] = useState(initialTabletopGame);
-  const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(() =>
-    shouldAutoOpenWelcomeGuide({
-      hasSeen: hasSeenWelcomeGuide(safeStorage),
+  const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(() => {
+    const launch = {
       isRoomRoute: route.kind === 'room',
       isLe99SurfaceOpen: route.kind === 'room',
       isGameActive: false,
       hasActiveLocalGame: initialLocalGame !== null || initialTabletopGame !== null,
       hasOAuthError: hasOAuthErrorInUrl(),
-    })
-      ? 'guide'
-      : null,
-  );
+    };
+    if (shouldAutoOpenWelcomeGuide({ ...launch, hasSeen: hasSeenWelcomeGuide(safeStorage) })) {
+      return 'guide';
+    }
+    // Mêmes conditions que le guide : jamais par-dessus un salon, une partie ou une erreur.
+    return shouldAutoOpenWelcomeGuide({ ...launch, hasSeen: false }) && shouldAskPlayers()
+      ? 'players'
+      : null;
+  });
   const guideStepRef = useRef<WelcomeGuideStep>(0);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [le99CreateDifficulty, setLe99CreateDifficulty] = useState<Le99Difficulty | null>(null);
@@ -204,6 +210,9 @@ export function AppShell({
         }
         clearOAuthError();
       }
+      if (activeDrawer === 'players') {
+        markPlayersAsked();
+      }
       if (activeDrawer === 'profile') {
         if (!profile && !authEndedInDrawerRef.current) {
           recordAuthDrawerDismissed(
@@ -215,13 +224,16 @@ export function AppShell({
       }
       guideStepRef.current = 0;
       authEndedInDrawerRef.current = false;
-      setActiveDrawer(null);
+      // À la première visite, la question suit le guide d'accueil.
+      setActiveDrawer(
+        activeDrawer === 'guide' && route.kind === 'home' && shouldAskPlayers() ? 'players' : null,
+      );
       setSelectedGameId(null);
       setRestoreFocusGameId(null);
       favoriteErrorGenRef.current += 1;
       setFavoriteError(null);
     },
-    [activeDrawer, profile, oauthError, clearOAuthError],
+    [activeDrawer, profile, oauthError, clearOAuthError, route.kind],
   );
 
   // Track mobile virtual keyboard height and offset so drawer stays inside visualViewport.
@@ -333,6 +345,9 @@ export function AppShell({
   const drawerMeta = (() => {
     if (activeDrawer === 'guide') {
       return { title: 'Bienvenue', subtitle: 'Découvrir La Taverne' };
+    }
+    if (activeDrawer === 'players') {
+      return { title: 'Qui joue ce soir ?', subtitle: 'Les noms servent dans tous les jeux' };
     }
     if (activeDrawer === 'bar') {
       return { title: 'Le Bar', subtitle: 'Ardoise maison' };
@@ -498,7 +513,7 @@ export function AppShell({
               >
                 {profileAuth.profile ? (
                   <>
-                    <AvatarArtwork avatarId={profileAuth.profile.avatarId} size={26} />
+                    <AvatarArtwork avatarId={profileAuth.profile.avatarId} size={26} className="shrink-0" />
                     <span className="truncate">{profileAuth.profile.pseudo}</span>
                   </>
                 ) : (
@@ -906,6 +921,8 @@ export function AppShell({
                       closeDrawer();
                     }}
                   />
+                ) : activeDrawer === 'players' ? (
+                  <PlayersStart onDone={() => closeDrawer()} />
                 ) : activeDrawer === 'bar' ? (
                   <BarDrawer
                     recipes={CATALOG_RECIPES}

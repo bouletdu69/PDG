@@ -5,7 +5,7 @@ import { findGameById } from '../catalog/catalogViewState.js';
 import { PrechoView } from '../local-games/PrechoView.js';
 import { TabletopCardsView } from '../tabletop/TabletopCardsView.js';
 import { createSafeStorage } from '../../lib/storage.js';
-import { markPlayersAsked, shouldAskPlayers } from './playersPrompt.js';
+import { markPlayersAsked, PLAYERS_PROMPT_INTERVAL_MS, shouldAskPlayers } from './playersPrompt.js';
 import {
   addPlayerName,
   getDefaultPlayerCount,
@@ -25,11 +25,14 @@ describe('noms des joueurs', () => {
     expect(addPlayerName(Array.from({ length: 16 }, (_, i) => `P${i}`), 'Zed').ok).toBe(false);
   });
 
-  it('asks who plays once per session', () => {
+  it('asks who plays once per evening', () => {
     const storage = createSafeStorage({ local: null, session: null });
-    expect(shouldAskPlayers(storage)).toBe(true);
-    markPlayersAsked(storage);
-    expect(shouldAskPlayers(storage)).toBe(false);
+    const now = Date.now();
+    expect(shouldAskPlayers(storage, now)).toBe(true);
+    markPlayersAsked(storage, now);
+    expect(shouldAskPlayers(storage, now + 60_000)).toBe(false);
+    expect(shouldAskPlayers(storage, now + PLAYERS_PROMPT_INTERVAL_MS)).toBe(true);
+    expect(shouldAskPlayers(storage, now - 60_000)).toBe(true);
     expect(shouldAskPlayers(null)).toBe(false);
   });
 

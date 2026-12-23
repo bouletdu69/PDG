@@ -1,30 +1,23 @@
-import type { KeyValueStorage } from '../../lib/storage.js';
+import { safeStorage, type KeyValueStorage } from '../../lib/storage.js';
 
-/** Vit le temps de la session du navigateur : la question revient à la soirée suivante. */
-export const PLAYERS_PROMPT_KEY = 'cdi_players_prompt_v1';
+/** Heure de la dernière réponse : une appli mobile peut rester ouverte plusieurs jours. */
+export const PLAYERS_ASKED_AT_KEY = 'cdi_players_asked_at_v1';
+export const PLAYERS_PROMPT_INTERVAL_MS = 12 * 60 * 60_000;
 
-function getSessionStorage(): KeyValueStorage | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
+/** Une fois par soirée : à l'ouverture de l'appli, sinon au premier jeu lancé. */
+export function shouldAskPlayers(
+  storage: KeyValueStorage | null = typeof window === 'undefined' ? null : safeStorage,
+  now: number = Date.now(),
+): boolean {
+  if (!storage) return false;
+  const askedAt = Number(storage.getItem(PLAYERS_ASKED_AT_KEY) ?? Number.NaN);
+  // Une date absente, illisible ou dans le futur (horloge changée) relance la question.
+  return !(askedAt <= now && now - askedAt < PLAYERS_PROMPT_INTERVAL_MS);
 }
 
-/** Sans stockage de session, on ne demande rien plutôt que de demander à chaque partie. */
-export function shouldAskPlayers(storage: KeyValueStorage | null = getSessionStorage()): boolean {
-  try {
-    return storage !== null && storage.getItem(PLAYERS_PROMPT_KEY) === null;
-  } catch {
-    return false;
-  }
-}
-
-export function markPlayersAsked(storage: KeyValueStorage | null = getSessionStorage()): void {
-  try {
-    storage?.setItem(PLAYERS_PROMPT_KEY, 'done');
-  } catch {
-    // Stockage plein ou bloqué : la question reviendra à la prochaine partie.
-  }
+export function markPlayersAsked(
+  storage: KeyValueStorage = safeStorage,
+  now: number = Date.now(),
+): void {
+  storage.setItem(PLAYERS_ASKED_AT_KEY, String(now));
 }
