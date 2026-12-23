@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { findGameById } from '../catalog/catalogViewState.js';
 import { PrechoView } from '../local-games/PrechoView.js';
 import { TabletopCardsView } from '../tabletop/TabletopCardsView.js';
+import { createSafeStorage } from '../../lib/storage.js';
+import { markPlayersAsked, shouldAskPlayers } from './playersPrompt.js';
 import {
   addPlayerName,
   getDefaultPlayerCount,
@@ -21,6 +23,14 @@ describe('noms des joueurs', () => {
     expect(addPlayerName([], '   ').ok).toBe(false);
     expect(addPlayerName(['Souka'], 'souka').ok).toBe(false);
     expect(addPlayerName(Array.from({ length: 16 }, (_, i) => `P${i}`), 'Zed').ok).toBe(false);
+  });
+
+  it('asks who plays once per session', () => {
+    const storage = createSafeStorage({ local: null, session: null });
+    expect(shouldAskPlayers(storage)).toBe(true);
+    markPlayersAsked(storage);
+    expect(shouldAskPlayers(storage)).toBe(false);
+    expect(shouldAskPlayers(null)).toBe(false);
   });
 
   it('survives a corrupted storage value', () => {

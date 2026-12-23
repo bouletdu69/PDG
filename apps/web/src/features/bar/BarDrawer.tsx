@@ -1,7 +1,6 @@
 import type { RecipeEntry } from '@cdi/shared/catalog';
 import { getVariantShortLabel } from '@cdi/shared/catalog';
 import { BeerIcon } from '../../components/Icons.js';
-import { PlayersEditor } from '../players/PlayersEditor.js';
 
 interface BarDrawerProps {
   recipes: readonly RecipeEntry[];
@@ -11,7 +10,6 @@ interface BarDrawerProps {
 export function BarDrawer({ recipes, onReturnHome }: BarDrawerProps) {
   return (
     <div className="flex flex-col gap-3">
-      <PlayersEditor />
       {recipes.length === 0 ? (
         <div className="cel-outline-sm flex flex-col items-center gap-2.5 rounded-[14px] bg-surface-night p-5 text-center">
           <span className="grid h-12 w-12 place-items-center rounded-[12px] border-[2.5px] border-ink-outline bg-accent-copper text-ink-on-copper">

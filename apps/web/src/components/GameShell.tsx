@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom';
 import { FakeAdPopup } from '../features/ads/FakeAdPopup.js';
 import { useFakeAdTrigger } from '../features/ads/useFakeAdTrigger.js';
+import { usePlayerNames } from '../features/players/playerNames.js';
 import { PlayersEditor } from '../features/players/PlayersEditor.js';
+import { markPlayersAsked, shouldAskPlayers } from '../features/players/playersPrompt.js';
 import { acquireActiveGameLock } from '../features/pwa/activeGameRegistry.js';
 import {
   cancelGameShellExit,
@@ -75,6 +77,9 @@ export function GameShell({
   const wasConfirmOpenRef = useRef(false);
 
   const [overlay, setOverlay] = useState<'ad' | 'players' | null>(null);
+  // Demandé avant de monter le jeu, qui se crée ainsi avec le bon nombre de joueurs.
+  const [isAskingPlayers, setIsAskingPlayers] = useState(() => sharedPhone && shouldAskPlayers());
+  const hasPlayerNames = usePlayerNames().length > 0;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
 
@@ -82,7 +87,7 @@ export function GameShell({
   const isModalOpen = isConfirmingExit || overlay !== null;
   const closeOverlay = useCallback(() => setOverlay(null), []);
   const showAd = useCallback(() => setOverlay('ad'), []);
-  useFakeAdTrigger(sharedPhone && !isModalOpen, showAd);
+  useFakeAdTrigger(sharedPhone && !isModalOpen && !isAskingPlayers, showAd);
 
   // Freeze SW reloads and hide AppShell dock/profile while GameShell is mounted.
   useEffect(() => {
@@ -277,7 +282,7 @@ export function GameShell({
 
           <div className="flex min-w-[44px] shrink-0 items-center justify-end">
             {headerRight}
-            {sharedPhone ? (
+            {sharedPhone && !isAskingPlayers ? (
               <button
                 type="button"
                 aria-label="Noms des joueurs"
@@ -295,9 +300,28 @@ export function GameShell({
           aria-hidden={isModalOpen ? true : undefined}
           className="flex-1 overflow-y-auto overscroll-contain p-3.5"
         >
-          {typeof children === 'function'
-            ? children({ exitImmediately: handleConfirmExit })
-            : children}
+          {isAskingPlayers ? (
+            <div className="flex flex-col gap-3">
+              <h2 className="font-display text-[24px] font-black leading-[1.15] text-ink-light">
+                Qui joue ce soir ?
+              </h2>
+              <PlayersEditor />
+              <button
+                type="button"
+                onClick={() => {
+                  markPlayersAsked();
+                  setIsAskingPlayers(false);
+                }}
+                className="cel-outline-md cel-press min-h-[52px] w-full cursor-pointer rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
+              >
+                {hasPlayerNames ? 'Commencer' : 'Jouer sans noms'}
+              </button>
+            </div>
+          ) : typeof children === 'function' ? (
+            children({ exitImmediately: handleConfirmExit })
+          ) : (
+            children
+          )}
         </main>
 
         {overlay === 'ad' ? (
