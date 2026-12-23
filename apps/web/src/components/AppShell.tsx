@@ -382,6 +382,9 @@ export function AppShell({
 
   const isRoomRoute = route.kind === 'room';
   const isLe99SurfaceOpen = isRoomRoute || le99CreateDifficulty !== null;
+  // Pas `isGameActive` : la salle d'attente du 99 le met aussi à vrai, et elle doit rester utilisable.
+  const isRoomCovered =
+    activeDrawer !== null || activeLocalGame !== null || activeTabletopGame !== null;
 
   useEffect(() => {
     if (qgJoinOpen && !activeDrawer && !isGameActive && !isLe99SurfaceOpen) {
@@ -620,8 +623,8 @@ export function AppShell({
               aria-hidden="true"
             />
             <main
-              inert={Boolean(activeDrawer) || isGameActive}
-              aria-hidden={activeDrawer || isGameActive ? true : undefined}
+              inert={isRoomCovered}
+              aria-hidden={isRoomCovered ? true : undefined}
               className="pointer-events-auto absolute inset-x-3.5 z-20 flex flex-col gap-2 overflow-y-auto py-2"
               style={{
                 top: 'calc(max(12px, env(safe-area-inset-top)) + 56px)',
