@@ -10,7 +10,6 @@ import {
   finishKinitoGame,
   formatKinitoScoreLabel,
   formatPenaltyLabel,
-  getAnonymousPlayerLabel,
   getE03Text,
   getLegalKinitoAnnouncements,
   isKinitoScore,
@@ -24,6 +23,7 @@ import { HoldToReveal } from '../../components/HoldToReveal.js';
 import { AlertIcon, CupIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
+import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface KinitoViewProps {
@@ -41,16 +41,17 @@ export function KinitoView({
   onRestart,
   onRequestExit,
 }: KinitoViewProps) {
+  const playerLabel = usePlayerLabel();
   const [state, setState] = usePersistedLocalGameState<KinitoState>(
     'kinito',
     initialState,
-    () => createKinitoState({ playerCount: 3, difficulty: initialDifficulty }),
+    () => createKinitoState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
   const [selectedBluffScore, setSelectedBluffScore] = useState<number | null>(null);
   const [hasPeekedCurrentRoll, setHasPeekedCurrentRoll] = useState(false);
 
-  const announcerLabel = getAnonymousPlayerLabel(state.announcerIndex);
-  const receiverLabel = getAnonymousPlayerLabel(state.receiverIndex);
+  const announcerLabel = playerLabel(state.announcerIndex);
+  const receiverLabel = playerLabel(state.receiverIndex);
 
   const legalAnnouncements = useMemo(
     () => getLegalKinitoAnnouncements(state.previousAnnouncement),
@@ -150,7 +151,7 @@ export function KinitoView({
                 className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-2 text-[14px]"
               >
                 <span className="font-display font-extrabold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
+                  {playerLabel(idx)}
                 </span>
                 <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                   {entry.sips} gorg. · {entry.culSec} cul sec
@@ -421,7 +422,7 @@ export function KinitoView({
 
             <div className="w-full rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-4 py-3">
               <p className="font-display text-[17px] font-black text-primary-amber uppercase">
-                {getAnonymousPlayerLabel(state.lastResolution.loserIndex)} boit
+                {playerLabel(state.lastResolution.loserIndex)} boit
               </p>
               <p className="font-mono text-[14px] font-bold text-ink-light tabular-nums">
                 {formatPenaltyLabel(state.lastResolution.penalty)}
@@ -459,7 +460,7 @@ export function KinitoView({
               className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-2.5 py-1.5 text-[13px]"
             >
               <span className="font-display font-bold text-ink-light">
-                {getAnonymousPlayerLabel(idx)}
+                {playerLabel(idx)}
               </span>
               <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                 {entry.sips}g{entry.culSec > 0 ? ` · ${entry.culSec}CS` : ''}

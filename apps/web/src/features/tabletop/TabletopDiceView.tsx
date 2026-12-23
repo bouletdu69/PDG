@@ -28,6 +28,7 @@ import {
   TrophyIcon,
 } from '../../components/Icons.js';
 import { DiceFace } from '../local-games/DiceFace.js';
+import { getDefaultPlayerCount, usePlayerNames } from '../players/playerNames.js';
 import {
   isValidDiceTabletopState,
   readTabletopGameState,
@@ -66,8 +67,15 @@ export function TabletopDiceView({
       slug,
       (val): val is DiceTabletopState => isValidDiceTabletopState(slug, val),
     );
-    return restored ?? createDiceTabletopState(slug, initialDifficulty);
+    if (restored) return restored;
+    const fresh = createDiceTabletopState(slug, initialDifficulty);
+    const freshPreset = getTabletopPreset(slug, initialDifficulty);
+    return freshPreset.kind === 'dice' && freshPreset.simultaneousPlayers
+      ? setTabletopDiceCount(fresh, getDefaultPlayerCount(fresh.diceCount))
+      : fresh;
   });
+  const playerNames = usePlayerNames();
+  const shortLabel = (index: number) => playerNames[index] ?? `J${index + 1}`;
   const [tableRevealed, setTableRevealed] = useState(false);
   const [timerRunning, setTimerRunning] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -106,7 +114,10 @@ export function TabletopDiceView({
     setTableRevealed(false);
     setElapsedSeconds(0);
     setTimerRunning(false);
-    setState(createDiceTabletopState(slug, state.difficulty));
+    const fresh = createDiceTabletopState(slug, state.difficulty);
+    setState(
+      preset.simultaneousPlayers ? setTabletopDiceCount(fresh, state.diceCount) : fresh,
+    );
     onRestart?.();
   };
 
@@ -189,8 +200,8 @@ export function TabletopDiceView({
       }
       case 'simultaneous_players': {
         const res = evaluateSimultaneousDice(state.values);
-        const minLabels = res.minIndices.map((i) => `J${i + 1}`).join(', ');
-        const maxLabels = res.maxIndices.map((i) => `J${i + 1}`).join(', ');
+        const minLabels = res.minIndices.map((i) => shortLabel(i)).join(', ');
+        const maxLabels = res.maxIndices.map((i) => shortLabel(i)).join(', ');
         return (
           <div className="cel-outline-sm rounded-[14px] bg-surface-paper p-3.5 text-center text-ink-paper">
             <p className="font-display text-[18px] font-black uppercase tabular-nums">
@@ -231,7 +242,7 @@ export function TabletopDiceView({
           const isMinPlayer = evalSim ? evalSim.minIndices.includes(index) && !evalSim.allSame : false;
           const isMaxPlayer = evalSim ? evalSim.maxIndices.includes(index) && !evalSim.allSame : false;
           const canToggleLock = preset.allowLock && state.hasRolled && revealed;
-          const badge = preset.simultaneousPlayers ? `J${index + 1}` : null;
+          const badge = preset.simultaneousPlayers ? shortLabel(index) : null;
 
           const card = (
             <div className="flex flex-col items-center gap-1">

@@ -25,6 +25,7 @@ import {
   type TabletopCard,
 } from '@cdi/shared/games';
 import { CardsIcon, MinusIcon, PlusIcon, RefreshIcon } from '../../components/Icons.js';
+import { getPlayerLabel, usePlayerLabel, usePlayerNames } from '../players/playerNames.js';
 import { PlayerCountStepper } from '../local-games/PlayerCountStepper.js';
 import { PRIMARY_BTN, SECONDARY_BTN, type BoardProps } from './boardStyles.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
@@ -161,6 +162,7 @@ function MiniCard({ card, label }: { card: TabletopCard | null; label: string })
 }
 
 function HorseBetsPanel({ state, update }: BoardProps) {
+  const playerLabel = usePlayerLabel();
   const { bets } = getHorseBets(state);
   const ready = bets.every((bet) => bet.suit);
   return (
@@ -172,14 +174,14 @@ function HorseBetsPanel({ state, update }: BoardProps) {
         onChange={(count) => update((prev) => setHorsePlayerCount(prev, count))}
       />
       {bets.map((bet, index) => {
-        const player = `Joueur ${index + 1}`;
+        const player = playerLabel(index);
         const setSips = (sips: number) =>
           update((prev) => setHorseBet(prev, index, { ...bet, sips }));
         return (
           <div
-            key={player}
+            key={index}
             role="group"
-            aria-label={`Mise du ${player.toLowerCase()}`}
+            aria-label={`Mise : ${player}`}
             className="flex flex-col gap-2 rounded-[12px] bg-surface-night/60 p-2.5"
           >
             <div className="flex items-center justify-between gap-2">
@@ -240,6 +242,7 @@ function HorseBetsPanel({ state, update }: BoardProps) {
 }
 
 export function HorsesBoard({ state, update }: BoardProps) {
+  const names = usePlayerNames();
   const horses = state.horses;
   if (!horses) return null;
   const { bets, locked } = getHorseBets(state);
@@ -248,7 +251,7 @@ export function HorsesBoard({ state, update }: BoardProps) {
   const results = getHorseResults(state);
   const canStepBack = state.difficulty === 'nico' && !horses.winnerSuit;
   const backers = (suit: StandardSuit) =>
-    bets.flatMap((bet, index) => (bet.suit === suit ? [`J${index + 1}:${bet.sips}`] : []));
+    bets.flatMap((bet, index) => (bet.suit === suit ? [`${names[index] ?? `J${index + 1}`}:${bet.sips}`] : []));
 
   return (
     <div className="flex flex-col gap-3">
@@ -301,10 +304,10 @@ export function HorsesBoard({ state, update }: BoardProps) {
         {STANDARD_SUITS.map((suit) => (
           <span
             key={suit}
-            className="text-center font-mono text-[12px] font-bold text-primary-amber tabular-nums"
+            className="min-w-0 text-center font-mono text-[12px] font-bold text-primary-amber tabular-nums"
           >
-            {backers(suit).map((entry) => (
-              <span key={entry} className="block">
+            {backers(suit).map((entry, index) => (
+              <span key={index} className="block truncate">
                 {entry}
               </span>
             ))}
@@ -338,7 +341,7 @@ export function HorsesBoard({ state, update }: BoardProps) {
               key={result.player}
               className={`text-[15px] font-bold ${result.won ? 'text-primary-amber' : 'text-ink-light'}`}
             >
-              Joueur {result.player} {result.won ? 'distribue' : 'boit'} {result.sips} gorgée
+              {getPlayerLabel(names, result.player - 1)} {result.won ? 'distribue' : 'boit'} {result.sips} gorgée
               {result.sips > 1 ? 's' : ''}
             </li>
           ))}

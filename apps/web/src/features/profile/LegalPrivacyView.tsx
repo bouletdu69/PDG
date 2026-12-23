@@ -56,7 +56,8 @@ export function LegalPrivacyView({ onBack }: LegalPrivacyViewProps) {
           </h4>
           <p className="text-[14px] font-medium leading-[1.45] text-ink-muted">
             Des cookies strictement nécessaires (HttpOnly, Secure) maintiennent la session
-            connectée. Le stockage local mémorise la validation 18+, le cache hors-ligne et le
+            connectée. Le stockage local mémorise la validation 18+, les noms de joueurs saisis (jamais
+            envoyés au serveur), le cache hors-ligne et le
             tampon de mesures d&apos;usage anonymisées (sans nom ni e-mail).
           </p>
         </section>

@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CATALOG_RECIPES } from '@cdi/shared/catalog';
 import { createSafeStorage } from '../../lib/storage.js';
 import { BarDrawer } from '../bar/BarDrawer.js';
-import { FakeAdBanner } from './FakeAdBanner.js';
+import { FakeAdPopup } from './FakeAdPopup.js';
+import { FAKE_AD_CALM_MS, FAKE_AD_INTERVAL_MS, isFakeAdDue } from './fakeAdTiming.js';
 import { areFakeAdsEnabled, setFakeAdsEnabled } from './fakeAdsSetting.js';
 
 afterEach(() => setFakeAdsEnabled(true));
@@ -21,8 +22,31 @@ describe('fausses pubs de cocktails', () => {
     expect(areFakeAdsEnabled(storage)).toBe(true);
   });
 
-  it('labels the banner as a fake ad', () => {
-    expect(renderToStaticMarkup(createElement(FakeAdBanner))).toContain('Fausse pub');
+  it('labels the full-screen popup as a fake ad and offers the opt-out', () => {
+    const html = renderToStaticMarkup(
+      createElement(FakeAdPopup, {
+        dialogRef: { current: null },
+        closeRef: { current: null },
+        onClose: () => {},
+      }),
+    );
+    expect(html).toContain('Fausse pub');
+    expect(html).toContain('Fermer la pub');
+    expect(html).toContain('Ne plus voir de fausses pubs');
+  });
+
+  it('waits for 5 minutes and a calm table', () => {
+    const now = 10 * FAKE_AD_INTERVAL_MS;
+    const due = {
+      now,
+      lastAdAt: now - FAKE_AD_INTERVAL_MS,
+      lastTouchAt: now - FAKE_AD_CALM_MS,
+      isTouching: false,
+    };
+    expect(isFakeAdDue(due)).toBe(true);
+    expect(isFakeAdDue({ ...due, lastAdAt: now - FAKE_AD_INTERVAL_MS + 1 })).toBe(false);
+    expect(isFakeAdDue({ ...due, lastTouchAt: now - 1_000 })).toBe(false);
+    expect(isFakeAdDue({ ...due, isTouching: true })).toBe(false);
   });
 
   it('ships a local poster for every cocktail and lists them all in Le Bar', () => {

@@ -234,6 +234,7 @@ export function LocalGameHost({
 
   return (
     <GameShell
+      sharedPhone
       title={game.name}
       subtitle={getE03Text('host', 'subtitle')}
       exitConfirmTitle={getE03Text('host', 'exitTitle')}

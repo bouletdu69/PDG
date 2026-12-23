@@ -2,7 +2,6 @@ import type { DifficultyLevel } from '@cdi/shared/catalog';
 import {
   createPrechoState,
   finishPrechoGame,
-  getAnonymousPlayerLabel,
   getE03Text,
   getPrechoDiceCount,
   rollPrechoTurn,
@@ -18,6 +17,7 @@ import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/I
 import { CapsuleBadge } from './CapsuleBadge.js';
 import { DiceFace } from './DiceFace.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
+import { getDefaultPlayerCount, usePlayerLabel, type PlayerLabeler } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface PrechoViewProps {
@@ -42,8 +42,11 @@ const LEVEL_LABELS: Readonly<Record<PrechoDifficulty, string>> = {
   nico: 'Nico · 2 dés',
 };
 
-function describeResult(result: PrechoTurnResult): { title: string; detail: string; tone: string } {
-  const actor = getAnonymousPlayerLabel(result.playerIndex);
+function describeResult(
+  result: PrechoTurnResult,
+  playerLabel: PlayerLabeler,
+): { title: string; detail: string; tone: string } {
+  const actor = playerLabel(result.playerIndex);
   switch (result.kind) {
     case 'give':
       return {
@@ -74,7 +77,7 @@ function describeResult(result: PrechoTurnResult): { title: string; detail: stri
         title: `${actor} : Précho inchangé`,
         detail:
           result.prechoPlayerIndexAfter !== null
-            ? `${getAnonymousPlayerLabel(result.prechoPlayerIndexAfter)} reste le Précho · aucune gorgée.`
+            ? `${playerLabel(result.prechoPlayerIndexAfter)} reste le Précho · aucune gorgée.`
             : 'Aucune gorgée.',
         tone: 'bg-surface-slate-hi text-ink-light',
       };
@@ -94,17 +97,18 @@ export function PrechoView({
   onRestart,
   onRequestExit,
 }: PrechoViewProps) {
+  const playerLabel = usePlayerLabel();
   const [state, setState] = usePersistedLocalGameState<PrechoState>(
     'precho',
     initialState,
-    () => createPrechoState({ playerCount: 3, difficulty: initialDifficulty }),
+    () => createPrechoState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
 
   const diceCount = getPrechoDiceCount(state.difficulty);
-  const currentPlayerLabel = getAnonymousPlayerLabel(state.currentPlayerIndex);
+  const currentPlayerLabel = playerLabel(state.currentPlayerIndex);
   const prechoLabel =
-    state.prechoPlayerIndex !== null ? getAnonymousPlayerLabel(state.prechoPlayerIndex) : null;
-  const lastBanner = state.lastResult ? describeResult(state.lastResult) : null;
+    state.prechoPlayerIndex !== null ? playerLabel(state.prechoPlayerIndex) : null;
+  const lastBanner = state.lastResult ? describeResult(state.lastResult, playerLabel) : null;
 
   const handleFinish = () => {
     if (state.phase === 'finished') return;
@@ -308,7 +312,7 @@ export function PrechoView({
                 className="flex items-center justify-between rounded-[8px] border-2 border-ink-outline bg-surface-night px-2.5 py-1.5 font-mono text-[12px] text-ink-light tabular-nums"
               >
                 <span>
-                  #{entry.turnNumber} {getAnonymousPlayerLabel(entry.playerIndex)}
+                  #{entry.turnNumber} {playerLabel(entry.playerIndex)}
                 </span>
                 <span className="text-primary-amber">
                   {entry.kind === 'give'

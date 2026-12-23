@@ -3,6 +3,7 @@ import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
   clearPile,
   clearSecretHandToDiscard,
+  HORSE_MAX_PLAYERS,
   createCardTabletopState,
   discardFromSecretHand,
   discardSlotCard,
@@ -20,6 +21,7 @@ import {
   resetTarotPot,
   reshuffleFullDeck,
   setCardTabletopDifficulty,
+  setHorsePlayerCount,
   type CardTabletopState,
   type LocalGameFinishSummary,
   type TabletopGameSlug,
@@ -31,6 +33,12 @@ import {
   TrashIcon,
   TrophyIcon,
 } from '../../components/Icons.js';
+import {
+  getDefaultPlayerCount,
+  getPlayerLabel,
+  personalizeMessage,
+  usePlayerNames,
+} from '../players/playerNames.js';
 import { AutobusBoard, DealerBoard, PileCallsBoard } from './CardGuessBoards.js';
 import { DesertBoard, HorsesBoard, ThreePilesBoard } from './CardTableBoards.js';
 import { PlayingCardView } from './PlayingCardView.js';
@@ -51,6 +59,14 @@ export interface TabletopCardsViewProps {
   onRequestExit: () => void;
 }
 
+/** La course propose d'emblée un pari par joueur saisi. */
+function createNamedCardState(slug: TabletopGameSlug, difficulty: DifficultyLevel) {
+  const fresh = createCardTabletopState(slug, difficulty);
+  return slug === 'jeu-des-chevaux'
+    ? setHorsePlayerCount(fresh, Math.min(HORSE_MAX_PLAYERS, getDefaultPlayerCount(4)))
+    : fresh;
+}
+
 export function TabletopCardsView({
   game,
   slug,
@@ -66,7 +82,7 @@ export function TabletopCardsView({
       slug,
       (val): val is CardTabletopState => isValidCardTabletopState(slug, val),
     );
-    return restored ?? createCardTabletopState(slug, initialDifficulty);
+    return restored ?? createNamedCardState(slug, initialDifficulty);
   });
 
   useEffect(() => {
@@ -74,13 +90,17 @@ export function TabletopCardsView({
     saveTabletopGameState(slug, state);
   }, [slug, state, initialState]);
 
+  const allNames = usePlayerNames();
+  // Un duel n'oppose que 2 joueurs : au-delà, on ne sait pas qui tient les cartes.
+  const names = state.layout === 'duel' && allNames.length !== 2 ? [] : allNames;
+
   const preset = getTabletopPreset(slug, state.difficulty);
   if (preset.kind !== 'cards') {
     return null;
   }
 
   const handleRestart = () => {
-    setState(reshuffleFullDeck(createCardTabletopState(slug, state.difficulty)));
+    setState(createNamedCardState(slug, state.difficulty));
     onRestart?.();
   };
 
@@ -371,7 +391,7 @@ export function TabletopCardsView({
             <div className="flex items-center justify-around gap-3 py-2">
               <div className="flex flex-col items-center gap-1.5">
                 <span className="font-mono text-[12px] font-bold text-ink-light uppercase">
-                  Joueur 1
+                  {getPlayerLabel(names, 0)}
                 </span>
                 <PlayingCardView
                   card={duel.cardA}
@@ -384,7 +404,7 @@ export function TabletopCardsView({
               <span className="font-display text-[20px] font-black text-primary-amber">VS</span>
               <div className="flex flex-col items-center gap-1.5">
                 <span className="font-mono text-[12px] font-bold text-ink-light uppercase">
-                  Joueur 2
+                  {getPlayerLabel(names, 1)}
                 </span>
                 <PlayingCardView
                   card={duel.cardB}
@@ -599,7 +619,7 @@ export function TabletopCardsView({
           aria-live="polite"
           className="cel-outline-sm rounded-[12px] bg-surface-paper px-3.5 py-2.5 text-center text-[14px] font-bold leading-[1.38] text-ink-paper"
         >
-          {state.lastMessage}
+          {personalizeMessage(state.lastMessage, names)}
         </p>
       ) : null}
 

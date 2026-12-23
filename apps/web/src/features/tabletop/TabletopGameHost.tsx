@@ -139,6 +139,7 @@ export function TabletopGameHost({
 
   return (
     <GameShell
+      sharedPhone
       title={game.name}
       subtitle="Dés & Cartes · Hors-ligne"
       exitConfirmTitle="Quitter la partie en cours ?"

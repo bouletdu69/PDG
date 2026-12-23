@@ -4,7 +4,6 @@ import {
   distributeFinitoKinito,
   finishFinitoGame,
   formatKinitoScoreLabel,
-  getAnonymousPlayerLabel,
   getE03Text,
   getFinitoCurrentPlayerIndex,
   nextFinitoRound,
@@ -18,6 +17,7 @@ import {
 import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
+import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface FinitoViewProps {
@@ -49,15 +49,16 @@ export function FinitoView({
   onRestart,
   onRequestExit,
 }: FinitoViewProps) {
+  const playerLabel = usePlayerLabel();
   const [state, setState] = usePersistedLocalGameState<FinitoState>(
     'finito',
     initialState,
-    () => createFinitoState({ playerCount: 3, difficulty: initialDifficulty }),
+    () => createFinitoState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
 
   const currentPlayerIndex = getFinitoCurrentPlayerIndex(state);
   const currentPlayerLabel =
-    currentPlayerIndex !== null ? getAnonymousPlayerLabel(currentPlayerIndex) : null;
+    currentPlayerIndex !== null ? playerLabel(currentPlayerIndex) : null;
   const canAdjustPlayers =
     state.phase === 'rolling' && Object.keys(state.roundRolls).length === 0;
   const isDuelContext =
@@ -107,7 +108,7 @@ export function FinitoView({
                 className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-2 text-[14px]"
               >
                 <span className="font-display font-extrabold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
+                  {playerLabel(idx)}
                 </span>
                 <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                   {entry.sips} gorg. · {entry.culSec} CS
@@ -174,9 +175,9 @@ export function FinitoView({
           </p>
           <p className="font-display text-[16px] font-black text-ink-light">
             {state.phase === 'round_over' && state.loserIndex !== null
-              ? `${getAnonymousPlayerLabel(state.loserIndex)} perd la manche`
+              ? `${playerLabel(state.loserIndex)} perd la manche`
               : state.phase === 'kinito_distribution' && state.pendingKinitoFromIndex !== null
-                ? `${getAnonymousPlayerLabel(state.pendingKinitoFromIndex)} distribue un Kinito`
+                ? `${playerLabel(state.pendingKinitoFromIndex)} distribue un Kinito`
                 : currentPlayerLabel
                   ? `Tour de ${currentPlayerLabel}`
                   : 'En cours'}
@@ -204,7 +205,7 @@ export function FinitoView({
             </div>
 
             <p className="font-mono text-[16px] font-bold text-primary-amber tabular-nums">
-              {getAnonymousPlayerLabel(state.lastRoll.playerIndex)} :{' '}
+              {playerLabel(state.lastRoll.playerIndex)} :{' '}
               {formatKinitoScoreLabel(state.lastRoll.roll.score)}
             </p>
 
@@ -221,7 +222,7 @@ export function FinitoView({
             {state.phase === 'round_over' && state.loserIndex !== null ? (
               <div className="w-full rounded-[12px] border-[2.5px] border-ink-outline bg-diff-nico px-4 py-2.5 text-white">
                 <p className="font-display text-[17px] font-black uppercase">
-                  {getAnonymousPlayerLabel(state.loserIndex)} — Cul sec !
+                  {playerLabel(state.loserIndex)} — Cul sec !
                 </p>
               </div>
             ) : null}
@@ -251,7 +252,7 @@ export function FinitoView({
                     : 'bg-diff-nico text-white'
                 }`}
               >
-                {getAnonymousPlayerLabel(idx)}
+                {playerLabel(idx)}
               </button>
             ))}
           </div>
@@ -315,7 +316,7 @@ export function FinitoView({
                 }`}
               >
                 <span className="font-display font-bold text-ink-light">
-                  {getAnonymousPlayerLabel(playerIndex)}
+                  {playerLabel(playerIndex)}
                 </span>
                 <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                   {roll ? roll.score : '—'}

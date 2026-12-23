@@ -3,7 +3,6 @@ import {
   challengeDuelsTarget,
   createDuelsState,
   finishDuelsGame,
-  getAnonymousPlayerLabel,
   getE03Text,
   getValidDuelsTargets,
   nextDuelsRound,
@@ -18,6 +17,7 @@ import {
 import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
+import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface DuelsViewProps {
@@ -55,13 +55,14 @@ export function DuelsView({
   onRestart,
   onRequestExit,
 }: DuelsViewProps) {
+  const playerLabel = usePlayerLabel();
   const [state, setState] = usePersistedLocalGameState<DuelsState>(
     'jeu-des-duels',
     initialState,
-    () => createDuelsState({ playerCount: 3, difficulty: initialDifficulty }),
+    () => createDuelsState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
 
-  const activeLabel = getAnonymousPlayerLabel(state.activePlayerIndex);
+  const activeLabel = playerLabel(state.activePlayerIndex);
   const canAdjustPlayers = state.phase === 'rolling' && state.potSips === 0;
   const validTargets = getValidDuelsTargets(state);
   const onlyOtherIsDrinking =
@@ -109,7 +110,7 @@ export function DuelsView({
                 className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-2 text-[14px]"
               >
                 <span className="font-display font-extrabold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
+                  {playerLabel(idx)}
                 </span>
                 <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                   {entry.sips} gorg. · {entry.culSec} CS
@@ -181,7 +182,7 @@ export function DuelsView({
           </p>
           <p className="font-display text-[16px] font-black text-ink-light">
             {state.phase === 'round_over' && state.loserIndex !== null
-              ? `${getAnonymousPlayerLabel(state.loserIndex)} perd le duel`
+              ? `${playerLabel(state.loserIndex)} perd le duel`
               : state.phase === 'choosing_target'
                 ? `${activeLabel} choisit sa cible`
                 : state.phase === 'challenging'
@@ -236,7 +237,7 @@ export function DuelsView({
         {state.lastOutcome?.kind === 'triple_null_cul_sec' ? (
           <div className="w-full rounded-[12px] border-[2.5px] border-ink-outline bg-diff-nico px-4 py-2.5 text-white">
             <p className="font-display text-[16px] font-black uppercase">
-              {state.loserIndex !== null ? `${getAnonymousPlayerLabel(state.loserIndex)} — ` : ''}
+              {state.loserIndex !== null ? `${playerLabel(state.loserIndex)} — ` : ''}
               {getE03Text('jeu-des-duels', 'tripleNull')}
               {state.lastOutcome.sips > 0
                 ? ` (+${state.lastOutcome.sips} gorgée${state.lastOutcome.sips > 1 ? 's' : ''})`
@@ -246,7 +247,7 @@ export function DuelsView({
         ) : state.lastOutcome?.kind === 'duel_lost' && state.loserIndex !== null ? (
           <div className="w-full rounded-[12px] border-[2.5px] border-ink-outline bg-diff-nico px-4 py-2.5 text-white">
             <p className="font-display text-[16px] font-black uppercase">
-              {getAnonymousPlayerLabel(state.loserIndex)} boit {state.lastOutcome.sips} gorgée
+              {playerLabel(state.loserIndex)} boit {state.lastOutcome.sips} gorgée
               {state.lastOutcome.sips > 1 ? 's' : ''}
             </p>
           </div>
@@ -289,7 +290,7 @@ export function DuelsView({
                   onClick={() => setState((prev) => challengeDuelsTarget(prev, idx))}
                   className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] bg-diff-india px-3 font-display text-[14px] font-black text-ink-on-amber uppercase"
                 >
-                  Défier {getAnonymousPlayerLabel(idx)}
+                  Défier {playerLabel(idx)}
                 </button>
               ))}
             </div>
@@ -355,7 +356,7 @@ export function DuelsView({
                 }`}
               >
                 <span className="truncate font-display text-[13px] font-bold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
+                  {playerLabel(idx)}
                   {isDrinking ? ' · boit' : ''}
                 </span>
                 <span className="shrink-0 font-mono text-[12px] font-bold text-primary-amber tabular-nums">
