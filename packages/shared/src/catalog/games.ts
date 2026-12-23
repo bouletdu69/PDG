@@ -77,6 +77,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
           '2 capsules à l’endroit : tu donnes les gorgées du dé. 2 capsules à l’envers : tu les bois.',
           '1 à l’endroit et 1 à l’envers pour la première fois : tu deviens le Précho.',
           'Pour sortir du rôle de Précho, tu dois refaire 1 capsule à l’endroit et 1 à l’envers au prochain tour.',
+          'S’il y a déjà un Précho et qu’un autre joueur fait 1 endroit / 1 envers, le Précho boit les gorgées du dé.',
           'S’il n’y a pas de Précho et que tu fais 1 endroit / 1 envers, le dé ne déclenche rien.',
           'Règle commune : figure bizarre des capsules ou du dé = sentence décidée par la table.',
         ],

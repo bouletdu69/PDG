@@ -72,15 +72,17 @@ function describeResult(
         detail: '1 endroit / 1 envers réussi.',
         tone: 'bg-diff-souka text-white',
       };
-    case 'precho_unchanged':
+    case 'precho_drinks': {
+      const precho =
+        result.prechoPlayerIndexAfter !== null
+          ? playerLabel(result.prechoPlayerIndexAfter)
+          : 'Le Précho';
       return {
-        title: `${actor} : Précho inchangé`,
-        detail:
-          result.prechoPlayerIndexAfter !== null
-            ? `${playerLabel(result.prechoPlayerIndexAfter)} reste le Précho · aucune gorgée.`
-            : 'Aucune gorgée.',
-        tone: 'bg-surface-slate-hi text-ink-light',
+        title: `${precho} boit ${result.sips} gorgée${result.sips > 1 ? 's' : ''}`,
+        detail: `${actor} fait 1 endroit / 1 envers : le Précho boit et le reste.`,
+        tone: 'bg-diff-nico text-white',
       };
+    }
     case 'weird_figure':
       return {
         title: 'Figure bizarre !',
@@ -321,7 +323,7 @@ export function PrechoView({
                           ? 'Sort Précho'
                           : entry.kind === 'weird_figure'
                             ? 'Figure bizarre'
-                            : 'Inchangé'}
+                            : `Précho : ${entry.sips} bue${entry.sips > 1 ? 's' : ''}`}
                 </span>
               </li>
             ))}

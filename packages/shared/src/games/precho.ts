@@ -11,7 +11,7 @@ export type PrechoOutcomeKind =
   | 'drink'
   | 'become_precho'
   | 'exit_precho'
-  | 'precho_unchanged'
+  | 'precho_drinks'
   | 'weird_figure';
 
 export interface PrechoTurnResult {
@@ -152,7 +152,10 @@ export function rollPrechoTurn(state: PrechoState, rng: Rng = createDefaultRng()
       kind = 'exit_precho';
       prechoPlayerIndexAfter = null;
     } else {
-      kind = 'precho_unchanged';
+      // Un autre joueur est déjà Précho : c'est lui qui boit la valeur des dés.
+      kind = 'precho_drinks';
+      sips = rawSipValue;
+      totalSipsDrunk += sips;
     }
   }
 

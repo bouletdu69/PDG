@@ -251,13 +251,14 @@ describe('Précho engine (E03-REQ-03)', () => {
     expect(state.lastResult?.sips).toBe(0);
     expect(state.prechoPlayerIndex).toBe(0);
 
-    // Joueur 1 fait 1/1 pendant que Joueur 0 est Précho -> inchangé
+    // Joueur 1 fait 1/1 pendant que Joueur 0 est Précho -> le Précho boit le dé et le reste
     state = rollPrechoTurn(
       state,
       createSequenceRng([capsuleSample('down'), capsuleSample('up'), dieSample(3)]),
     );
-    expect(state.lastResult?.kind).toBe('precho_unchanged');
-    expect(state.lastResult?.sips).toBe(0);
+    expect(state.lastResult?.kind).toBe('precho_drinks');
+    expect(state.lastResult?.sips).toBe(3);
+    expect(state.totalSipsDrunk).toBe(3);
     expect(state.prechoPlayerIndex).toBe(0);
 
     // Joueur 0 refait 1/1 -> sort du rôle Précho
