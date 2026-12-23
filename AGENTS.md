@@ -56,6 +56,8 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
     - Fausses pubs plein écran (`features/ads/`) : toutes les 5 min de jeu, après 4 s sans toucher l'écran, désactivables, jamais dans *Le 99*.
     - Noms des joueurs (`features/players/`) : demandés à chaque ouverture de l'appli, bouton `Joueurs` sur l'accueil et en partie, stockés uniquement sur le téléphone. Le moteur écrit toujours « Joueur N », remplacé à l'affichage.
     - Décor : `taverne-scene.webp` montre la bande en caricatures et ses trois animaux. Le dépôt est public : ne jamais y écrire qui est qui. Les repères des boutons (`sceneProjection.ts`) évitent les visages.
+    - *La fleure* : vraie fleur (`FlowerBoard.tsx`), la question de la carte suivante s'affiche dessous.
+    - Dés animés dans tous les jeux de dés (`local-games/diceRoll.ts`, `DiceTray.tsx`) : le résultat reste caché 850 ms, un dé gardé ne bouge pas, rien ne bouge si le téléphone réduit les animations.
     - Salle d'attente du *99* débloquée : ne pas rendre `<main>` `inert` avec `isGameActive`, qui est déjà vrai dans la salle d'attente.
 - **Catalogue actuel** : **27 jeux** (**24 jouables** sur téléphone : 6 `E03` + 17 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 7 cocktails ; doses et préparation manquent encore (`OQ-1`).
 - **Ordre de merge** : `#4` → `#5` → `#6` → `feat-retours-maxime` (ne jamais pousser directement sur `main`).
@@ -71,7 +73,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 
 ### Commandes vérifiées
 
-- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `250/250` tests — `@cdi/shared` 101, `@cdi/server` 42, `@cdi/web` 107).
+- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `252/252` tests — `@cdi/shared` 101, `@cdi/server` 42, `@cdi/web` 109).
 - Valider Compose sans jamais fuiter `.env` : `docker compose config --quiet` (ne jamais lancer `docker compose config` sans `--quiet`).
 - Avant tout redéploiement prod : vérifier qu'aucun salon Socket.IO n'est actif via `docker logs --since 10m cdi-app`, puis `docker compose up -d --build cdi-app` et contrôler `docker ps` + `https://cdi.bouletech.com/`.
 - Note Docker : `node:26-alpine` n'embarque pas Corepack ; `docker/Dockerfile` installe `pnpm@12.30.1` via `npm install -g`.

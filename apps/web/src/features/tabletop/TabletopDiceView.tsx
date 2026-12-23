@@ -28,6 +28,8 @@ import {
   TrophyIcon,
 } from '../../components/Icons.js';
 import { DiceFace } from '../local-games/DiceFace.js';
+import { useDiceRoll } from '../local-games/diceRoll.js';
+import { DiceTray } from '../local-games/DiceTray.js';
 import { getDefaultPlayerCount, usePlayerNames } from '../players/playerNames.js';
 import {
   isValidDiceTabletopState,
@@ -74,6 +76,7 @@ export function TabletopDiceView({
       ? setTabletopDiceCount(fresh, getDefaultPlayerCount(fresh.diceCount))
       : fresh;
   });
+  const isRolling = useDiceRoll(state.hasRolled ? state.rollCount : null);
   const playerNames = usePlayerNames();
   const shortLabel = (index: number) => playerNames[index] ?? `J${index + 1}`;
   const [tableRevealed, setTableRevealed] = useState(false);
@@ -247,6 +250,7 @@ export function TabletopDiceView({
           const card = (
             <div className="flex flex-col items-center gap-1">
               <div
+                data-roll-ring={isLocked ? undefined : ''}
                 className={`rounded-[16px] p-1 ${
                   isLocked
                     ? 'bg-primary-amber/25 ring-2 ring-primary-amber'
@@ -262,6 +266,7 @@ export function TabletopDiceView({
                   size={diceSize}
                   hidden={!revealed}
                   accent={isLocked}
+                  still={isLocked}
                   label={
                     revealed
                       ? `${badge ? `${badge} ` : ''}Dé ${index + 1} : ${value}${isLocked ? ' (gardé)' : ''}`
@@ -289,6 +294,7 @@ export function TabletopDiceView({
                 key={`die-${index}`}
                 type="button"
                 aria-pressed={isLocked}
+                disabled={isRolling}
                 onClick={() => setState((prev) => toggleTabletopDieLock(prev, index))}
                 className="cel-press cursor-pointer border-0 bg-transparent p-0"
               >
@@ -435,7 +441,7 @@ export function TabletopDiceView({
       ) : null}
 
       {/* Main felt dice tray */}
-      <div className="cel-outline-md rounded-[18px] bg-surface-felt p-4">
+      <DiceTray rolling={isRolling} className="cel-outline-md rounded-[18px] bg-surface-felt p-4">
         {isMasked ? (
           <HoldToReveal
             hiddenLabel="Maintenir pour voir les dés"
@@ -463,9 +469,9 @@ export function TabletopDiceView({
             Touche un dé pour le garder avant de relancer les autres.
           </p>
         ) : null}
-      </div>
+      </DiceTray>
 
-      {renderEvaluationBanner()}
+      <div data-roll-result>{renderEvaluationBanner()}</div>
 
       {/* Primary actions */}
       <button
@@ -485,7 +491,7 @@ export function TabletopDiceView({
 
       {/* Roll history */}
       {state.history.length > 0 && !isMasked ? (
-        <div className="cel-outline-sm rounded-[14px] bg-surface-slate p-3">
+        <div data-roll-result className="cel-outline-sm rounded-[14px] bg-surface-slate p-3">
           <p className="font-mono text-[12px] font-bold text-ink-muted uppercase">
             Derniers lancers
           </p>

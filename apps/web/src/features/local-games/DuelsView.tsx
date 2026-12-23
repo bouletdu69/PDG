@@ -16,6 +16,8 @@ import {
 } from '@cdi/shared/games';
 import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
+import { useDiceRoll } from './diceRoll.js';
+import { DiceTray } from './DiceTray.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
 import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
@@ -61,6 +63,8 @@ export function DuelsView({
     initialState,
     () => createDuelsState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
+
+  const isRolling = useDiceRoll(state.lastRoll);
 
   const activeLabel = playerLabel(state.activePlayerIndex);
   const canAdjustPlayers = state.phase === 'rolling' && state.potSips === 0;
@@ -180,7 +184,7 @@ export function DuelsView({
           <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber uppercase tabular-nums">
             Manche {state.roundNumber} · Duel {state.duelChainCount}
           </p>
-          <p className="font-display text-[16px] font-black text-ink-light">
+          <p data-roll-result className="font-display text-[16px] font-black text-ink-light">
             {state.phase === 'round_over' && state.loserIndex !== null
               ? `${playerLabel(state.loserIndex)} perd le duel`
               : state.phase === 'choosing_target'
@@ -193,14 +197,14 @@ export function DuelsView({
 
         <div className="rounded-[10px] border-2 border-ink-outline bg-surface-night px-2.5 py-1 text-right">
           <p className="font-mono text-[12px] font-bold text-ink-muted uppercase">Cumul</p>
-          <p className="font-mono text-[16px] font-bold text-primary-amber tabular-nums">
+          <p data-roll-result className="font-mono text-[16px] font-bold text-primary-amber tabular-nums">
             {state.potSips}g
           </p>
         </div>
       </div>
 
       {/* Felt tray */}
-      <div className="cel-outline-md flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
+      <DiceTray rolling={isRolling} className="cel-outline-md flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
         {state.lastRoll ? (
           <>
             <div className="flex items-center gap-4">
@@ -254,7 +258,7 @@ export function DuelsView({
         ) : null}
 
         <p className="text-[14px] font-medium text-ink-light/90">{LEVEL_NOTES[state.difficulty]}</p>
-      </div>
+      </DiceTray>
 
       {/* Phase controls */}
       {state.phase === 'rolling' || state.phase === 'challenging' ? (
@@ -273,7 +277,7 @@ export function DuelsView({
       ) : null}
 
       {state.phase === 'choosing_target' ? (
-        <div className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5">
+        <div data-roll-result className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5">
           <p className="font-display text-[15px] font-black text-primary-amber uppercase">
             Choisis un joueur à défier
           </p>
@@ -316,6 +320,7 @@ export function DuelsView({
 
       {state.phase === 'round_over' ? (
         <button
+          data-roll-result
           type="button"
           onClick={() => setState((prev) => nextDuelsRound(prev))}
           className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
@@ -333,7 +338,7 @@ export function DuelsView({
       </button>
 
       {/* Scoreboard & drinking status toggle */}
-      <div className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-slate p-3">
+      <div data-roll-result className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-slate p-3">
         <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-ink-muted uppercase">
           Table (tape un siège pour basculer « boit »)
         </p>

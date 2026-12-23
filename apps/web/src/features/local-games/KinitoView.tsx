@@ -22,6 +22,8 @@ import {
 import { HoldToReveal } from '../../components/HoldToReveal.js';
 import { AlertIcon, CupIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
+import { useDiceRoll } from './diceRoll.js';
+import { DiceTray } from './DiceTray.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
 import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
@@ -47,6 +49,7 @@ export function KinitoView({
     initialState,
     () => createKinitoState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
+  const isRolling = useDiceRoll(state.currentRoll);
   const [selectedBluffScore, setSelectedBluffScore] = useState<number | null>(null);
   const [hasPeekedCurrentRoll, setHasPeekedCurrentRoll] = useState(false);
 
@@ -243,7 +246,7 @@ export function KinitoView({
             }}
           >
             {(revealed) => (
-              <div className="cel-outline-md flex min-h-[160px] flex-col items-center justify-center gap-2.5 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
+              <DiceTray rolling={isRolling} className="cel-outline-md flex min-h-[160px] flex-col items-center justify-center gap-2.5 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
                 {revealed && state.currentRoll ? (
                   <>
                     <div className="flex items-center gap-4">
@@ -279,7 +282,7 @@ export function KinitoView({
                     </p>
                   </>
                 )}
-              </div>
+              </DiceTray>
             )}
           </HoldToReveal>
 

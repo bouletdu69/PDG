@@ -41,6 +41,7 @@ import {
 } from '../players/playerNames.js';
 import { AutobusBoard, DealerBoard, PileCallsBoard } from './CardGuessBoards.js';
 import { DesertBoard, HorsesBoard, ThreePilesBoard } from './CardTableBoards.js';
+import { FlowerBoard } from './FlowerBoard.js';
 import { PlayingCardView } from './PlayingCardView.js';
 import {
   isValidCardTabletopState,
@@ -228,61 +229,8 @@ export function TabletopCardsView({
 
   const renderBoard = () => {
     switch (state.layout) {
-      case 'flower': {
-        const ring = state.slots.filter((s) => s.group !== 'centre');
-        const center = state.slots.find((s) => s.group === 'centre');
-        return (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-3 gap-2">
-              {ring.map((slot) => (
-                <div key={slot.id} className="flex flex-col items-center gap-1">
-                  <PlayingCardView
-                    card={slot.card}
-                    faceDown={!slot.faceUp}
-                    size="sm"
-                    ariaLabel={
-                      slot.faceUp
-                        ? `${slot.label} : ${formatTabletopCardLabel(slot.card)}`
-                        : `Retourner ${slot.label}`
-                    }
-                    onClick={() => setState((prev) => flipBoardSlot(prev, slot.id))}
-                  />
-                  <span className="text-center font-mono text-[11px] font-bold leading-tight text-ink-light/90">
-                    {slot.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-            {center ? (
-              <div className="flex flex-col items-center gap-1.5 rounded-[14px] border-2 border-primary-amber/60 bg-surface-night/45 p-3">
-                <PlayingCardView
-                  card={center.card}
-                  faceDown={!center.faceUp}
-                  highlighted={center.faceUp}
-                  size="md"
-                  ariaLabel={
-                    center.faceUp
-                      ? `${center.label} : ${formatTabletopCardLabel(center.card)}`
-                      : `Retourner ${center.label}`
-                  }
-                  onClick={() => setState((prev) => flipBoardSlot(prev, center.id))}
-                />
-                <span className="font-mono text-[12px] font-bold text-primary-amber">
-                  {center.label}
-                </span>
-              </div>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setState((prev) => redealBoard(prev))}
-              className="cel-outline-md cel-press inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[15px] font-black text-ink-on-amber uppercase"
-            >
-              <RefreshIcon size={18} />
-              <span>Nouvelle fleur</span>
-            </button>
-          </div>
-        );
-      }
+      case 'flower':
+        return <FlowerBoard state={state} update={setState} />;
 
       case 'autobus':
         return <AutobusBoard state={state} update={setState} />;

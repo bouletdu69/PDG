@@ -16,6 +16,8 @@ import {
 import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { CapsuleBadge } from './CapsuleBadge.js';
 import { DiceFace } from './DiceFace.js';
+import { useDiceRoll } from './diceRoll.js';
+import { DiceTray } from './DiceTray.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
 import { getDefaultPlayerCount, usePlayerLabel, type PlayerLabeler } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
@@ -104,6 +106,9 @@ export function PrechoView({
     () => createPrechoState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
 
+  const isRolling = useDiceRoll(
+    state.lastResult?.kind === 'weird_figure' ? null : state.lastResult,
+  );
   const diceCount = getPrechoDiceCount(state.difficulty);
   const currentPlayerLabel = playerLabel(state.currentPlayerIndex);
   const prechoLabel =
@@ -202,6 +207,7 @@ export function PrechoView({
         </div>
 
         <div
+          data-roll-result
           aria-live="polite"
           className={`rounded-[10px] border-2 border-ink-outline px-2.5 py-1 text-right ${
             prechoLabel ? 'bg-primary-amber text-ink-on-amber' : 'bg-surface-night text-ink-muted'
@@ -215,7 +221,7 @@ export function PrechoView({
       </div>
 
       {/* Felt tray: 2 capsules + 0/1/2 dice */}
-      <div className="cel-outline-md flex min-h-[196px] flex-col items-center justify-center gap-4 rounded-[14px] bg-surface-felt p-4">
+      <DiceTray rolling={isRolling} className="cel-outline-md flex min-h-[196px] flex-col items-center justify-center gap-4 rounded-[14px] bg-surface-felt p-4">
         {state.lastResult && state.lastResult.kind !== 'weird_figure' ? (
           <>
             <div className="flex items-center justify-center gap-6">
@@ -262,7 +268,7 @@ export function PrechoView({
             <p className="text-[14px] font-semibold">{lastBanner.detail}</p>
           </div>
         ) : null}
-      </div>
+      </DiceTray>
 
       {/* Primary action */}
       <button
@@ -297,7 +303,7 @@ export function PrechoView({
 
       {/* Recent history */}
       {state.history.length > 0 ? (
-        <div className="cel-outline-sm flex flex-col gap-1.5 rounded-[14px] bg-surface-slate p-3">
+        <div data-roll-result className="cel-outline-sm flex flex-col gap-1.5 rounded-[14px] bg-surface-slate p-3">
           <div className="flex items-center justify-between">
             <p className="font-mono text-[12px] font-bold text-ink-muted uppercase">Historique</p>
             <p className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">

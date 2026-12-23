@@ -13,6 +13,8 @@ import {
 } from '@cdi/shared/games';
 import { DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
+import { useDiceRoll } from './diceRoll.js';
+import { DiceTray } from './DiceTray.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
 
 interface ChiffouDoigtsViewProps {
@@ -41,6 +43,7 @@ export function ChiffouDoigtsView({
     initialState,
     () => createChiffouState(initialDifficulty),
   );
+  const isRolling = useDiceRoll(state.roll);
   const diceCount = getChiffouDiceCount(state.difficulty);
 
   const handleFinish = () => {
@@ -109,10 +112,7 @@ export function ChiffouDoigtsView({
         })}
       </div>
 
-      <div
-        aria-live="polite"
-        className="cel-outline-md flex min-h-[176px] flex-col items-center justify-center gap-3 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light"
-      >
+      <DiceTray rolling={isRolling} className="cel-outline-md flex min-h-[176px] flex-col items-center justify-center gap-3 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
         {state.roll ? (
           <>
             <div className="flex items-center justify-center gap-3">
@@ -130,7 +130,11 @@ export function ChiffouDoigtsView({
             {getE03Text('chiffou-doigts', diceCount === 0 ? 'intro' : 'diceNote')}
           </p>
         )}
-      </div>
+      </DiceTray>
+
+      <p aria-live="polite" className="sr-only">
+        {state.roll && !isRolling ? `Gorgées à distribuer : ${state.roll.total}` : ''}
+      </p>
 
       {diceCount > 0 ? (
         <button
