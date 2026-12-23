@@ -5,7 +5,6 @@ import {
   canPlayRatoCards,
   canSetRatoPlayerCount,
   createRatoState,
-  formatTabletopCardLabel,
   getRatoChooser,
   getRatoPot,
   nextRatoRound,
@@ -21,6 +20,7 @@ import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js
 import { PRIMARY_BTN, SECONDARY_BTN } from './boardStyles.js';
 import { CardTableFrame } from './CardTableFrame.js';
 import { PlayingCardView } from './PlayingCardView.js';
+import { CardChips, PickableHand } from './SecretCards.js';
 import {
   isValidRatoState,
   readTabletopGameState,
@@ -51,25 +51,7 @@ function HandPicker({ state, chooser, onPlay }: HandPickerProps) {
   const isTooHigh = !canPlayRatoCards(state, picked);
   return (
     <>
-      <div className="flex justify-center gap-2.5">
-        {hand.map((card) => {
-          const isPicked = picked.includes(card.id);
-          return (
-            <PlayingCardView
-              key={card.id}
-              card={card}
-              size="md"
-              highlighted={isPicked}
-              ariaLabel={`${formatTabletopCardLabel(card)}${isPicked ? ', choisie' : ''}`}
-              onClick={() =>
-                setPicked((prev) =>
-                  isPicked ? prev.filter((id) => id !== card.id) : [...prev, card.id],
-                )
-              }
-            />
-          );
-        })}
-      </div>
+      <PickableHand hand={hand} picked={picked} onChange={setPicked} />
       <p className="text-center font-mono text-[12px] font-bold text-ink-light">
         V = 11 · C = 12 · D = 13 · R = 14
       </p>
@@ -115,18 +97,7 @@ function RevealedPlays({ state }: { state: RatoState }) {
           </span>
           {cards.length > 0 ? (
             <span className="flex shrink-0 items-center gap-1.5">
-              {cards.map((card) => (
-                <span
-                  key={card.id}
-                  role="img"
-                  aria-label={formatTabletopCardLabel(card)}
-                  className={`grid h-9 min-w-9 place-items-center rounded-[8px] border-2 border-ink-outline bg-surface-paper px-1 font-display text-[15px] font-black ${
-                    card.isRed ? 'text-[#A31927]' : 'text-ink-paper'
-                  }`}
-                >
-                  {card.rank}
-                </span>
-              ))}
+              <CardChips cards={cards} />
               <span className="min-w-7 text-right font-mono text-[15px] font-bold text-primary-amber tabular-nums">
                 {sumRatoCards(cards)}
               </span>

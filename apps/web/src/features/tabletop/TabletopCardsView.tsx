@@ -17,7 +17,6 @@ import {
   getTabletopPreset,
   hasCardPlayers,
   playDuelRound,
-  redealBoard,
   reshuffleFullDeck,
   setCardTabletopDifficulty,
   setCardPlayerCount,
@@ -253,51 +252,8 @@ export function TabletopCardsView({
       case 'autobus':
         return <AutobusBoard state={state} update={setState} />;
 
-      case 'pyramid': {
-        if (slug === 'traversee-du-desert') {
-          return <DesertBoard state={state} update={setState} />;
-        }
-        const floors = [4, 3, 2, 1];
-        return (
-          <div className="flex flex-col gap-2.5">
-            {floors.map((floor) => {
-              const rowSlots = state.slots.filter((s) => s.row === floor);
-              return (
-                <div key={`floor-${floor}`} className="flex flex-col items-center gap-1">
-                  <span className="font-mono text-[11px] font-bold text-ink-light/85 uppercase">
-                    Étage {floor}
-                  </span>
-                  <div className="flex items-center justify-center gap-1.5">
-                    {rowSlots.map((slot) => (
-                      <PlayingCardView
-                        key={slot.id}
-                        card={slot.card}
-                        faceDown={!slot.faceUp}
-                        alert={Boolean(preset.flagHeads && slot.faceUp && slot.card.isHead)}
-                        size="xs"
-                        ariaLabel={
-                          slot.faceUp
-                            ? `${slot.label} : ${formatTabletopCardLabel(slot.card)}`
-                            : `Retourner ${slot.label}`
-                        }
-                        onClick={() => setState((prev) => flipBoardSlot(prev, slot.id))}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setState((prev) => redealBoard(prev))}
-              className="cel-outline-md cel-press mt-1 inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[15px] font-black text-ink-on-amber uppercase"
-            >
-              <RefreshIcon size={18} />
-              <span>Nouvelle pyramide</span>
-            </button>
-          </div>
-        );
-      }
+      case 'pyramid':
+        return <DesertBoard state={state} update={setState} />;
 
       case 'horses':
         return <HorsesBoard state={state} update={setState} />;

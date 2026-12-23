@@ -59,14 +59,13 @@ export interface CardTabletopPreset {
   readonly kind: 'cards';
   readonly deckType: TabletopDeckType;
   readonly layout: TabletopCardLayout;
-  readonly flagHeads?: boolean;
   readonly allowSecretHand?: boolean;
   readonly defaultHandSize?: number;
   readonly showRankTracker?: boolean;
   readonly highlightDoubleFace?: boolean;
 }
 
-/** Jeu de cartes avec son propre moteur (green-line.ts, rato.ts). */
+/** Jeu de cartes avec son propre moteur (green-line.ts, rato.ts, drunk-pyramid.ts). */
 export interface OwnEnginePreset {
   readonly kind: 'own_engine';
   readonly deckType: TabletopDeckType;
@@ -89,23 +88,13 @@ export function getTabletopPreset(
     case 'l-autobus':
       return { kind: 'cards', deckType: 'standard52', layout: 'autobus' };
     case 'ligne-verte':
+    case 'pyramide-de-l-ivresse':
       return { kind: 'own_engine', deckType: 'standard52' };
     case 'traversee-du-desert':
       return {
         kind: 'cards',
         deckType: 'standard52',
         layout: 'pyramid',
-        flagHeads: true,
-        allowSecretHand: false,
-      };
-    case 'pyramide-de-l-ivresse':
-      return {
-        kind: 'cards',
-        deckType: 'standard52',
-        layout: 'pyramid',
-        flagHeads: false,
-        allowSecretHand: true,
-        defaultHandSize: 3,
       };
     case 'jeu-des-chevaux':
       return { kind: 'cards', deckType: 'standard52', layout: 'horses' };
@@ -781,10 +770,7 @@ function buildInitialLayout(
           });
         }
       });
-      lastMessage =
-        slug === 'traversee-du-desert'
-          ? 'Monte étage par étage en évitant les têtes (V, D, R, A).'
-          : 'Dévoile la pyramide étage par étage pour lancer les duels.';
+      lastMessage = 'Monte étage par étage en évitant les têtes (V, D, R, A).';
       break;
     }
     case 'horses': {

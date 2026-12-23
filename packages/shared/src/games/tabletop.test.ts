@@ -157,7 +157,7 @@ describe('tabletop card & tarot engine', () => {
     const pyr = createCardTabletopState('traversee-du-desert', 'india', createSeqRng([0.5]));
     expect(pyr.slots).toHaveLength(10);
     expect(pyr.drawPile).toHaveLength(42);
-    expect(getTabletopPreset('traversee-du-desert')).toMatchObject({ flagHeads: true });
+    expect(getTabletopPreset('traversee-du-desert')).toMatchObject({ layout: 'pyramid' });
   });
 
   it('handles Jeu des chevaux with 4 Valets removed, 5 milestones and 43 draw cards', () => {

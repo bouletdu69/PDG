@@ -18,6 +18,8 @@ export interface CardTableFrameProps {
   verdict: string | null;
   isBadNews?: boolean;
   scores: readonly CardPlayerScore[];
+  /** Affiche les gorgées données, même à zéro. */
+  showGiven?: boolean;
   /** `null` quand la table ne peut pas changer à cet instant. */
   playerRange: { min: number; max: number } | null;
   onPlayerCountChange: (count: number) => void;
@@ -38,6 +40,7 @@ export function CardTableFrame({
   verdict,
   isBadNews = false,
   scores,
+  showGiven = true,
   playerRange,
   onPlayerCountChange,
   onRestart,
@@ -53,7 +56,7 @@ export function CardTableFrame({
           <TrophyIcon size={32} className="text-primary-amber" />
           <h2 className="font-display text-[22px] font-black text-ink-light">Partie terminée</h2>
         </div>
-        <ScoreList scores={scores} turn={null} showGiven />
+        <ScoreList scores={scores} turn={null} showGiven={showGiven} />
         <button type="button" onClick={onRestart} className={PRIMARY_BTN}>
           <RefreshIcon size={18} />
           <span>Rejouer</span>
@@ -96,7 +99,7 @@ export function CardTableFrame({
           onChange={onPlayerCountChange}
         />
       ) : null}
-      <ScoreList scores={scores} turn={turn} showGiven />
+      <ScoreList scores={scores} turn={turn} showGiven={showGiven} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onRestart} className={SECONDARY_BTN}>
           <RefreshIcon size={16} />

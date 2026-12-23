@@ -7,10 +7,12 @@ import {
   createCardTabletopState,
   callQuintuploLiar,
   createDiceTableState,
+  createDrunkPyramidState,
   createGreenLineState,
   createRatoState,
   createStandard52Deck,
   DICE_TABLE_SLUGS,
+  formatTabletopCardLabel,
   rollDiceTable,
   type DiceTableState,
 } from '@cdi/shared/games';
@@ -19,6 +21,7 @@ import { GameDetailView } from '../catalog/GameDetailView.js';
 import { PlayingCardView } from './PlayingCardView.js';
 import { TabletopCardsView } from './TabletopCardsView.js';
 import { DiceTableView } from './DiceTableView.js';
+import { DrunkPyramidView } from './DrunkPyramidView.js';
 import { GreenLineView } from './GreenLineView.js';
 import { RatoView } from './RatoView.js';
 import { TabletopGameCta } from './TabletopGameCta.js';
@@ -30,6 +33,7 @@ import {
   readActiveTabletopGame,
   readTabletopGameState,
   isValidDiceTableState,
+  isValidDrunkPyramidState,
   isValidGreenLineState,
   isValidRatoState,
   isValidCardTabletopState,
@@ -181,7 +185,26 @@ describe('TabletopCardsView SSR smoke', () => {
   });
 });
 
-describe('Ligne verte and Rato views', () => {
+describe('Pyramide, Ligne verte and Rato views', () => {
+  it('hides every hand and unturned pyramid card', () => {
+    const state = createDrunkPyramidState(3);
+    const html = renderToStaticMarkup(
+      createElement(DrunkPyramidView, {
+        game: getGame('pyramide-de-l-ivresse'),
+        initialState: state,
+        onRequestExit: () => {},
+      }),
+    );
+    expect(html).toContain('Passe le téléphone à Joueur 1');
+    for (const card of [...state.hands.flat(), ...state.pyramid.slice(1)]) {
+      expect(html).not.toContain(formatTabletopCardLabel(card));
+    }
+    expect(html).not.toMatch(EMOJI_PATTERN);
+    const saved: unknown = JSON.parse(JSON.stringify(state));
+    expect(isValidDrunkPyramidState(saved)).toBe(true);
+    expect(isValidDrunkPyramidState({ ...state, step: 'reveal' })).toBe(false);
+  });
+
   it('starts with player 1 and one question', () => {
     const state = createGreenLineState('souka', 3);
     const html = renderToStaticMarkup(
@@ -210,7 +233,9 @@ describe('Ligne verte and Rato views', () => {
       }),
     );
     expect(html).toContain('Passe le téléphone à Joueur 1');
-    for (const card of state.hands.flat()) expect(html).not.toContain(card.id);
+    for (const card of state.hands.flat()) {
+      expect(html).not.toContain(formatTabletopCardLabel(card));
+    }
     expect(html).not.toMatch(EMOJI_PATTERN);
     const saved: unknown = JSON.parse(JSON.stringify(state));
     expect(isValidRatoState(saved)).toBe(true);

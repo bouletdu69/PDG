@@ -10,6 +10,7 @@ import { GameShell } from '../../components/GameShell.js';
 import { flushTelemetryBuffer, recordGameLaunch, recordLocalGameFinish } from '../../lib/telemetry.js';
 import { useWakeLock } from '../local-games/useWakeLock.js';
 import { DiceTableView } from './DiceTableView.js';
+import { DrunkPyramidView } from './DrunkPyramidView.js';
 import { GreenLineView } from './GreenLineView.js';
 import { RatoView } from './RatoView.js';
 import { TabletopCardsView } from './TabletopCardsView.js';
@@ -160,6 +161,13 @@ export function TabletopGameHost({
         <GreenLineView
           game={game}
           initialDifficulty={initialDifficulty}
+          onFinishSummary={handleFinishSummary}
+          onRestart={handleRestart}
+          onRequestExit={handleExit}
+        />
+      ) : slug === 'pyramide-de-l-ivresse' ? (
+        <DrunkPyramidView
+          game={game}
           onFinishSummary={handleFinishSummary}
           onRestart={handleRestart}
           onRequestExit={handleExit}

@@ -260,3 +260,4 @@ export {
 export * from './dice-table.js';
 export * from './green-line.js';
 export * from './rato.js';
+export * from './drunk-pyramid.js';

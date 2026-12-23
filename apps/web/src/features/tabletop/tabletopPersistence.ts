@@ -8,6 +8,10 @@ import {
   GREEN_LINE_CARDS,
   GREEN_LINE_MAX_PLAYERS,
   GREEN_LINE_MIN_PLAYERS,
+  PYRAMID_CARDS,
+  PYRAMID_HAND_SIZE,
+  PYRAMID_MAX_PLAYERS,
+  PYRAMID_MIN_PLAYERS,
   RATO_HAND_SIZE,
   RATO_MAX_PLAYERS,
   RATO_MIN_PLAYERS,
@@ -19,6 +23,7 @@ import {
   type CardTabletopState,
   type DiceTableSlug,
   type DiceTableState,
+  type DrunkPyramidState,
   type GreenLineState,
   type RatoState,
   type TabletopGameSlug,
@@ -378,6 +383,36 @@ export function isValidRatoState(value: unknown): value is RatoState {
     Array.isArray(tied) &&
     tied.every((player) => isCount(player, count - 1)) &&
     (value.winner === null || isCount(value.winner, count - 1))
+  );
+}
+
+export function isValidDrunkPyramidState(value: unknown): value is DrunkPyramidState {
+  if (
+    !isPlainRecord(value) ||
+    value.slug !== 'pyramide-de-l-ivresse' ||
+    value.difficulty !== 'unique' ||
+    !hasValidTableBase(value, PYRAMID_MIN_PLAYERS, PYRAMID_MAX_PLAYERS)
+  ) {
+    return false;
+  }
+  const last = (value.scores as unknown[]).length - 1;
+  const { hands, pyramid, step } = value;
+  return (
+    Array.isArray(hands) &&
+    hands.length === last + 1 &&
+    hands.every((hand) => isCardList(hand, PYRAMID_HAND_SIZE)) &&
+    isCardList(pyramid, PYRAMID_CARDS) &&
+    pyramid.length === PYRAMID_CARDS &&
+    isCount(value.current, PYRAMID_CARDS - 1) &&
+    isCardList(value.drawPile, 52) &&
+    isCardList(value.discardPile, 52) &&
+    isCardList(value.attack, PYRAMID_HAND_SIZE) &&
+    isCardList(value.defense, PYRAMID_HAND_SIZE) &&
+    isCount(value.attacker, last) &&
+    ['attack', 'defend', 'confirm', 'role', 'reveal'].includes(step as string) &&
+    (step === 'attack' ? value.defender === null : isCount(value.defender, last)) &&
+    (step === 'reveal' ? isCount(value.nextAttacker, last) : value.nextAttacker === null) &&
+    ['none', 'attack', 'both'].includes(value.shown as string)
   );
 }
 
