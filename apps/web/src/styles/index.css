@@ -259,28 +259,6 @@
   }
 }
 
-.fx-clink {
-  opacity: 0;
-  animation: clinkPop 4.8s ease-in-out infinite;
-}
-
-@keyframes clinkPop {
-  0%,
-  72%,
-  100% {
-    opacity: 0;
-    transform: scale(0.5) rotate(-10deg);
-  }
-  80% {
-    opacity: 1;
-    transform: scale(1.1) rotate(6deg);
-  }
-  90% {
-    opacity: 0.8;
-    transform: scale(0.95) rotate(12deg);
-  }
-}
-
 .fx-zzz {
   font-family: var(--font-display);
   font-weight: 900;

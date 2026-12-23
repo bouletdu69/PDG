@@ -55,6 +55,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
     - Le Bar : 7 cocktails avec affiche et ingrédients, sans doses.
     - Fausses pubs plein écran (`features/ads/`) : toutes les 5 min de jeu, après 4 s sans toucher l'écran, désactivables, jamais dans *Le 99*.
     - Noms des joueurs (`features/players/`) : demandés à chaque ouverture de l'appli, bouton `Joueurs` sur l'accueil et en partie, stockés uniquement sur le téléphone. Le moteur écrit toujours « Joueur N », remplacé à l'affichage.
+    - Décor : `taverne-scene.webp` montre la bande en caricatures et ses trois animaux. Le dépôt est public : ne jamais y écrire qui est qui. Les repères des boutons (`sceneProjection.ts`) évitent les visages.
     - Salle d'attente du *99* débloquée : ne pas rendre `<main>` `inert` avec `isGameActive`, qui est déjà vrai dans la salle d'attente.
 - **Catalogue actuel** : **27 jeux** (**24 jouables** sur téléphone : 6 `E03` + 17 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 7 cocktails ; doses et préparation manquent encore (`OQ-1`).
 - **Ordre de merge** : `#4` → `#5` → `#6` → `feat-retours-maxime` (ne jamais pousser directement sur `main`).

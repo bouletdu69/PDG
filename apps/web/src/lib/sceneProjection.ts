@@ -61,21 +61,21 @@ export const TAVERN_ZONES: readonly TavernZoneSpec[] = [
     label: 'Le Bar',
     ariaLabel: 'Ouvrir Le Bar',
     hitbox: { left: 48, top: 24, width: 48, height: 26 },
-    pin: { x: 73, y: 41 },
+    pin: { x: 80, y: 44.5 },
   },
   {
     id: 'table',
     label: 'Table',
     ariaLabel: 'Ouvrir la Table de jeu',
     hitbox: { left: 30, top: 46, width: 56, height: 24 },
-    pin: { x: 57, y: 60 },
+    pin: { x: 65, y: 58.5 },
   },
   {
     id: 'canape',
     label: 'Canapé',
     ariaLabel: 'Ouvrir le Coin canapé',
     hitbox: { left: 2, top: 66, width: 48, height: 24 },
-    pin: { x: 27, y: 77 },
+    pin: { x: 22, y: 83 },
   },
 ];
 
