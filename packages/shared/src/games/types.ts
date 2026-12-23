@@ -10,7 +10,6 @@ export type SupportedLocalGameSlug =
   | 'finito'
   | 'jeu-des-duels'
   | 'chiffou-doigts'
-  | 'chifoudoigt-v2'
   | 'wizz-wazz-wouzz';
 
 export type LocalGameStatus = 'en_cours' | 'terminee' | 'abandonnee';

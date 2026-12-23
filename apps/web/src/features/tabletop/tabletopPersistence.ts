@@ -1,5 +1,9 @@
 import type { DifficultyLevel } from '@cdi/shared/catalog';
 import {
+  HORSE_MAX_BET,
+  HORSE_MAX_PLAYERS,
+  HORSE_MIN_PLAYERS,
+  STANDARD_SUITS,
   isTabletopGameSlug,
   type CardTabletopState,
   type DiceTabletopState,
@@ -205,6 +209,29 @@ export function isValidCardTabletopState(
       (value.dealerHint.direction !== 'plus' && value.dealerHint.direction !== 'moins'))
   ) {
     return false;
+  }
+  if (value.horseBets != null) {
+    if (
+      !isPlainRecord(value.horseBets) ||
+      typeof value.horseBets.locked !== 'boolean' ||
+      !Array.isArray(value.horseBets.bets) ||
+      value.horseBets.bets.length < HORSE_MIN_PLAYERS ||
+      value.horseBets.bets.length > HORSE_MAX_PLAYERS
+    ) {
+      return false;
+    }
+    for (const bet of value.horseBets.bets) {
+      if (
+        !isPlainRecord(bet) ||
+        typeof bet.sips !== 'number' ||
+        !Number.isInteger(bet.sips) ||
+        bet.sips < 1 ||
+        bet.sips > HORSE_MAX_BET ||
+        (bet.suit !== null && !STANDARD_SUITS.some((suit) => suit === bet.suit))
+      ) {
+        return false;
+      }
+    }
   }
   if (
     value.duelSeries != null &&

@@ -49,7 +49,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
   - PR #4 `feat-welcome-guide` → guide d'accueil 3 étapes (`WelcomeGuideDrawer`, clé `cdi_welcome_guide_seen_v2`) + fix viewport barre Android 3 boutons (`fixed inset-0` / `h-full` dans `AppShell.tsx` et `GameShell.tsx`, pas de `viewport-fit=cover`).
   - PR #5 `feat-feedback-box` → boîte à idées & bugs (`feedback_items`, migration `apps/server/drizzle/0001_add_feedback_items.sql`, routes `GET/POST/DELETE /api/feedback`) + dock du bas `Code QR` (remplace `QG`).
   - PR #6 `feat-dice-cards-play` → 18 jeux de dés, 52 cartes et tarot 78 cartes jouables sur 1 tel (`packages/shared/src/games/tabletop.ts` + `apps/web/src/features/tabletop/`), correctif Kinito (2 options : *Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*), variante par défaut `souka`, règle combo *Plu ou moin*, retrait de *Le podeck*.
-- **Catalogue actuel** : **29 jeux** (**26 jouables** sur téléphone : 7 `E03` + 18 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) est encore vide (`OQ-1`).
+- **Catalogue actuel** : **27 jeux** (**24 jouables** sur téléphone : 6 `E03` + 17 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) est encore vide (`OQ-1`).
 - **Ordre de merge** : `#4` → `#5` → `#6` (ne jamais pousser directement sur `main`).
 - **Revue en attente** : les derniers commits de PR #6 (tabletop, Kinito, feedback catalog) n'ont pas encore eu de revue par un second agent (quota 429 lors du lancement).
 

@@ -22,16 +22,8 @@ import {
 } from '@cdi/shared/games';
 import { CardsIcon, CheckIcon, RefreshIcon } from '../../components/Icons.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
+import { PRIMARY_BTN, SECONDARY_BTN, type BoardProps } from './boardStyles.js';
 
-interface BoardProps {
-  state: CardTabletopState;
-  update: (next: (prev: CardTabletopState) => CardTabletopState) => void;
-}
-
-const PRIMARY_BTN =
-  'cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-50';
-const SECONDARY_BTN =
-  'cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[14px] font-extrabold text-ink-light uppercase disabled:cursor-not-allowed disabled:opacity-50';
 const RED = 'bg-diff-nico text-white';
 const BLACK = 'bg-ink-outline text-white';
 const PAPER = 'bg-surface-paper text-ink-paper';

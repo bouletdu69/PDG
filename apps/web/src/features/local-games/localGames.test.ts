@@ -9,11 +9,9 @@ import {
   createFinitoState,
   createKinitoState,
   createWizzState,
-  markChiffouExactGuess,
   playWizz,
   recordWizzAnimal,
-  rollChiffouPenaltyDie,
-  rollChiffouTierDie,
+  rollChiffouDice,
   rollDuelsTurn,
   rollFinitoTurn,
   rollKinitoCup,
@@ -85,15 +83,14 @@ function createThrowingStorage(): KeyValueStorage {
   };
 }
 
-describe('local game registry (all 7 E03 slugs)', () => {
-  it('registers all 7 local game slugs and excludes Le 99 and prototype keys', () => {
+describe('local game registry (all 6 E03 slugs)', () => {
+  it('registers all 6 local game slugs and excludes Le 99 and prototype keys', () => {
     expect(getSupportedLocalGameSlugs()).toEqual([
       'kinito',
       'precho',
       'finito',
       'jeu-des-duels',
       'chiffou-doigts',
-      'chifoudoigt-v2',
       'wizz-wazz-wouzz',
     ]);
     for (const slug of [
@@ -102,7 +99,6 @@ describe('local game registry (all 7 E03 slugs)', () => {
       'finito',
       'jeu-des-duels',
       'chiffou-doigts',
-      'chifoudoigt-v2',
       'wizz-wazz-wouzz',
     ]) {
       expect(isSupportedLocalGameSlug(slug)).toBe(true);
@@ -145,7 +141,7 @@ describe('local game registry (all 7 E03 slugs)', () => {
 });
 
 describe('E03-REQ-09 local game launch telemetry (OKR-1)', () => {
-  it('buffers game_launch with mode jouable_local for all 7 slugs', () => {
+  it('buffers game_launch with mode jouable_local for all 6 slugs', () => {
     const storage = createMemoryStorage();
     const fixedNow = new Date('2026-12-22T01:00:00.000Z');
 
@@ -155,7 +151,7 @@ describe('E03-REQ-09 local game launch telemetry (OKR-1)', () => {
     }
 
     const buffer = readTelemetryBuffer(storage);
-    expect(buffer).toHaveLength(7);
+    expect(buffer).toHaveLength(6);
     expect(buffer.slice(0, 3)).toEqual([
       {
         event: 'game_launch',
@@ -351,60 +347,24 @@ describe('SSR smoke & ST-5 Kinito privacy (E03-REQ-02..06)', () => {
     expect((midDuelHtml.match(/disabled=""/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
 
-  it('renders ChiffouDoigtsView for classic (5g/d6/d12) and v2 (1d6/2d6) plus 2-fingers reminder', () => {
-    const classicNico = rollChiffouPenaltyDie(
-      markChiffouExactGuess(
-        markChiffouExactGuess(
-          createChiffouState({ variantSlug: 'chiffou-doigts', difficulty: 'nico', playerCount: 3 }),
-          0,
-        ),
-        1,
-      ),
-      () => 0.9,
-    );
-    const classicHtml = renderToStaticMarkup(
-      createElement(ChiffouDoigtsView, {
-        variantSlug: 'chiffou-doigts',
-        initialDifficulty: 'nico',
-        initialState: classicNico,
-        onRequestExit: () => {},
-      }),
-    );
-    expect(classicHtml).toContain('5×d12');
-    expect(classicHtml).toContain('Dé 12 faces : 11');
-    expect(classicHtml).toContain('boit 55 gorgées');
-
-    // Reminder at 2 remaining players
-    const twoLeft = markChiffouExactGuess(
-      createChiffouState({ variantSlug: 'chiffou-doigts', difficulty: 'souka', playerCount: 3 }),
-      0,
-    );
-    const twoLeftHtml = renderToStaticMarkup(
-      createElement(ChiffouDoigtsView, {
-        variantSlug: 'chiffou-doigts',
-        initialDifficulty: 'souka',
-        initialState: twoLeft,
-        onRequestExit: () => {},
-      }),
-    );
-    expect(twoLeftHtml).toContain('2 joueurs restants : chacun met 2 doigts en jeu !');
-
-    // Chifoudoigt v2 nico 2d6
-    const v2Nico = rollChiffouTierDie(
-      createChiffouState({ variantSlug: 'chifoudoigt-v2', difficulty: 'nico', playerCount: 4 }),
-      () => 0.5,
-    );
-    const v2Html = renderToStaticMarkup(
-      createElement(ChiffouDoigtsView, {
-        variantSlug: 'chifoudoigt-v2',
-        initialDifficulty: 'nico',
-        initialState: v2Nico,
-        onRequestExit: () => {},
-      }),
-    );
-    expect(v2Html).toContain('Nico (2d6)');
-    expect(v2Html).toContain('India (1d6)');
-    expect(v2Html).toContain('Palier 4 joueurs : 8 gorgées à distribuer');
+  it('renders ChiffouDoigtsView with only the dice: none, 1 or 2', () => {
+    const render = (state: ReturnType<typeof createChiffouState>) =>
+      renderToStaticMarkup(
+        createElement(ChiffouDoigtsView, {
+          initialDifficulty: state.difficulty,
+          initialState: state,
+          onRequestExit: () => {},
+        }),
+      );
+    const souka = render(createChiffouState('souka'));
+    expect(souka).not.toContain('Lancer');
+    expect(souka).toContain('2 joueurs restants : chacun met 2 doigts en jeu !');
+    expect(render(createChiffouState('india'))).toContain('Lancer le dé');
+    const nico = render(rollChiffouDice(createChiffouState('nico'), () => 0.5));
+    expect(nico).toContain('Lancer les 2 dés');
+    expect(nico).toContain('distribue 8 gorgée');
+    // Retour de la bande : le téléphone ne suit plus qui joue.
+    expect(nico).not.toContain('Joueur 1');
   });
 
   it('renders WizzWazzWouzzView as an animal tracker with a duplicate warning', () => {
@@ -530,22 +490,19 @@ describe('sessionStorage persistence (E03-REQ-07)', () => {
       }),
     ).toBe(false);
 
+    const chiffou = { difficulty: 'india', playerCount: 3, phase: 'playing', rollCount: 1 };
+    expect(
+      isValidLocalGameStateShape('chiffou-doigts', { ...chiffou, roll: { dice: [4], total: 4 } }),
+    ).toBe(true);
+    expect(
+      isValidLocalGameStateShape('chiffou-doigts', { ...chiffou, roll: { dice: [11], total: 11 } }),
+    ).toBe(false);
+    // Une partie sauvegardée par l'ancienne version est ignorée.
     expect(
       isValidLocalGameStateShape('chiffou-doigts', {
-        variantSlug: 'chiffou-doigts',
-        difficulty: 'india',
-        playerCount: 3,
-        phase: 'round_over',
+        ...chiffou,
+        rollCount: undefined,
         roundNumber: 1,
-        activePlayerIndices: [0],
-        eliminatedPlayerIndices: [1, 2],
-        finalRoll: { dice: [11], total: 11, sips: 55 }, // 11 invalid for d6 india!
-        playerStats: Array.from({ length: 3 }, () => ({
-          exits: 0,
-          losses: 0,
-          sipsDrunk: 0,
-          sipsGiven: 0,
-        })),
       }),
     ).toBe(false);
 
@@ -558,45 +515,6 @@ describe('sessionStorage persistence (E03-REQ-07)', () => {
         announcerIndex: 0,
         receiverIndex: 1,
         playerStats: Array.from({ length: 3 }, () => ({ sips: 0, culSec: 0 })),
-      }),
-    ).toBe(false);
-
-    // Cross-field phase x difficulty guard (prevents 5×dnull soft-lock)
-    expect(
-      isValidLocalGameStateShape('chifoudoigt-v2', {
-        variantSlug: 'chifoudoigt-v2',
-        difficulty: 'india',
-        playerCount: 3,
-        phase: 'awaiting_penalty_roll',
-        roundNumber: 1,
-        activePlayerIndices: [0],
-        eliminatedPlayerIndices: [1, 2],
-        loserIndex: 0,
-        playerStats: Array.from({ length: 3 }, () => ({
-          exits: 0,
-          losses: 0,
-          sipsDrunk: 0,
-          sipsGiven: 0,
-        })),
-      }),
-    ).toBe(false);
-
-    expect(
-      isValidLocalGameStateShape('chiffou-doigts', {
-        variantSlug: 'chiffou-doigts',
-        difficulty: 'souka',
-        playerCount: 3,
-        phase: 'awaiting_penalty_roll',
-        roundNumber: 1,
-        activePlayerIndices: [0],
-        eliminatedPlayerIndices: [1, 2],
-        loserIndex: 0,
-        playerStats: Array.from({ length: 3 }, () => ({
-          exits: 0,
-          losses: 0,
-          sipsDrunk: 0,
-          sipsGiven: 0,
-        })),
       }),
     ).toBe(false);
 

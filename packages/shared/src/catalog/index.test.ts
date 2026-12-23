@@ -13,8 +13,8 @@ import {
 } from './index.js';
 
 describe('catalog integrity (E01-REQ-07)', () => {
-  it('contains exactly 29 real games with unique ids and slugs and the 7 house cocktails (OQ-1)', () => {
-    expect(CATALOG_GAMES).toHaveLength(29);
+  it('contains exactly 27 real games with unique ids and slugs and the 7 house cocktails (OQ-1)', () => {
+    expect(CATALOG_GAMES).toHaveLength(27);
     expect(CATALOG_RECIPES).toHaveLength(7);
     expect(new Set(CATALOG_RECIPES.map((recipe) => recipe.id)).size).toBe(7);
     for (const recipe of CATALOG_RECIPES) {
@@ -24,8 +24,8 @@ describe('catalog integrity (E01-REQ-07)', () => {
 
     const ids = new Set(CATALOG_GAMES.map((game) => game.id));
     const slugs = new Set(CATALOG_GAMES.map((game) => game.slug));
-    expect(ids.size).toBe(29);
-    expect(slugs.size).toBe(29);
+    expect(ids.size).toBe(27);
+    expect(slugs.size).toBe(27);
     expect(slugs.has('le-podeck')).toBe(false);
 
     for (const game of CATALOG_GAMES) {
@@ -48,7 +48,7 @@ describe('catalog integrity (E01-REQ-07)', () => {
   });
 
   it('computes exact dynamic counts by zone and mode', () => {
-    expect(getCatalogCounts()).toEqual({ totalCount: 29, playableCount: 26 });
+    expect(getCatalogCounts()).toEqual({ totalCount: 27, playableCount: 24 });
 
     const tableGames = CATALOG_GAMES.filter((g) => g.zone === 'table_de_jeu');
     const canapeGames = CATALOG_GAMES.filter((g) => g.zone === 'scene_canape');
@@ -56,9 +56,9 @@ describe('catalog integrity (E01-REQ-07)', () => {
     const multiGames = CATALOG_GAMES.filter((g) => g.mode === 'jouable_multi');
     const rulesGames = CATALOG_GAMES.filter((g) => g.mode === 'regles');
 
-    expect(tableGames).toHaveLength(23);
-    expect(canapeGames).toHaveLength(6);
-    expect(localGames).toHaveLength(25);
+    expect(tableGames).toHaveLength(22);
+    expect(canapeGames).toHaveLength(5);
+    expect(localGames).toHaveLength(23);
     expect(multiGames).toHaveLength(1);
     expect(rulesGames).toHaveLength(3);
     expect(rulesGames.map((g) => g.slug).sort()).toEqual([
@@ -68,14 +68,13 @@ describe('catalog integrity (E01-REQ-07)', () => {
     ]);
   });
 
-  it('places the 6 E03 flagship games (+ v2) in jouable_local with Précho at table_de_jeu', () => {
+  it('places the 6 E03 flagship games in jouable_local with Précho at table_de_jeu', () => {
     const expectedLocalIds = [
       'kinito',
       'wizz-wazz-wouzz',
       'jeu-des-duels',
       'precho',
       'chiffou-doigts',
-      'chifoudoigt-v2',
       'finito',
     ];
     for (const id of expectedLocalIds) {
@@ -119,12 +118,10 @@ describe('catalog integrity (E01-REQ-07)', () => {
 
   it('selects souka as default variant when present, otherwise first available', () => {
     const precho = CATALOG_GAMES.find((entry) => entry.id === 'precho')!;
-    const chifouV2 = CATALOG_GAMES.find((entry) => entry.id === 'chifoudoigt-v2')!;
     const cultureG = CATALOG_GAMES.find((entry) => entry.id === 'jeu-de-la-culture-g')!;
     const kinito = CATALOG_GAMES.find((entry) => entry.id === 'kinito')!;
 
     expect(getDefaultVariantLevel(precho)).toBe('souka');
-    expect(getDefaultVariantLevel(chifouV2)).toBe('india');
     expect(getDefaultVariantLevel(cultureG)).toBe('souka');
     expect(getDefaultVariantLevel(kinito)).toBe('unique');
     expect(getVariantLabel('unique')).toBe('Règle unique');
@@ -154,8 +151,8 @@ describe('normalized search and ST-2 bounce (E01-REQ-08, E01-REQ-09)', () => {
   it('treats whitespace-only queries as empty', () => {
     const res = filterCatalogGames(CATALOG_GAMES, '   ', 'all');
     expect(res.normalizedQuery).toBe('');
-    expect(res.items).toHaveLength(29);
-    expect(res.totalMatchesCount).toBe(29);
+    expect(res.items).toHaveLength(27);
+    expect(res.totalMatchesCount).toBe(27);
   });
 
   it('reports global matches count when active filter hides ST-2 results', () => {

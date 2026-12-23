@@ -19,7 +19,6 @@ import {
   drawToSecretHand,
   evaluate421,
   evaluateJeuDuDe,
-  evaluatePlusMoinsDice,
   evaluateQuintuplo,
   evaluateSimultaneousDice,
   flipBoardSlot,
@@ -52,14 +51,13 @@ function createSeqRng(values: readonly number[]): () => number {
 }
 
 describe('tabletop registry & catalog alignment', () => {
-  it('matches every non-E03 non-Le99 non-oral catalog game exactly (18 slugs)', () => {
+  it('matches every non-E03 non-Le99 non-oral catalog game exactly (17 slugs)', () => {
     const e03Slugs = new Set([
       'kinito',
       'precho',
       'finito',
       'jeu-des-duels',
       'chiffou-doigts',
-      'chifoudoigt-v2',
       'wizz-wazz-wouzz',
     ]);
     const oralSlugs = new Set([
@@ -74,7 +72,7 @@ describe('tabletop registry & catalog alignment', () => {
       .map((game) => game.slug)
       .sort();
 
-    expect(TABLETOP_GAME_SLUGS).toHaveLength(18);
+    expect(TABLETOP_GAME_SLUGS).toHaveLength(17);
     expect([...TABLETOP_GAME_SLUGS].sort()).toEqual(expected);
     expect(isTabletopGameSlug('le-podeck')).toBe(false);
 
@@ -133,16 +131,7 @@ describe('tabletop dice engine & evaluators', () => {
     expect(state.diceCount).toBe(6);
   });
 
-  it('switches default dice count on Plus ou moins version dés when toggling Nico', () => {
-    let state = createDiceTabletopState('plus-ou-moins-version-des', 'india');
-    expect(state.diceCount).toBe(2);
-    state = setDiceTabletopDifficulty(state, 'nico');
-    expect(state.diceCount).toBe(3);
-    state = setDiceTabletopDifficulty(state, 'souka');
-    expect(state.diceCount).toBe(2);
-  });
-
-  it('evaluates Quintuplo, 421, Plus/Moins, Simultaneous and Jeu du dé accurately', () => {
+  it('evaluates Quintuplo, 421, Simultaneous and Jeu du dé accurately', () => {
     expect(evaluateQuintuplo([6, 6, 6, 6, 6], 'souka').label).toBe('Quinte de 6');
     expect(evaluateQuintuplo([6, 6, 6, 6, 6], 'india').sipsLabel).toBe('20 gorgées');
     expect(evaluateQuintuplo([4, 4, 4, 4, 2], 'souka').label).toBe('Carré de 4');
@@ -163,15 +152,6 @@ describe('tabletop dice engine & evaluators', () => {
     expect(evaluateJeuDuDe(1)).toBe('Voisin de droite boit');
     expect(evaluateJeuDuDe(4)).toBe('Tu distribues 5 gorgées');
     expect(evaluateJeuDuDe(6)).toBe('Tout le monde boit');
-
-    expect(evaluatePlusMoinsDice([3, 3], 4)).toMatchObject({
-      total: 6,
-      diff: 2,
-      isPair: true,
-      isTie: false,
-      direction: 'plus',
-    });
-    expect(evaluatePlusMoinsDice([2, 5], 7)).toMatchObject({ isTie: true, diff: 0, direction: 'egal' });
 
     expect(evaluateSimultaneousDice([1, 6, 6, 3])).toMatchObject({
       min: 1,

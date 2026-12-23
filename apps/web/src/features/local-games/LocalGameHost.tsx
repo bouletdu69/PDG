@@ -268,9 +268,8 @@ export function LocalGameHost({
           onRestart={handleRestartMatch}
           onRequestExit={handleExit}
         />
-      ) : slug === 'chiffou-doigts' || slug === 'chifoudoigt-v2' ? (
+      ) : slug === 'chiffou-doigts' ? (
         <ChiffouDoigtsView
-          variantSlug={slug}
           initialDifficulty={initialDifficulty}
           onFinishSummary={handleFinishSummary}
           onRestart={handleRestartMatch}

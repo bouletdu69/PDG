@@ -1,7 +1,7 @@
 import type { GameEntry } from './types.js';
 
 /**
- * Catalogue des 29 jeux Discord de La Taverne (import S2 / E01-REQ-07, Le podeck retiré).
+ * Catalogue des 27 jeux Discord de La Taverne (import S2 / E01-REQ-07, Le podeck retiré).
  * Aucun nom civil d'auteur Discord n'est inclus ici (`INV-7`).
  * Les étiquettes `souka` / `india` / `nico` sont conservées pour la V1 entre amis (`OQ-4`).
  * Corrections `OQ-2` intégrées : doublon *India* sur *Dutch* corrigé en `nico`,
@@ -52,38 +52,6 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
           'Mêmes 7 cartes en cercle (6 + 1 au milieu) et mêmes 7 questions dans l’ordre.',
           'Les gorgées en jeu valent directement la valeur de la carte dévoilée.',
           'Bonne réponse : distribue les gorgées. Mauvaise réponse : les boit.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'chifoudoigt-v2',
-    slug: 'chifoudoigt-v2',
-    name: 'Chifoudoigt v2',
-    zone: 'scene_canape',
-    mode: 'jouable_local',
-    playable: true,
-    shortDescription: 'Chifoudoigt boosté avec 1 ou 2 dés pour fixer les gorgées à chaque élimination.',
-    material: 'Doigts + 1 ou 2 dés',
-    minPlayers: 3,
-    maxPlayers: 16,
-    publicSafe: true,
-    variants: [
-      {
-        level: 'india',
-        summary: '1 dé lancé avant chaque palier de joueurs.',
-        rules: [
-          'Principe identique au Chiffou-doigts classique.',
-          'Avant chaque manche (ex. à 6 joueurs), lance 1 dé : le résultat (ex. 4) fixe le nombre de gorgées que le prochain gagnant distribue.',
-          'Dès qu’un joueur sort (il reste 5 joueurs), relance le dé pour le tour suivant, et ainsi de suite.',
-        ],
-      },
-      {
-        level: 'nico',
-        summary: '2 dés cumulés avant chaque palier de joueurs.',
-        rules: [
-          'Mêmes règles que la version India, mais avec 2 dés.',
-          'Le cumul des 2 dés fixe le nombre de gorgées distribuées par le prochain gagnant.',
         ],
       },
     ],
@@ -510,7 +478,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
     zone: 'table_de_jeu',
     mode: 'jouable_local',
     playable: true,
-    shortDescription: 'Rouge ou noir face cachée avec bonus signe, valeur et cumul en banque.',
+    shortDescription: 'Brouillon, règles à confirmer. Rouge ou noir face cachée avec bonus signe, valeur et cumul en banque.',
     material: 'Jeu de 52 cartes',
     minPlayers: 2,
     maxPlayers: 12,
@@ -624,46 +592,6 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         rules: [
           'Même mise en place (4 + 2 + 4 cartes) et mêmes annonces que Souka.',
           'Les gorgées correspondent à la valeur de la carte ; l’As vaut 1 shot ou 1 cul sec.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'plus-ou-moins-version-des',
-    slug: 'plus-ou-moins-version-des',
-    name: 'Plus ou moins version dés',
-    zone: 'table_de_jeu',
-    mode: 'jouable_local',
-    playable: true,
-    shortDescription: 'Annonce plus ou moins que le lancer précédent avec 2 ou 3 dés.',
-    material: '2 ou 3 dés',
-    minPlayers: 2,
-    maxPlayers: 12,
-    publicSafe: true,
-    variants: [
-      {
-        level: 'souka',
-        summary: '2 dés : différence distribuée ou bue.',
-        rules: [
-          'Chacun son tour, annonce « plus » ou « moins » que le total précédent puis lance 2 dés.',
-          'Bonne réponse : tu distribues la différence. Mauvaise réponse : tu bois la différence.',
-        ],
-      },
-      {
-        level: 'india',
-        summary: '2 dés + paires = somme en gorgées, égalité pile = cul sec.',
-        rules: [
-          'Mêmes règles que Souka.',
-          'Les paires donnent leur somme en gorgées au lieu de la différence (ex. paire de 4 = 8 gorgées).',
-          'Tomber pile sur le même score déclenche un cul sec.',
-        ],
-      },
-      {
-        level: 'nico',
-        summary: '3 dés : écart distribué ou bu, égalité pile = cul sec.',
-        rules: [
-          'Même principe que Souka mais avec 3 dés.',
-          'La différence avec le score précédent est distribuée ou bue ; score identique = cul sec.',
         ],
       },
     ],
@@ -952,7 +880,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
     mode: 'jouable_local',
     playable: true,
     shortDescription: 'Un doigt sur le verre, annonce « chiffou X » : le dernier perdant boit.',
-    material: 'Doigts + dé 6 ou 12 faces (India/Nico)',
+    material: 'Doigts + 1 ou 2 dés (India/Nico)',
     minPlayers: 3,
     maxPlayers: 16,
     publicSafe: true,
@@ -969,18 +897,18 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
       },
       {
         level: 'india',
-        summary: '5 gorgées × 1 dé à 6 faces.',
+        summary: '1 dé fixe les gorgées à distribuer à chaque sortie.',
         rules: [
           'Mêmes règles que Souka.',
-          'Le dernier perdant lance 1 dé à 6 faces et boit (5 × résultat) gorgées.',
+          'Lance 1 dé avant chaque tour : le prochain joueur qui sort distribue ce nombre de gorgées. Relance le dé après chaque sortie.',
         ],
       },
       {
         level: 'nico',
-        summary: '5 gorgées × 1 dé à 12 faces.',
+        summary: '2 dés cumulés fixent les gorgées à distribuer à chaque sortie.',
         rules: [
           'Mêmes règles que Souka.',
-          'Le dernier perdant lance 1 dé à 12 faces et boit (5 × résultat) gorgées.',
+          'Comme India, mais avec le total de 2 dés.',
         ],
       },
     ],

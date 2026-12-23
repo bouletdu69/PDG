@@ -4,7 +4,6 @@ import {
   createDiceTabletopState,
   evaluate421,
   evaluateJeuDuDe,
-  evaluatePlusMoinsDice,
   evaluateQuintuplo,
   evaluateSimultaneousDice,
   finishDiceTabletop,
@@ -184,23 +183,6 @@ export function TabletopDiceView({
             <p className="mt-0.5 font-mono text-[12px] font-bold text-ink-paper-soft tabular-nums">
               Face {first}
               {tierLabel}
-            </p>
-          </div>
-        );
-      }
-      case 'plus_moins_dice': {
-        const res = evaluatePlusMoinsDice(state.values, state.previousTotal);
-        return (
-          <div className="cel-outline-sm rounded-[14px] bg-surface-paper p-3.5 text-center text-ink-paper">
-            <p className="font-display text-[22px] font-black uppercase tabular-nums">
-              Total : {res.total}
-            </p>
-            <p className="mt-0.5 text-[14px] font-semibold text-ink-paper-soft tabular-nums">
-              {res.previousTotal === null
-                ? '1er lancer : annonce plus ou moins pour le suivant.'
-                : res.isTie
-                  ? `Égalité pile (${res.previousTotal}) · Cul sec !`
-                  : `Précédent : ${res.previousTotal} · Écart : ${res.diff} gorgée${res.diff > 1 ? 's' : ''}${res.isPair ? ' · Paire !' : ''}`}
             </p>
           </div>
         );

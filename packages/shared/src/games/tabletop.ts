@@ -8,9 +8,8 @@ import type { DieValue, Rng } from './types.js';
  */
 
 export const TABLETOP_GAME_SLUGS = [
-  // Jeux de dés (5)
+  // Jeux de dés (4)
   'le-quintuplo',
-  'plus-ou-moins-version-des',
   '421',
   'jeu-des-des',
   'le-jeu-du-de',
@@ -42,7 +41,6 @@ export function isTabletopGameSlug(slug: string): slug is TabletopGameSlug {
 export type DiceEvaluatorKind =
   | 'quintuplo'
   | '421'
-  | 'plus_moins_dice'
   | 'simultaneous_players'
   | 'jeu_du_de';
 
@@ -112,18 +110,6 @@ export function getTabletopPreset(
         defaultCupHidden: false,
         allowLock: true,
         evaluator: '421',
-        showTimer: false,
-        simultaneousPlayers: false,
-      };
-    case 'plus-ou-moins-version-des':
-      return {
-        kind: 'dice',
-        defaultCount: difficulty === 'nico' ? 3 : 2,
-        minCount: 1,
-        maxCount: 6,
-        defaultCupHidden: false,
-        allowLock: false,
-        evaluator: 'plus_moins_dice',
         showTimer: false,
         simultaneousPlayers: false,
       };
@@ -373,14 +359,6 @@ export function setDiceTabletopDifficulty(
   if (state.difficulty === difficulty) {
     return state;
   }
-  if (state.slug === 'plus-ou-moins-version-des') {
-    const nextDefault = difficulty === 'nico' ? 3 : 2;
-    if (nextDefault !== state.diceCount) {
-      return {
-        ...setTabletopDiceCount({ ...state, difficulty }, nextDefault),
-      };
-    }
-  }
   return { ...state, difficulty };
 }
 
@@ -558,44 +536,6 @@ export function evaluateJeuDuDe(value: DieValue): string {
     case 6:
       return 'Tout le monde boit';
   }
-}
-
-export interface PlusMoinsDiceEvaluation {
-  readonly total: number;
-  readonly previousTotal: number | null;
-  readonly diff: number;
-  readonly isPair: boolean;
-  readonly isTie: boolean;
-  readonly direction: 'plus' | 'moins' | 'egal' | null;
-}
-
-export function evaluatePlusMoinsDice(
-  values: readonly DieValue[],
-  previousTotal: number | null,
-): PlusMoinsDiceEvaluation {
-  const total = sumDice(values);
-  const counts = getValueCounts(values);
-  const isPair = Array.from(counts.values()).some((c) => c >= 2);
-  if (previousTotal === null) {
-    return {
-      total,
-      previousTotal: null,
-      diff: 0,
-      isPair,
-      isTie: false,
-      direction: null,
-    };
-  }
-  const diff = Math.abs(total - previousTotal);
-  const direction = total > previousTotal ? 'plus' : total < previousTotal ? 'moins' : 'egal';
-  return {
-    total,
-    previousTotal,
-    diff,
-    isPair,
-    isTie: total === previousTotal,
-    direction,
-  };
 }
 
 export interface SimultaneousDiceEvaluation {
@@ -875,6 +815,17 @@ export interface DuelSeries {
   readonly culSecAtStake: boolean;
 }
 
+export interface HorseBet {
+  readonly suit: StandardSuit | null;
+  readonly sips: number;
+}
+
+/** Mises de la table (joueur 1 à n), figées au départ de la course. */
+export interface HorseBetsState {
+  readonly bets: readonly HorseBet[];
+  readonly locked: boolean;
+}
+
 export interface CardTabletopState {
   readonly slug: TabletopGameSlug;
   readonly difficulty: DifficultyLevel;
@@ -896,6 +847,7 @@ export interface CardTabletopState {
   readonly guessOutcome?: CardGuessOutcome | null;
   readonly dealerHint?: DealerHint | null;
   readonly duelSeries?: DuelSeries | null;
+  readonly horseBets?: HorseBetsState | null;
 }
 
 const FLOWER_LABELS: readonly string[] = [
@@ -1080,7 +1032,7 @@ function buildInitialLayout(
         lastDrawnCard: null,
         winnerSuit: null,
       };
-      lastMessage = 'Faites vos paris sur les 4 valets, puis tirez la première carte.';
+      lastMessage = 'Chaque joueur choisit son valet et sa mise.';
       break;
     }
     case 'duel': {
@@ -1210,6 +1162,7 @@ export function redealBoard(
     guessOutcome: null,
     dealerHint: null,
     duelSeries: null,
+    horseBets: state.horseBets ? { ...state.horseBets, locked: false } : null,
     streak: 0,
     actionCount: state.actionCount + 1,
     lastMessage: 'Nouvelle donne distribuée.',
@@ -1431,52 +1384,132 @@ export function drawHorseCard(
   if (!card || card.suit === 'trump' || card.suit === 'excuse') {
     return { ...state, lastMessage: 'Plus aucune carte à tirer.' };
   }
-  const suit = card.suit;
-  const nextPositions: Record<StandardSuit, number> = {
-    ...state.horses.positions,
-    [suit]: Math.min(5, state.horses.positions[suit] + 1),
-  };
-  let nextMilestones = state.horses.milestones;
-  let milestoneMsg = '';
+  const positions: Record<StandardSuit, number> = { ...state.horses.positions };
+  let milestones = state.horses.milestones;
+  let winnerSuit: StandardSuit | null = null;
+  const bets = state.horseBets?.locked ? state.horseBets.bets : [];
+  const drinks = bets.map(() => 0);
+  const parts: string[] = [];
 
-  // Révèle automatiquement la carte palier dès qu'un valet l'atteint.
-  const targetMilestone = nextMilestones.find(
-    (m) => !m.revealed && m.step === nextPositions[suit],
-  );
-  if (targetMilestone && state.difficulty !== 'nico') {
-    nextMilestones = nextMilestones.map((m) =>
-      m.step === targetMilestone.step ? { ...m, revealed: true } : m,
-    );
-    const mSuit = targetMilestone.card.suit;
-    if (mSuit !== 'trump' && mSuit !== 'excuse') {
-      nextPositions[mSuit] = Math.min(5, nextPositions[mSuit] + 1);
-      milestoneMsg = ` · Palier ${targetMilestone.step} révélé : ${formatTabletopCardLabel(targetMilestone.card)} (+1 ${STANDARD_SUIT_LABELS[mSuit]})`;
+  // Un valet qui atteint un palier caché le retourne, ce qui peut en faire avancer un autre.
+  let mover: StandardSuit | null = card.suit;
+  while (mover) {
+    const suit: StandardSuit = mover;
+    const step: number = positions[suit] + 1;
+    positions[suit] = step;
+    mover = null;
+    parts.push(`Valet de ${STANDARD_SUIT_LABELS[suit]} au palier ${step}`);
+    if (state.difficulty !== 'souka') {
+      bets.forEach((bet, index) => {
+        if (bet.suit && bet.suit !== suit) drinks[index] = (drinks[index] ?? 0) + step;
+      });
     }
-  } else if (targetMilestone && state.difficulty === 'nico') {
-    nextMilestones = nextMilestones.map((m) =>
-      m.step === targetMilestone.step ? { ...m, revealed: true } : m,
+    if (step >= HORSE_TRACK_LENGTH) {
+      winnerSuit = suit;
+      // La carte de l'arrivée se dévoile, sans effet sur la course.
+      milestones = milestones.map((entry) =>
+        entry.step === step ? { ...entry, revealed: true } : entry,
+      );
+      break;
+    }
+    const milestone: HorsesMilestone | undefined = milestones.find(
+      (entry) => !entry.revealed && entry.step === step,
     );
-    milestoneMsg = ` · Palier ${targetMilestone.step} révélé : ${formatTabletopCardLabel(targetMilestone.card)} (recule un valet au choix)`;
+    if (!milestone) break;
+    milestones = milestones.map((entry) =>
+      entry.step === step ? { ...entry, revealed: true } : entry,
+    );
+    const label = formatTabletopCardLabel(milestone.card);
+    if (state.difficulty === 'nico') {
+      parts.push(`Carte palier ${label} : 2 gorgées pour reculer un valet`);
+    } else if (milestone.card.suit !== 'trump' && milestone.card.suit !== 'excuse') {
+      parts.push(`Carte palier ${label}`);
+      mover = milestone.card.suit;
+    }
   }
 
-  const winnerSuit =
-    STANDARD_SUITS.find((s) => nextPositions[s] >= 5) ?? null;
+  const drinkers = drinks.flatMap((sips, index) =>
+    sips > 0 ? [`J${index + 1} boit ${sips}`] : [],
+  );
+  if (drinkers.length > 0) parts.push(drinkers.join(', '));
+  if (winnerSuit) parts.push('Victoire !');
 
   return {
     ...state,
     drawPile: res.drawPile,
     discardPile: [card, ...res.discardPile],
-    horses: {
-      positions: nextPositions,
-      milestones: nextMilestones,
-      lastDrawnCard: card,
-      winnerSuit,
-    },
+    horses: { positions, milestones, lastDrawnCard: card, winnerSuit },
     actionCount: state.actionCount + 1,
-    lastMessage: winnerSuit
-      ? `Victoire du Valet de ${STANDARD_SUIT_LABELS[winnerSuit]} !`
-      : `${formatTabletopCardLabel(card)} → Valet de ${STANDARD_SUIT_LABELS[suit]} avance${milestoneMsg}`,
+    lastMessage: parts.join(' · '),
   };
+}
+
+export const HORSE_TRACK_LENGTH = 5;
+export const HORSE_MAX_BET = 10;
+export const HORSE_MIN_PLAYERS = 2;
+export const HORSE_MAX_PLAYERS = 12;
+const DEFAULT_HORSE_BET: HorseBet = { suit: null, sips: 2 };
+
+export function getHorseBets(state: CardTabletopState): HorseBetsState {
+  return (
+    state.horseBets ?? {
+      bets: Array.from({ length: 4 }, () => DEFAULT_HORSE_BET),
+      // Une course commencée avant l'ajout des mises se termine sans mise.
+      locked: Boolean(state.horses?.lastDrawnCard),
+    }
+  );
+}
+
+export function setHorsePlayerCount(state: CardTabletopState, count: number): CardTabletopState {
+  const current = getHorseBets(state);
+  if (current.locked || count < HORSE_MIN_PLAYERS || count > HORSE_MAX_PLAYERS) return state;
+  const bets = Array.from({ length: count }, (_, i) => current.bets[i] ?? DEFAULT_HORSE_BET);
+  return { ...state, horseBets: { bets, locked: false } };
+}
+
+export function setHorseBet(
+  state: CardTabletopState,
+  playerIndex: number,
+  bet: HorseBet,
+): CardTabletopState {
+  const current = getHorseBets(state);
+  if (current.locked || !current.bets[playerIndex]) return state;
+  const sips = Math.min(HORSE_MAX_BET, Math.max(1, Math.round(bet.sips)));
+  return {
+    ...state,
+    horseBets: {
+      bets: current.bets.map((entry, i) => (i === playerIndex ? { suit: bet.suit, sips } : entry)),
+      locked: false,
+    },
+  };
+}
+
+/** Le départ n'est donné que si chaque joueur a choisi un valet. */
+export function startHorseRace(state: CardTabletopState): CardTabletopState {
+  const current = getHorseBets(state);
+  if (!state.horses || current.locked || current.bets.some((bet) => !bet.suit)) return state;
+  return {
+    ...state,
+    horseBets: { ...current, locked: true },
+    lastMessage: 'Les mises sont enregistrées : tirez la première carte.',
+  };
+}
+
+export interface HorseResult {
+  readonly player: number;
+  readonly sips: number;
+  readonly won: boolean;
+}
+
+/** À l'arrivée : le gagnant distribue sa mise, les autres boivent la leur. */
+export function getHorseResults(state: CardTabletopState): readonly HorseResult[] {
+  const winner = state.horses?.winnerSuit;
+  if (!winner || !state.horseBets?.locked) return [];
+  return state.horseBets.bets.map((bet, index) => ({
+    player: index + 1,
+    sips: bet.sips,
+    won: bet.suit === winner,
+  }));
 }
 
 export function stepBackHorse(
@@ -1713,6 +1746,7 @@ export function reshuffleFullDeck(
     guessOutcome: null,
     dealerHint: null,
     duelSeries: null,
+    horseBets: state.horseBets ? { ...state.horseBets, locked: false } : null,
     streak: 0,
     actionCount: state.actionCount + 1,
     lastMessage: 'Paquet complet remélangé.',
@@ -1748,6 +1782,66 @@ export function getTarotPotTotal(state: CardTabletopState): number {
 export type PileCall = 'red' | 'black' | 'higher' | 'lower';
 
 export const PILE_CALL_LIMIT = 8;
+
+/** Sens engagé d'une pile : libre avec 1 carte, puis imposé par la 2e. */
+export function getPileDirection(pile: readonly TabletopCard[]): 'higher' | 'lower' | null {
+  const [first, second] = pile;
+  if (!first || !second) return null;
+  return second.numericValue > first.numericValue ? 'higher' : 'lower';
+}
+
+/** Plus ou moins version cartes : une annonce sur l'une des 3 piles. */
+export function playThreePilesCall(
+  state: CardTabletopState,
+  pileIndex: number,
+  call: 'higher' | 'lower',
+  rng: Rng = createDefaultRng(),
+): CardTabletopState {
+  const pile = state.piles[pileIndex];
+  const top = pile?.[pile.length - 1];
+  if (state.phase === 'finished' || state.layout !== 'three_piles' || !pile || !top) return state;
+  const direction = getPileDirection(pile);
+  if (direction && direction !== call) return state;
+
+  const res = drawWithReshuffle(state.drawPile, state.discardPile, 1, rng);
+  const card = res.drawn[0];
+  if (!card) return { ...state, lastMessage: 'Plus de cartes : appuie sur Mélanger.' };
+  const label = formatTabletopCardLabel(card);
+  const nextPile = [...pile, card];
+  const replacePile = (value: readonly TabletopCard[]) =>
+    state.piles.map((entry, index) => (index === pileIndex ? value : entry));
+
+  if (isPileCallCorrect(call, card, top)) {
+    const streak = state.streak + 1;
+    const missing = getPileStreakGoal(state.difficulty) - streak;
+    return {
+      ...state,
+      drawPile: res.drawPile,
+      discardPile: res.discardPile,
+      piles: replacePile(nextPile),
+      streak,
+      actionCount: state.actionCount + 1,
+      lastMessage:
+        missing > 0
+          ? `${label} : bien vu ! Encore ${missing} avant de pouvoir passer.`
+          : `${label} : bien vu ! Tu peux passer ton tour.`,
+    };
+  }
+
+  const refill = drawWithReshuffle(res.drawPile, [...nextPile, ...res.discardPile], 1, rng);
+  const isTie = card.numericValue === top.numericValue && state.difficulty !== 'souka';
+  return {
+    ...state,
+    drawPile: refill.drawPile,
+    discardPile: refill.discardPile,
+    piles: replacePile(refill.drawn),
+    streak: 0,
+    actionCount: state.actionCount + 1,
+    lastMessage: isTie
+      ? `${label} : même valeur, cul sec ! La pile saute.`
+      : `${label} : raté ! Bois ${formatSips(nextPile.length)}, la pile saute.`,
+  };
+}
 
 /** Nombre de cartes justes d'affilée exigé avant de pouvoir passer la main. */
 export function getPileStreakGoal(difficulty: DifficultyLevel): number {
@@ -1852,7 +1946,10 @@ export function passPileTurn(state: CardTabletopState): CardTabletopState {
     ...state,
     streak: 0,
     actionCount: state.actionCount + 1,
-    lastMessage: 'Tour passé : au joueur suivant, la pile reste.',
+    lastMessage:
+      state.layout === 'three_piles'
+        ? 'Tour passé : au joueur suivant, les piles restent.'
+        : 'Tour passé : au joueur suivant, la pile reste.',
   };
 }
 
@@ -2023,4 +2120,61 @@ export function guessDealerCard(state: CardTabletopState, rank: string): CardTab
     guessOutcome: { kind: 'win', sips },
     lastMessage: `${label} : trouvé ! Distribue ${formatSips(sips)}${closesRank ? ' (fermeture ×2)' : ''}.`,
   };
+}
+
+/** Cartes jouables de la Traversée : tout le 1er étage, puis les 2 cartes adjacentes. */
+export function getDesertChoices(state: CardTabletopState): readonly string[] {
+  if (state.phase === 'finished' || state.guessOutcome) return [];
+  const last = getDesertLastSlot(state);
+  const floor = (last?.row ?? 0) + 1;
+  const row = state.slots.filter((slot) => slot.row === floor);
+  if (!last) return row.map((slot) => slot.id);
+  const column = state.slots
+    .filter((slot) => slot.row === last.row)
+    .findIndex((slot) => slot.id === last.id);
+  return row
+    .filter((_, index) => index === column - 1 || index === column)
+    .map((slot) => slot.id);
+}
+
+function getDesertLastSlot(state: CardTabletopState): TabletopBoardSlot | null {
+  return state.slots.reduce<TabletopBoardSlot | null>(
+    (best, slot) => (slot.faceUp && (slot.row ?? 0) > (best?.row ?? 0) ? slot : best),
+    null,
+  );
+}
+
+export function climbDesert(state: CardTabletopState, slotId: string): CardTabletopState {
+  const slot = state.slots.find((entry) => entry.id === slotId);
+  if (!slot || !getDesertChoices(state).includes(slotId)) return state;
+  const previous = getDesertLastSlot(state);
+  const floor = slot.row ?? 1;
+  const top = Math.max(...state.slots.map((entry) => entry.row ?? 0));
+  const label = formatTabletopCardLabel(slot.card);
+  const base: CardTabletopState = {
+    ...state,
+    slots: state.slots.map((entry) => (entry.id === slotId ? { ...entry, faceUp: true } : entry)),
+    actionCount: state.actionCount + 1,
+  };
+  if (slot.card.isHead) {
+    const sips =
+      state.difficulty === 'nico'
+        ? Math.max(1, slot.card.numericValue - (previous?.card.numericValue ?? 0))
+        : state.difficulty === 'india'
+          ? floor * 2
+          : floor;
+    return {
+      ...base,
+      guessOutcome: { kind: 'lose', sips },
+      lastMessage: `${label} : une tête ! Bois ${formatSips(sips)}.`,
+    };
+  }
+  if (floor === top) {
+    return {
+      ...base,
+      guessOutcome: { kind: 'win', sips: null },
+      lastMessage: `${label} : désert traversé ! Au suivant.`,
+    };
+  }
+  return { ...base, lastMessage: `${label} : ça passe ! Choisis une carte de l’étage ${floor + 1}.` };
 }

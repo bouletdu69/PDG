@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
-  STANDARD_SUITS,
-  STANDARD_SUIT_LABELS,
   clearPile,
   clearSecretHandToDiscard,
   createCardTabletopState,
   discardFromSecretHand,
   discardSlotCard,
-  drawHorseCard,
   drawTarotTrump,
   drawToFreeTable,
   drawToPile,
@@ -20,12 +17,9 @@ import {
   getTarotPotTotal,
   playDuelRound,
   redealBoard,
-  resetHorsesRace,
   resetTarotPot,
   reshuffleFullDeck,
-  revealHorseMilestone,
   setCardTabletopDifficulty,
-  stepBackHorse,
   type CardTabletopState,
   type LocalGameFinishSummary,
   type TabletopGameSlug,
@@ -33,13 +27,13 @@ import {
 import { HoldToReveal } from '../../components/HoldToReveal.js';
 import {
   CardsIcon,
-  MinusIcon,
   RefreshIcon,
   TrashIcon,
   TrophyIcon,
 } from '../../components/Icons.js';
 import { AutobusBoard, DealerBoard, PileCallsBoard } from './CardGuessBoards.js';
-import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
+import { DesertBoard, HorsesBoard, ThreePilesBoard } from './CardTableBoards.js';
+import { PlayingCardView } from './PlayingCardView.js';
 import {
   isValidCardTabletopState,
   readTabletopGameState,
@@ -318,6 +312,9 @@ export function TabletopCardsView({
       }
 
       case 'pyramid': {
+        if (slug === 'traversee-du-desert') {
+          return <DesertBoard state={state} update={setState} />;
+        }
         const floors = [4, 3, 2, 1];
         return (
           <div className="flex flex-col gap-2.5">
@@ -360,114 +357,8 @@ export function TabletopCardsView({
         );
       }
 
-      case 'horses': {
-        const horses = state.horses;
-        if (!horses) return null;
-        return (
-          <div className="flex flex-col gap-3">
-            {/* 4 Valet tracks */}
-            <div className="flex flex-col gap-2">
-              {STANDARD_SUITS.map((suit) => {
-                const pos = horses.positions[suit];
-                const isWinner = horses.winnerSuit === suit;
-                const isRed = suit === 'hearts' || suit === 'diamonds';
-                return (
-                  <div
-                    key={suit}
-                    className={`flex items-center gap-2 rounded-[12px] border-2 p-2 ${
-                      isWinner
-                        ? 'border-primary-amber bg-primary-amber/20'
-                        : 'border-ink-outline bg-surface-night/70'
-                    }`}
-                  >
-                    <span
-                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-[8px] border-2 border-ink-outline bg-surface-paper ${
-                        isRed ? 'text-[#A31927]' : 'text-ink-paper'
-                      }`}
-                      aria-label={`Valet de ${STANDARD_SUIT_LABELS[suit]}`}
-                    >
-                      <TabletopSuitGlyph suit={suit} size={16} />
-                    </span>
-                    <div className="grid flex-1 grid-cols-5 gap-1">
-                      {[1, 2, 3, 4, 5].map((step) => (
-                        <div
-                          key={step}
-                          className={`h-5 rounded-[5px] border border-ink-outline ${
-                            pos >= step ? 'bg-primary-amber' : 'bg-surface-slate'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <span className="w-[2.4ch] text-right font-mono text-[12px] font-bold text-ink-light tabular-nums">
-                      {pos}/5
-                    </span>
-                    {state.difficulty === 'nico' ? (
-                      <button
-                        type="button"
-                        aria-label={`Reculer Valet de ${STANDARD_SUIT_LABELS[suit]}`}
-                        disabled={pos <= 0}
-                        onClick={() => setState((prev) => stepBackHorse(prev, suit))}
-                        className="cel-outline-sm cel-press grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[8px] bg-surface-slate-hi text-ink-light disabled:opacity-40"
-                      >
-                        <MinusIcon size={14} />
-                      </button>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* 5 milestone cards */}
-            <div className="flex flex-col gap-1.5">
-              <span className="font-mono text-[12px] font-bold text-ink-light uppercase">
-                Paliers cachés (1 à 5)
-              </span>
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {horses.milestones.map((m) => (
-                  <div key={m.step} className="flex flex-col items-center gap-0.5">
-                    <PlayingCardView
-                      card={m.card}
-                      faceDown={!m.revealed}
-                      size="xs"
-                      ariaLabel={
-                        m.revealed
-                          ? `Palier ${m.step} : ${formatTabletopCardLabel(m.card)}`
-                          : `Révéler le palier ${m.step}`
-                      }
-                      onClick={() => setState((prev) => revealHorseMilestone(prev, m.step))}
-                    />
-                    <span className="font-mono text-[11px] font-bold text-ink-light/85 tabular-nums">
-                      P{m.step}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {horses.lastDrawnCard ? (
-              <div className="flex items-center justify-center gap-3 rounded-[12px] bg-surface-night/55 p-2">
-                <PlayingCardView card={horses.lastDrawnCard} size="sm" />
-                <p className="font-display text-[14px] font-black text-primary-amber">
-                  {formatTabletopCardLabel(horses.lastDrawnCard)}
-                </p>
-              </div>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={() =>
-                setState((prev) =>
-                  horses.winnerSuit ? resetHorsesRace(prev) : drawHorseCard(prev),
-                )
-              }
-              className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
-            >
-              {horses.winnerSuit ? <RefreshIcon size={18} /> : <CardsIcon size={18} />}
-              <span>{horses.winnerSuit ? 'Nouvelle course' : 'Tirer une carte'}</span>
-            </button>
-          </div>
-        );
-      }
+      case 'horses':
+        return <HorsesBoard state={state} update={setState} />;
 
       case 'duel': {
         const duel = state.duel;
@@ -566,50 +457,8 @@ export function TabletopCardsView({
         );
       }
 
-      case 'three_piles': {
-        return (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-3 gap-2">
-              {state.piles.map((pile, index) => {
-                const topCard = pile[pile.length - 1] ?? null;
-                return (
-                  <div
-                    key={`pile-${index}`}
-                    className="flex flex-col items-center gap-1.5 rounded-[12px] bg-surface-night/45 p-2"
-                  >
-                    <span className="font-mono text-[11px] font-bold text-primary-amber uppercase tabular-nums">
-                      Pile {index + 1} ({pile.length})
-                    </span>
-                    <PlayingCardView
-                      card={topCard}
-                      size="sm"
-                      ariaLabel={`Piocher sur la pile ${index + 1}`}
-                      onClick={() => setState((prev) => drawToPile(prev, index))}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setState((prev) => drawToPile(prev, index))}
-                      className="cel-outline-sm cel-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-[10px] bg-primary-amber px-2 font-display text-[12px] font-black text-ink-on-amber uppercase"
-                    >
-                      Piocher
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setState((prev) => clearPile(prev, index))}
-                      className="cel-outline-sm cel-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-[10px] bg-surface-slate-hi px-2 font-display text-[11px] font-extrabold text-ink-light uppercase"
-                    >
-                      Vider
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="text-center font-mono text-[12px] font-bold text-ink-light tabular-nums">
-              Série en cours : {state.streak}
-            </p>
-          </div>
-        );
-      }
+      case 'three_piles':
+        return <ThreePilesBoard state={state} update={setState} />;
 
       case 'secret_draw':
         return <DealerBoard state={state} update={setState} />;
