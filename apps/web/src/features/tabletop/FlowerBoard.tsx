@@ -1,19 +1,19 @@
 import {
-  FLOWER_MAX_PLAYERS,
-  FLOWER_MIN_PLAYERS,
+  CARD_MAX_PLAYERS,
   answerFlower,
   formatTabletopCardLabel,
   getFlowerAnswers,
   getFlowerStage,
-  getFlowerTurn,
+  getCardPlayers,
+  hasCardScores,
   nextFlowerPlayer,
-  setFlowerPlayerCount,
-  type CardTabletopState,
+  setCardPlayerCount,
   type FlowerAnswer,
 } from '@cdi/shared/games';
 import { CardsIcon } from '../../components/Icons.js';
 import { PlayerCountStepper } from '../local-games/PlayerCountStepper.js';
 import { personalizeMessage, usePlayerLabel, usePlayerNames } from '../players/playerNames.js';
+import { CardScores } from './CardPlayers.js';
 import { AUTOBUS_LABELS, PAPER, autobusTone, choiceClass } from './CardGuessBoards.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
 import { PRIMARY_BTN, type BoardProps } from './boardStyles.js';
@@ -52,33 +52,6 @@ function getChoice(answer: FlowerAnswer): { label: string; tone: string } {
   }
 }
 
-export function FlowerScores({ state }: { state: CardTabletopState }) {
-  const playerLabel = usePlayerLabel();
-  const { turn, scores } = getFlowerTurn(state);
-  return (
-    <ul
-      aria-label="Gorgées de la partie"
-      className="m-0 flex w-full list-none flex-col gap-1 rounded-[12px] bg-surface-night/60 p-2 text-left"
-    >
-      {scores.map((score, index) => (
-        <li
-          key={index}
-          className={`flex items-center justify-between gap-2 rounded-[8px] px-2 py-1 ${
-            index === turn && state.phase === 'playing' ? 'bg-surface-slate-hi' : ''
-          }`}
-        >
-          <span className="truncate font-display text-[14px] font-extrabold text-ink-light">
-            {playerLabel(index)}
-          </span>
-          <span className="shrink-0 font-mono text-[12px] font-bold text-primary-amber tabular-nums">
-            {score.drunk} bues · {score.given} données
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function pointAt(angle: number, radius: number) {
   const rad = (angle * Math.PI) / 180;
   return { x: CENTER.x + Math.sin(rad) * radius, y: CENTER.y - Math.cos(rad) * radius };
@@ -97,9 +70,9 @@ export function FlowerBoard({ state, update }: BoardProps) {
   const stage = getFlowerStage(state);
   const nextIndex = stage ?? -1;
   const answers = getFlowerAnswers(state);
-  const { turn, scores } = getFlowerTurn(state);
+  const { turn, scores } = getCardPlayers(state);
   // Une fois les scores ouverts, on ajoute des joueurs mais on n'efface plus personne.
-  const hasScores = scores.some((score) => score.drunk + score.given > 0);
+  const hasScores = hasCardScores(state);
   const hasStarted = state.slots.some((slot) => slot.faceUp);
   const petals = state.slots.slice(0, 6);
 
@@ -250,12 +223,12 @@ export function FlowerBoard({ state, update }: BoardProps) {
       {hasStarted ? null : (
         <PlayerCountStepper
           value={scores.length}
-          min={hasScores ? scores.length : FLOWER_MIN_PLAYERS}
-          max={FLOWER_MAX_PLAYERS}
-          onChange={(count) => update((prev) => setFlowerPlayerCount(prev, count))}
+          min={hasScores ? scores.length : 2}
+          max={CARD_MAX_PLAYERS}
+          onChange={(count) => update((prev) => setCardPlayerCount(prev, count))}
         />
       )}
-      <FlowerScores state={state} />
+      <CardScores state={state} />
     </div>
   );
 }

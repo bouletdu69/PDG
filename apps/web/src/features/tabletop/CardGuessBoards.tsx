@@ -3,6 +3,7 @@ import {
   PILE_CALL_LIMIT,
   STANDARD_SUIT_LABELS,
   answerAutobus,
+  canSetDealerAce,
   clearPile,
   drawSecretDealerCard,
   formatTabletopCardLabel,
@@ -15,6 +16,7 @@ import {
   passPileTurn,
   playPileCalls,
   redealBoard,
+  setDealerAce,
   STANDARD52_RANK_ORDER,
   type AutobusAnswer,
   type CardTabletopState,
@@ -22,7 +24,9 @@ import {
 } from '@cdi/shared/games';
 import { CardsIcon, CheckIcon, RefreshIcon } from '../../components/Icons.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
+import { useNextPlayerLabel } from './CardPlayers.js';
 import { PRIMARY_BTN, SECONDARY_BTN, type BoardProps } from './boardStyles.js';
+import { useTapGuard } from './useTapGuard.js';
 
 export const RED = 'bg-diff-nico text-white';
 export const BLACK = 'bg-ink-outline text-white';
@@ -42,6 +46,8 @@ const PILE_CALLS: ReadonlyArray<{ call: PileCall; label: string; tone: string }>
 const PILE_CALL_LABELS = new Map(PILE_CALLS.map((entry) => [entry.call, entry.label]));
 
 export function PileCallsBoard({ state, update }: BoardProps) {
+  const guard = useTapGuard(state.actionCount);
+  const nextPlayer = useNextPlayerLabel(state);
   const [calls, setCalls] = useState<readonly PileCall[]>([]);
   const [shown, setShown] = useState(1);
   const pile = state.piles[0] ?? [];
@@ -75,10 +81,12 @@ export function PileCallsBoard({ state, update }: BoardProps) {
       {isOver ? (
         <button
           type="button"
-          onClick={() => {
-            setShown(1);
-            update((prev) => clearPile(prev, 0));
-          }}
+          onClick={() =>
+            guard(() => {
+              setShown(1);
+              update((prev) => clearPile(prev, 0));
+            })
+          }
           className={PRIMARY_BTN}
         >
           <RefreshIcon size={18} />
@@ -118,7 +126,7 @@ export function PileCallsBoard({ state, update }: BoardProps) {
           <button
             type="button"
             disabled={calls.length === 0 || calls.length > callLimit}
-            onClick={validate}
+            onClick={() => guard(validate)}
             className={PRIMARY_BTN}
           >
             <CheckIcon size={18} />
@@ -127,14 +135,16 @@ export function PileCallsBoard({ state, update }: BoardProps) {
           <button
             type="button"
             disabled={state.streak < goal}
-            onClick={() => {
-              setCalls([]);
-              setShown(1);
-              update(passPileTurn);
-            }}
+            onClick={() =>
+              guard(() => {
+                setCalls([]);
+                setShown(1);
+                update(passPileTurn);
+              })
+            }
             className={SECONDARY_BTN}
           >
-            Passer mon tour
+            Passer à {nextPlayer}
           </button>
           {remaining === 0 ? (
             <button
@@ -176,6 +186,8 @@ export function autobusTone(answer: AutobusAnswer): string {
 }
 
 export function AutobusBoard({ state, update }: BoardProps) {
+  const guard = useTapGuard(state.actionCount);
+  const nextPlayer = useNextPlayerLabel(state);
   const stage = getAutobusStage(state);
   return (
     <div className="flex flex-col gap-3">
@@ -204,9 +216,11 @@ export function AutobusBoard({ state, update }: BoardProps) {
         ))}
       </div>
       {stage === null ? (
-        <button type="button" onClick={() => update((prev) => redealBoard(prev))} className={PRIMARY_BTN}>
+        <button type="button" onClick={() => guard(() => update((prev) => redealBoard(prev)))} className={PRIMARY_BTN}>
           <RefreshIcon size={18} />
-          <span>{state.guessOutcome?.kind === 'win' ? 'Joueur suivant' : 'Retour au palier 1'}</span>
+          <span>
+            {state.guessOutcome?.kind === 'win' ? `Au tour de ${nextPlayer}` : 'Retour au palier 1'}
+          </span>
         </button>
       ) : (
         <div className="grid grid-cols-2 gap-2">
@@ -214,7 +228,7 @@ export function AutobusBoard({ state, update }: BoardProps) {
             <button
               key={answer}
               type="button"
-              onClick={() => update((prev) => answerAutobus(prev, answer))}
+              onClick={() => guard(() => update((prev) => answerAutobus(prev, answer)))}
               className={choiceClass(autobusTone(answer))}
             >
               {answer === 'hearts' ||
@@ -233,6 +247,9 @@ export function AutobusBoard({ state, update }: BoardProps) {
 }
 
 export function DealerBoard({ state, update }: BoardProps) {
+  const guard = useTapGuard(state.actionCount);
+  const nextPlayer = useNextPlayerLabel(state);
+  const ace = state.dealerAce ?? 'high';
   const secret = state.secretCard;
   const isOver = Boolean(secret?.revealed) || !secret?.card;
   const choices = new Set(getDealerChoices(state));
@@ -245,15 +262,38 @@ export function DealerBoard({ state, update }: BoardProps) {
       {isOver ? (
         <button
           type="button"
-          onClick={() => update((prev) => drawSecretDealerCard(prev))}
+          onClick={() => guard(() => update((prev) => drawSecretDealerCard(prev)))}
           className={PRIMARY_BTN}
         >
           <CardsIcon size={18} />
-          <span>Joueur suivant</span>
+          <span>Au tour de {nextPlayer}</span>
         </button>
       ) : (
         <p className="text-center font-display text-[15px] font-black text-primary-amber uppercase">
           Essai {state.dealerHint ? 2 : 1} sur 2
+        </p>
+      )}
+      {canSetDealerAce(state) ? (
+        <div role="group" aria-label="Valeur de l’As" className="grid grid-cols-2 gap-2">
+          {(['high', 'low'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={ace === value}
+              onClick={() => update((prev) => setDealerAce(prev, value))}
+              className={`cel-outline-sm cel-press min-h-[48px] cursor-pointer rounded-[12px] px-2 font-display text-[14px] font-extrabold ${
+                ace === value
+                  ? 'bg-primary-amber text-ink-on-amber'
+                  : 'bg-surface-slate-hi text-ink-light'
+              }`}
+            >
+              {value === 'high' ? 'As fort (14)' : 'As faible (1)'}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-center font-mono text-[12px] font-bold text-ink-light">
+          As {ace === 'high' ? 'fort (14)' : 'faible (1)'}
         </p>
       )}
       <p className="font-mono text-[12px] font-bold text-ink-light uppercase">
@@ -266,7 +306,7 @@ export function DealerBoard({ state, update }: BoardProps) {
             type="button"
             disabled={!choices.has(rank)}
             aria-label={`Annoncer ${rank}, ${counts[rank] ?? 0} restantes`}
-            onClick={() => update((prev) => guessDealerCard(prev, rank))}
+            onClick={() => guard(() => update((prev) => guessDealerCard(prev, rank)))}
             className="cel-outline-sm cel-press flex min-h-[52px] cursor-pointer flex-col items-center justify-center rounded-[10px] bg-surface-paper font-display text-[17px] font-black text-ink-paper disabled:cursor-not-allowed disabled:opacity-40"
           >
             <span>{rank}</span>

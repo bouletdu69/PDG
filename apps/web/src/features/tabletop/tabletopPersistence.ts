@@ -2,8 +2,9 @@ import type { DifficultyLevel } from '@cdi/shared/catalog';
 import {
   DICE_TABLE_MAX_PLAYERS,
   DICE_TABLE_MIN_PLAYERS,
-  FLOWER_MAX_PLAYERS,
-  FLOWER_MIN_PLAYERS,
+  CARD_MAX_PLAYERS,
+  CARD_MIN_PLAYERS,
+  hasCardPlayers,
   HORSE_MAX_BET,
   HORSE_MAX_PLAYERS,
   HORSE_MIN_PLAYERS,
@@ -268,21 +269,27 @@ export function isValidCardTabletopState(
       }
     }
   }
-  // Une fleur d'avant l'arbitrage n'a pas de joueurs : on repart sur une partie neuve.
-  if (value.layout === 'flower' && value.flower == null) return false;
-  if (value.flower != null) {
+  // Une partie d'avant le suivi des joueurs n'en a pas : on repart sur une partie neuve.
+  if (hasCardPlayers(slug) && value.players == null) return false;
+  if (value.dealerAce !== undefined && value.dealerAce !== 'high' && value.dealerAce !== 'low') {
+    return false;
+  }
+  if (value.players != null) {
     if (
-      !isPlainRecord(value.flower) ||
-      !Array.isArray(value.flower.scores) ||
-      value.flower.scores.length < FLOWER_MIN_PLAYERS ||
-      value.flower.scores.length > FLOWER_MAX_PLAYERS ||
-      typeof value.flower.turn !== 'number' ||
-      !Number.isInteger(value.flower.turn) ||
-      value.flower.turn < 0 ||
-      value.flower.turn >= value.flower.scores.length ||
-      !value.flower.scores.every(
+      !isPlainRecord(value.players) ||
+      !Array.isArray(value.players.scores) ||
+      value.players.scores.length < CARD_MIN_PLAYERS ||
+      value.players.scores.length > CARD_MAX_PLAYERS ||
+      typeof value.players.turn !== 'number' ||
+      !Number.isInteger(value.players.turn) ||
+      value.players.turn < 0 ||
+      value.players.turn >= value.players.scores.length ||
+      !value.players.scores.every(
         (score) =>
-          isPlainRecord(score) && Number.isFinite(score.drunk) && Number.isFinite(score.given),
+          isPlainRecord(score) &&
+          Number.isFinite(score.drunk) &&
+          Number.isFinite(score.given) &&
+          (score.culSecs === undefined || Number.isFinite(score.culSecs)),
       )
     ) {
       return false;

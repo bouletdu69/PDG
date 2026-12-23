@@ -89,7 +89,7 @@ describe('Plus ou moins version cartes', () => {
 
   it('drinks and replaces only the failed pile', () => {
     const state = playThreePilesCall(three('india', [c('2'), c('10')]), 0, 'higher');
-    expect(state.lastMessage).toContain('Bois 2 gorgées');
+    expect(state.lastMessage).toContain('Joueur 1 boit 2 gorgées');
     expect(state.piles.map((pile) => pile.length)).toEqual([1, 1, 1]);
     expect(state.piles[0]?.[0]?.rank).toBe('10');
     expect(state.piles[1]?.[0]?.rank).toBe('8');
@@ -99,7 +99,7 @@ describe('Plus ou moins version cartes', () => {
     const tie = (level: DifficultyLevel) =>
       playThreePilesCall(three(level, [c('5', 'hearts'), c('10')]), 0, 'higher').lastMessage;
     expect(tie('india')).toContain('cul sec');
-    expect(tie('souka')).toContain('Bois 2 gorgées');
+    expect(tie('souka')).toContain('Joueur 1 boit 2 gorgées');
   });
 });
 

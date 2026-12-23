@@ -618,15 +618,16 @@ export interface HorseBetsState {
   readonly locked: boolean;
 }
 
-export interface FlowerScore {
+export interface CardPlayerScore {
   readonly drunk: number;
   readonly given: number;
+  readonly culSecs?: number;
 }
 
-/** Tour de La fleure : chaque joueur répond aux 7 cartes, puis passe la main. */
-export interface FlowerTurnState {
+/** Tour et gorgées de chacun dans les jeux de cartes arbitrés par joueur. */
+export interface CardPlayersState {
   readonly turn: number;
-  readonly scores: readonly FlowerScore[];
+  readonly scores: readonly CardPlayerScore[];
 }
 
 export interface CardTabletopState {
@@ -651,7 +652,9 @@ export interface CardTabletopState {
   readonly dealerHint?: DealerHint | null;
   readonly duelSeries?: DuelSeries | null;
   readonly horseBets?: HorseBetsState | null;
-  readonly flower?: FlowerTurnState | null;
+  readonly players?: CardPlayersState | null;
+  /** Le dealeur : As fort (14) ou faible (1), choisi pour toute la partie. */
+  readonly dealerAce?: 'high' | 'low';
 }
 
 const FLOWER_LABELS: readonly string[] = [
@@ -895,6 +898,95 @@ function buildInitialLayout(
   };
 }
 
+/* ---------- Joueurs, tours et gorgées des jeux de cartes ---------- */
+
+export const CARD_MIN_PLAYERS = 1;
+export const CARD_MAX_PLAYERS = 12;
+
+const CARD_PLAYER_SLUGS = new Set<TabletopGameSlug>([
+  'la-fleure',
+  'plu-ou-moin',
+  'le-dealeur',
+  'l-autobus',
+  'traversee-du-desert',
+  'plus-ou-moins-version-cartes',
+]);
+const EMPTY_CARD_SCORE: CardPlayerScore = { drunk: 0, given: 0 };
+const DEFAULT_CARD_PLAYERS: CardPlayersState = {
+  turn: 0,
+  scores: [EMPTY_CARD_SCORE, EMPTY_CARD_SCORE],
+};
+
+/** Jeux où l'appli suit les tours et compte les gorgées de chacun. */
+export function hasCardPlayers(slug: TabletopGameSlug): boolean {
+  return CARD_PLAYER_SLUGS.has(slug);
+}
+
+export function getCardPlayers(state: CardTabletopState): CardPlayersState {
+  return state.players ?? DEFAULT_CARD_PLAYERS;
+}
+
+export function hasCardScores(state: CardTabletopState): boolean {
+  return getCardPlayers(state).scores.some(
+    (score) => score.drunk + score.given + (score.culSecs ?? 0) > 0,
+  );
+}
+
+/** Les scores des joueurs restants sont gardés : on peut arriver en cours de partie. */
+export function setCardPlayerCount(state: CardTabletopState, count: number): CardTabletopState {
+  if (!hasCardPlayers(state.slug) || count < CARD_MIN_PLAYERS || count > CARD_MAX_PLAYERS) {
+    return state;
+  }
+  const current = getCardPlayers(state);
+  return {
+    ...state,
+    players: {
+      turn: current.turn < count ? current.turn : 0,
+      scores: Array.from({ length: count }, (_, i) => current.scores[i] ?? EMPTY_CARD_SCORE),
+    },
+  };
+}
+
+function getCurrentCardPlayer(state: CardTabletopState): string {
+  return `Joueur ${getCardPlayers(state).turn + 1}`;
+}
+
+function scoreCardTurn(
+  state: CardTabletopState,
+  gain: Partial<CardPlayerScore>,
+): Pick<CardTabletopState, 'players'> {
+  const { turn, scores } = getCardPlayers(state);
+  return {
+    players: {
+      turn,
+      scores: scores.map((score, index) =>
+        index === turn
+          ? {
+              drunk: score.drunk + (gain.drunk ?? 0),
+              given: score.given + (gain.given ?? 0),
+              culSecs: (score.culSecs ?? 0) + (gain.culSecs ?? 0),
+            }
+          : score,
+      ),
+    },
+  };
+}
+
+function advanceCardTurn(state: CardTabletopState): CardPlayersState {
+  const { turn, scores } = getCardPlayers(state);
+  return { turn: (turn + 1) % scores.length, scores };
+}
+
+/** Nouvelle donne : la main passe si le tour est fini (à l'autobus, seulement après un 4 sur 4). */
+function passFinishedTurn(state: CardTabletopState): Pick<CardTabletopState, 'players'> {
+  const kind = state.guessOutcome?.kind;
+  const isOver =
+    state.layout === 'autobus'
+      ? kind === 'win'
+      : (state.layout === 'secret_draw' || state.slug === 'traversee-du-desert') && Boolean(kind);
+  return isOver ? { players: advanceCardTurn(state) } : {};
+}
+
 export function createCardTabletopState(
   slug: TabletopGameSlug,
   difficulty: DifficultyLevel = 'india',
@@ -914,7 +1006,7 @@ export function createCardTabletopState(
     ...initial,
     streak: 0,
     actionCount: 0,
-    ...(preset.layout === 'flower' ? { flower: DEFAULT_FLOWER_TURN } : {}),
+    ...(hasCardPlayers(slug) ? { players: DEFAULT_CARD_PLAYERS } : {}),
   };
 }
 
@@ -964,6 +1056,7 @@ export function redealBoard(
   return {
     ...state,
     ...next,
+    ...passFinishedTurn(state),
     guessOutcome: null,
     dealerHint: null,
     duelSeries: null,
@@ -1130,6 +1223,7 @@ export function drawSecretDealerCard(
     ...state,
     drawPile: res.drawPile,
     discardPile: res.discardPile,
+    ...passFinishedTurn(state),
     secretCard: { card, revealed: false },
     guessOutcome: null,
     dealerHint: null,
@@ -1548,6 +1642,7 @@ export function reshuffleFullDeck(
   return {
     ...state,
     ...next,
+    ...passFinishedTurn(state),
     guessOutcome: null,
     dealerHint: null,
     duelSeries: null,
@@ -1633,6 +1728,7 @@ export function playThreePilesCall(
     };
   }
 
+  const player = getCurrentCardPlayer(state);
   const refill = drawWithReshuffle(res.drawPile, [...nextPile, ...res.discardPile], 1, rng);
   const isTie = card.numericValue === top.numericValue && state.difficulty !== 'souka';
   return {
@@ -1640,11 +1736,12 @@ export function playThreePilesCall(
     drawPile: refill.drawPile,
     discardPile: refill.discardPile,
     piles: replacePile(refill.drawn),
+    ...scoreCardTurn(state, isTie ? { culSecs: 1 } : { drunk: nextPile.length }),
     streak: 0,
     actionCount: state.actionCount + 1,
     lastMessage: isTie
-      ? `${label} : même valeur, cul sec ! La pile saute.`
-      : `${label} : raté ! Bois ${formatSips(nextPile.length)}, la pile saute.`,
+      ? `${label} : même valeur, cul sec pour ${player} ! La pile saute.`
+      : `${label} : raté ! ${player} boit ${formatSips(nextPile.length)}, la pile saute.`,
   };
 }
 
@@ -1713,17 +1810,19 @@ export function playPileCalls(
   if (tied) {
     return {
       ...base,
+      ...scoreCardTurn(state, { culSecs: 1 }),
       streak: 0,
       guessOutcome: { kind: 'cul_sec', sips: null },
-      lastMessage: 'Égalité : cul sec, et on repart de zéro !',
+      lastMessage: `Égalité : cul sec pour ${getCurrentCardPlayer(state)}, qui repart de zéro !`,
     };
   }
   if (failed) {
     return {
       ...base,
+      ...scoreCardTurn(state, { drunk: nextPile.length }),
       streak: 0,
       guessOutcome: { kind: 'lose', sips: nextPile.length },
-      lastMessage: `Raté ! Bois ${formatSips(nextPile.length)}, puis rejoue.`,
+      lastMessage: `Raté ! ${getCurrentCardPlayer(state)} boit ${formatSips(nextPile.length)}, puis rejoue.`,
     };
   }
   const streak = state.streak + calls.length;
@@ -1749,12 +1848,11 @@ export function passPileTurn(state: CardTabletopState): CardTabletopState {
   }
   return {
     ...state,
+    players: advanceCardTurn(state),
     streak: 0,
     actionCount: state.actionCount + 1,
     lastMessage:
-      state.layout === 'three_piles'
-        ? 'Tour passé : au joueur suivant, les piles restent.'
-        : 'Tour passé : au joueur suivant, la pile reste.',
+      state.layout === 'three_piles' ? 'Tour passé, les piles restent.' : 'Tour passé, la pile reste.',
   };
 }
 
@@ -1825,12 +1923,14 @@ export function answerAutobus(state: CardTabletopState, answer: AutobusAnswer): 
   );
   const base: CardTabletopState = { ...state, slots, actionCount: state.actionCount + 1 };
   const label = formatTabletopCardLabel(card);
+  const player = getCurrentCardPlayer(state);
 
   if (tie && state.difficulty !== 'souka') {
     return {
       ...base,
+      ...scoreCardTurn(state, { culSecs: 1 }),
       guessOutcome: { kind: 'cul_sec', sips: null },
-      lastMessage: `${label} : égalité, cul sec ! Retour au palier 1.`,
+      lastMessage: `${label} : égalité, cul sec pour ${player} ! Retour au palier 1.`,
     };
   }
   if (!correct) {
@@ -1842,24 +1942,22 @@ export function answerAutobus(state: CardTabletopState, answer: AutobusAnswer): 
         : (stage + 1) * 2;
     return {
       ...base,
+      ...scoreCardTurn(state, { drunk: sips }),
       guessOutcome: { kind: 'lose', sips },
-      lastMessage: `${label} : raté ! Bois ${formatSips(sips)}. Retour au palier 1.`,
+      lastMessage: `${label} : raté ! ${player} boit ${formatSips(sips)}. Retour au palier 1.`,
     };
   }
   if (stage === state.slots.length - 1) {
     return {
       ...base,
       guessOutcome: { kind: 'win', sips: null },
-      lastMessage: `${label} : 4 sur 4, tu descends du bus ! Au suivant.`,
+      lastMessage: `${label} : 4 sur 4, ${player} descend du bus !`,
     };
   }
   return { ...base, lastMessage: `${label} : bien vu ! ${AUTOBUS_QUESTIONS[stage + 1] ?? ''}` };
 }
 
 export type FlowerAnswer = AutobusAnswer | 'even' | 'odd' | 'present' | 'absent';
-
-export const FLOWER_MIN_PLAYERS = 2;
-export const FLOWER_MAX_PLAYERS = 12;
 
 const FLOWER_ANSWERS: readonly (readonly FlowerAnswer[])[] = [
   ['even', 'odd'],
@@ -1872,15 +1970,6 @@ const FLOWER_ANSWERS: readonly (readonly FlowerAnswer[])[] = [
 ];
 
 const FLOWER_SOUKA_SIPS: readonly number[] = [1, 2, 3, 4, 6, 8, 10];
-const EMPTY_FLOWER_SCORE: FlowerScore = { drunk: 0, given: 0 };
-const DEFAULT_FLOWER_TURN: FlowerTurnState = {
-  turn: 0,
-  scores: [EMPTY_FLOWER_SCORE, EMPTY_FLOWER_SCORE],
-};
-
-export function getFlowerTurn(state: CardTabletopState): FlowerTurnState {
-  return state.flower ?? DEFAULT_FLOWER_TURN;
-}
 
 /** Carte à annoncer (0 à 6), ou `null` si la fleur est terminée. */
 export function getFlowerStage(state: CardTabletopState): number | null {
@@ -1892,21 +1981,6 @@ export function getFlowerStage(state: CardTabletopState): number | null {
 export function getFlowerAnswers(state: CardTabletopState): readonly FlowerAnswer[] {
   const stage = getFlowerStage(state);
   return stage === null ? [] : (FLOWER_ANSWERS[stage] ?? []);
-}
-
-/** Les scores des joueurs restants sont gardés : on peut arriver ou partir entre deux fleurs. */
-export function setFlowerPlayerCount(state: CardTabletopState, count: number): CardTabletopState {
-  if (state.layout !== 'flower' || count < FLOWER_MIN_PLAYERS || count > FLOWER_MAX_PLAYERS) {
-    return state;
-  }
-  const current = getFlowerTurn(state);
-  return {
-    ...state,
-    flower: {
-      turn: current.turn < count ? current.turn : 0,
-      scores: Array.from({ length: count }, (_, i) => current.scores[i] ?? EMPTY_FLOWER_SCORE),
-    },
-  };
 }
 
 function isFlowerAnswerCorrect(
@@ -1962,8 +2036,7 @@ export function answerFlower(state: CardTabletopState, answer: FlowerAnswer): Ca
   if (!card) return state;
   const correct = isFlowerAnswerCorrect(cards, stage, answer);
   const sips = getFlowerSips(state.difficulty, cards, stage);
-  const { turn, scores } = getFlowerTurn(state);
-  const player = `Joueur ${turn + 1}`;
+  const player = getCurrentCardPlayer(state);
   const verdict =
     sips === 0
       ? `${correct ? 'bien vu' : 'raté'}, mais 0 gorgée en jeu.`
@@ -1973,16 +2046,7 @@ export function answerFlower(state: CardTabletopState, answer: FlowerAnswer): Ca
   return {
     ...state,
     slots: state.slots.map((slot, index) => (index === stage ? { ...slot, faceUp: true } : slot)),
-    flower: {
-      turn,
-      scores: scores.map((score, index) =>
-        index !== turn
-          ? score
-          : correct
-            ? { ...score, given: score.given + sips }
-            : { ...score, drunk: score.drunk + sips },
-      ),
-    },
+    ...scoreCardTurn(state, correct ? { given: sips } : { drunk: sips }),
     guessOutcome: { kind: correct ? 'win' : 'lose', sips },
     actionCount: state.actionCount + 1,
     lastMessage: `${formatTabletopCardLabel(card)} : ${verdict}`,
@@ -1997,16 +2061,32 @@ export function nextFlowerPlayer(
   if (state.phase === 'finished' || state.layout !== 'flower' || getFlowerStage(state) !== null) {
     return state;
   }
-  const { turn, scores } = getFlowerTurn(state);
   return {
     ...redealBoard(state, rng),
-    flower: { turn: (turn + 1) % scores.length, scores },
+    players: advanceCardTurn(state),
     lastMessage: null,
   };
 }
 
-function getStandardRankValue(rank: string): number | null {
+function getDealerRankValue(state: CardTabletopState, rank: string): number | null {
+  if (rank === 'A' && state.dealerAce === 'low') return 1;
   return STANDARD52_RANKS.find((entry) => entry.rank === rank)?.numericValue ?? null;
+}
+
+/** Le choix vaut pour toute la partie : il se ferme dès la première annonce. */
+export function canSetDealerAce(state: CardTabletopState): boolean {
+  return (
+    state.phase === 'playing' &&
+    state.layout === 'secret_draw' &&
+    !state.dealerHint &&
+    !state.guessOutcome &&
+    getCardPlayers(state).turn === 0 &&
+    !hasCardScores(state)
+  );
+}
+
+export function setDealerAce(state: CardTabletopState, ace: 'high' | 'low'): CardTabletopState {
+  return canSetDealerAce(state) ? { ...state, dealerAce: ace } : state;
 }
 
 /** Valeurs encore possibles : présentes dans le paquet et compatibles avec l'indice. */
@@ -2014,19 +2094,18 @@ export function getDealerChoices(state: CardTabletopState): readonly string[] {
   if (state.guessOutcome || !state.secretCard?.card || state.secretCard.revealed) return [];
   const counts = getRemainingRankCounts(state);
   const hint = state.dealerHint ?? null;
-  const hintValue = hint ? getStandardRankValue(hint.rank) : null;
+  const hintValue = hint ? getDealerRankValue(state, hint.rank) : null;
   return STANDARD52_RANKS.filter((entry) => {
     if ((counts[entry.rank] ?? 0) === 0) return false;
     if (!hint || hintValue === null) return true;
-    return hint.direction === 'plus'
-      ? entry.numericValue > hintValue
-      : entry.numericValue < hintValue;
+    const value = getDealerRankValue(state, entry.rank) ?? entry.numericValue;
+    return hint.direction === 'plus' ? value > hintValue : value < hintValue;
   }).map((entry) => entry.rank);
 }
 
 export function guessDealerCard(state: CardTabletopState, rank: string): CardTabletopState {
   const card = state.secretCard?.card;
-  const guessed = getStandardRankValue(rank);
+  const guessed = getDealerRankValue(state, rank);
   if (
     state.phase === 'finished' ||
     !card ||
@@ -2036,10 +2115,12 @@ export function guessDealerCard(state: CardTabletopState, rank: string): CardTab
     return state;
   }
   const isSecondTry = Boolean(state.dealerHint);
+  const cardValue = getDealerRankValue(state, card.rank) ?? card.numericValue;
+  const player = getCurrentCardPlayer(state);
   const base: CardTabletopState = { ...state, actionCount: state.actionCount + 1 };
 
   if (card.rank !== rank && !isSecondTry) {
-    const direction = card.numericValue > guessed ? 'plus' : 'moins';
+    const direction = cardValue > guessed ? 'plus' : 'moins';
     return {
       ...base,
       dealerHint: { rank, direction },
@@ -2050,29 +2131,31 @@ export function guessDealerCard(state: CardTabletopState, rank: string): CardTab
   const revealed = { card, revealed: true };
   const label = formatTabletopCardLabel(card);
   if (card.rank !== rank) {
-    const sips = Math.abs(card.numericValue - guessed);
+    const sips = Math.abs(cardValue - guessed);
     return {
       ...base,
+      ...scoreCardTurn(state, { drunk: sips }),
       secretCard: revealed,
       guessOutcome: { kind: 'lose', sips },
-      lastMessage: `${label} : raté ! Bois ${formatSips(sips)}.`,
+      lastMessage: `${label} : raté ! ${player} boit ${formatSips(sips)}.`,
     };
   }
 
   const closesRank =
     state.difficulty !== 'souka' && !state.drawPile.some((entry) => entry.rank === card.rank);
   const sips = closesRank
-    ? card.numericValue * 2
+    ? cardValue * 2
     : state.difficulty === 'nico'
-      ? card.numericValue
+      ? cardValue
       : isSecondTry
         ? 5
         : 10;
   return {
     ...base,
+    ...scoreCardTurn(state, { given: sips }),
     secretCard: revealed,
     guessOutcome: { kind: 'win', sips },
-    lastMessage: `${label} : trouvé ! Distribue ${formatSips(sips)}${closesRank ? ' (fermeture ×2)' : ''}.`,
+    lastMessage: `${label} : trouvé ! ${player} distribue ${formatSips(sips)}${closesRank ? ' (fermeture ×2)' : ''}.`,
   };
 }
 
@@ -2119,15 +2202,16 @@ export function climbDesert(state: CardTabletopState, slotId: string): CardTable
           : floor;
     return {
       ...base,
+      ...scoreCardTurn(state, { drunk: sips }),
       guessOutcome: { kind: 'lose', sips },
-      lastMessage: `${label} : une tête ! Bois ${formatSips(sips)}.`,
+      lastMessage: `${label} : une tête ! ${getCurrentCardPlayer(state)} boit ${formatSips(sips)}.`,
     };
   }
   if (floor === top) {
     return {
       ...base,
       guessOutcome: { kind: 'win', sips: null },
-      lastMessage: `${label} : désert traversé ! Au suivant.`,
+      lastMessage: `${label} : ${getCurrentCardPlayer(state)} a traversé le désert !`,
     };
   }
   return { ...base, lastMessage: `${label} : ça passe ! Choisis une carte de l’étage ${floor + 1}.` };

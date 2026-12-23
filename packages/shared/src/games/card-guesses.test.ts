@@ -9,7 +9,7 @@ import {
   getAutobusAnswers,
   getDealerChoices,
   getFlowerAnswers,
-  getFlowerTurn,
+  getCardPlayers,
   guessDealerCard,
   nextFlowerPlayer,
   passPileTurn,
@@ -17,7 +17,11 @@ import {
   playPileCalls,
   redealBoard,
   setCardTabletopDifficulty,
-  setFlowerPlayerCount,
+  setCardPlayerCount,
+  setDealerAce,
+  climbDesert,
+  playThreePilesCall,
+  reshuffleFullDeck,
   type CardTabletopState,
   type FlowerAnswer,
   type TabletopCard,
@@ -139,7 +143,7 @@ describe('La fleure : 7 annonces arbitrées', () => {
   const WRONG: FlowerAnswer[] = ['odd', 'red', 'higher', 'absent', 'outside', 'hearts', 'absent'];
 
   function flower(difficulty: DifficultyLevel, cards = CARDS): CardTabletopState {
-    const base = setFlowerPlayerCount(createCardTabletopState('la-fleure', difficulty), 3);
+    const base = setCardPlayerCount(createCardTabletopState('la-fleure', difficulty), 3);
     return { ...base, slots: base.slots.map((slot, i) => ({ ...slot, card: cards[i]! })) };
   }
   const play = (state: CardTabletopState, answers: FlowerAnswer[]) =>
@@ -150,8 +154,8 @@ describe('La fleure : 7 annonces arbitrées', () => {
     ['india', 4 + 5 + 3 + 5 + 3 + 5 + 4],
     ['nico', 4 + 9 + 6 + 11 + 8 + 13 + 9],
   ] as const)('counts given or drunk sips over the 7 cards in %s', (level, total) => {
-    expect(getFlowerTurn(play(flower(level), RIGHT)).scores[0]).toEqual({ drunk: 0, given: total });
-    expect(getFlowerTurn(play(flower(level), WRONG)).scores[0]).toEqual({ drunk: total, given: 0 });
+    expect(getCardPlayers(play(flower(level), RIGHT)).scores[0]).toMatchObject({ drunk: 0, given: total });
+    expect(getCardPlayers(play(flower(level), WRONG)).scores[0]).toMatchObject({ drunk: total, given: 0 });
   });
 
   it('names who drinks or gives, and treats a tie as a miss', () => {
@@ -171,11 +175,11 @@ describe('La fleure : 7 annonces arbitrées', () => {
     let state = play(middle, ['present']);
     expect(getFlowerAnswers(state)).toEqual([]);
     state = nextFlowerPlayer(state);
-    expect(getFlowerTurn(state).turn).toBe(1);
-    expect(getFlowerTurn(state).scores[0]?.given).toBe(34);
+    expect(getCardPlayers(state).turn).toBe(1);
+    expect(getCardPlayers(state).scores[0]?.given).toBe(34);
     expect(state.slots.every((slot) => !slot.faceUp)).toBe(true);
-    expect(getFlowerTurn({ ...state, flower: { ...getFlowerTurn(state), turn: 2 } }).turn).toBe(2);
-    expect(getFlowerTurn(setFlowerPlayerCount(state, 2)).scores).toHaveLength(2);
+    expect(getCardPlayers({ ...state, players: { ...getCardPlayers(state), turn: 2 } }).turn).toBe(2);
+    expect(getCardPlayers(setCardPlayerCount(state, 2)).scores).toHaveLength(2);
   });
 });
 
@@ -253,5 +257,68 @@ describe('La gay-guerre : qui boit combien', () => {
     const tie = playDuelRound(duel('india', c('9'), c('9', 'hearts'), [c('2'), c('3')]));
     const souka = playDuelRound(setCardTabletopDifficulty(tie, 'souka'));
     expect(souka.lastMessage).toContain('Joueur 1 boit 2 gorgées');
+  });
+});
+
+describe('Tours et gorgées par joueur', () => {
+  const at = (state: CardTabletopState) => getCardPlayers(state);
+
+  it('autobus: a miss keeps the turn, 4 out of 4 passes it', () => {
+    const base = setCardPlayerCount(createCardTabletopState('l-autobus', 'india'), 3);
+    const cards = [c('5', 'hearts'), c('9'), c('7'), c('R', 'clubs')];
+    const bus = { ...base, slots: base.slots.map((slot, i) => ({ ...slot, card: cards[i]! })) };
+    const missed = answerAutobus(bus, 'black');
+    expect(missed.lastMessage).toContain('Joueur 1 boit 2 gorgées');
+    expect(at(redealBoard(missed))).toMatchObject({ turn: 0, scores: [{ drunk: 2 }, {}, {}] });
+    const won = (['red', 'higher', 'between', 'clubs'] as const).reduce(answerAutobus, bus);
+    expect(at(redealBoard(won)).turn).toBe(1);
+    expect(at(reshuffleFullDeck(won)).turn).toBe(1);
+  });
+
+  it('plu ou moin: the drinker replays, passing hands the pile over', () => {
+    const tie = playPileCalls(pile('india', c('5'), [c('5', 'hearts')]), ['higher']);
+    expect(at(clearPile(tie, 0))).toMatchObject({ turn: 0, scores: [{ culSecs: 1 }, {}] });
+    let state: CardTabletopState = pile('india', c('5'), [c('8'), c('9'), c('10')]);
+    state = passPileTurn(playPileCalls(state, ['higher', 'higher', 'higher']));
+    expect(at(state).turn).toBe(1);
+    state = playPileCalls({ ...state, drawPile: [c('2')] }, ['higher']);
+    expect(at(state).scores[1]?.drunk).toBe(5);
+    expect(state.lastMessage).toContain('Joueur 2 boit 5 gorgées');
+  });
+
+  it('dealeur: one card each, and the ace can be low for the whole game', () => {
+    const start: CardTabletopState = {
+      ...createCardTabletopState('le-dealeur', 'souka'),
+      secretCard: { card: c('A'), revealed: false },
+      drawPile: DECK.filter((entry) => entry.id !== c('A').id),
+    };
+    const low = guessDealerCard(setDealerAce(start, 'low'), '3');
+    expect(low.dealerHint?.direction).toBe('moins');
+    expect(getDealerChoices(low)).toEqual(['2', 'A']);
+    expect(setDealerAce(low, 'high')).toBe(low);
+    const missed = guessDealerCard(low, '2');
+    expect(at(missed).scores[0]?.drunk).toBe(1);
+    const next = drawSecretDealerCard(missed);
+    expect(at(next).turn).toBe(1);
+    expect(at(drawSecretDealerCard(next)).turn).toBe(1);
+    expect(guessDealerCard(start, '3').dealerHint?.direction).toBe('plus');
+  });
+
+  it('désert: one pyramid each', () => {
+    const base = createCardTabletopState('traversee-du-desert', 'souka');
+    const slots = base.slots.map((slot) => ({ ...slot, card: c('R') }));
+    const fallen = climbDesert({ ...base, slots }, 'pyr-1-1');
+    expect(fallen.lastMessage).toContain('Joueur 1 boit 1 gorgée');
+    expect(at(redealBoard(fallen))).toMatchObject({ turn: 1, scores: [{ drunk: 1 }, {}] });
+    expect(at(redealBoard(base)).turn).toBe(0);
+  });
+
+  it('plus ou moins cartes: a miss scores and keeps the turn', () => {
+    const base = createCardTabletopState('plus-ou-moins-version-cartes', 'india');
+    const three = { ...base, piles: [[c('5')], [c('6')], [c('7')]], drawPile: [c('2'), c('10')] };
+    const missed = playThreePilesCall(three, 0, 'higher');
+    expect(at(missed)).toMatchObject({ turn: 0, scores: [{ drunk: 2 }, {}] });
+    expect(missed.lastMessage).toContain('Joueur 1 boit 2 gorgées');
+    expect(at(passPileTurn({ ...missed, streak: 3 })).turn).toBe(1);
   });
 });

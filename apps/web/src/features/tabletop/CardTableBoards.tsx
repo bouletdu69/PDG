@@ -28,7 +28,9 @@ import { CardsIcon, MinusIcon, PlusIcon, RefreshIcon } from '../../components/Ic
 import { getPlayerLabel, usePlayerLabel, usePlayerNames } from '../players/playerNames.js';
 import { PlayerCountStepper } from '../local-games/PlayerCountStepper.js';
 import { PRIMARY_BTN, SECONDARY_BTN, type BoardProps } from './boardStyles.js';
+import { useNextPlayerLabel } from './CardPlayers.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
+import { useTapGuard } from './useTapGuard.js';
 
 const STEP_BTN =
   'cel-outline-sm cel-press grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[10px] bg-surface-slate-hi text-ink-light disabled:cursor-not-allowed disabled:opacity-40';
@@ -40,6 +42,8 @@ function suitInk(suit: string): string {
 /* -------------------------- Traversée du désert -------------------------- */
 
 export function DesertBoard({ state, update }: BoardProps) {
+  const guard = useTapGuard(state.actionCount);
+  const nextPlayer = useNextPlayerLabel(state);
   const choices = getDesertChoices(state);
   return (
     <div className="flex flex-col gap-2">
@@ -65,7 +69,7 @@ export function DesertBoard({ state, update }: BoardProps) {
                         : `Carte cachée, étage ${floor}`
                   }
                   {...(canPlay
-                    ? { onClick: () => update((prev) => climbDesert(prev, slot.id)) }
+                    ? { onClick: () => guard(() => update((prev) => climbDesert(prev, slot.id))) }
                     : {})}
                 />
               );
@@ -75,11 +79,11 @@ export function DesertBoard({ state, update }: BoardProps) {
       {choices.length === 0 ? (
         <button
           type="button"
-          onClick={() => update((prev) => redealBoard(prev))}
+          onClick={() => guard(() => update((prev) => redealBoard(prev)))}
           className={`${PRIMARY_BTN} mt-1`}
         >
           <RefreshIcon size={18} />
-          <span>Nouvelle pyramide</span>
+          <span>Au tour de {nextPlayer}</span>
         </button>
       ) : null}
     </div>
@@ -89,6 +93,8 @@ export function DesertBoard({ state, update }: BoardProps) {
 /* ---------------------- Plus ou moins version cartes --------------------- */
 
 export function ThreePilesBoard({ state, update }: BoardProps) {
+  const guard = useTapGuard(state.actionCount);
+  const nextPlayer = useNextPlayerLabel(state);
   const goal = getPileStreakGoal(state.difficulty);
   return (
     <div className="flex flex-col gap-3">
@@ -112,7 +118,7 @@ export function ThreePilesBoard({ state, update }: BoardProps) {
                     type="button"
                     aria-label={`${label} sur la pile ${index + 1}`}
                     disabled={pile.length === 0 || (direction !== null && direction !== call)}
-                    onClick={() => update((prev) => playThreePilesCall(prev, index, call))}
+                    onClick={() => guard(() => update((prev) => playThreePilesCall(prev, index, call)))}
                     className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[10px] bg-surface-paper px-1 font-display text-[14px] font-black text-ink-paper uppercase disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     {label}
@@ -129,10 +135,10 @@ export function ThreePilesBoard({ state, update }: BoardProps) {
       <button
         type="button"
         disabled={state.streak < goal}
-        onClick={() => update(passPileTurn)}
+        onClick={() => guard(() => update(passPileTurn))}
         className={SECONDARY_BTN}
       >
-        Passer mon tour
+        Passer à {nextPlayer}
       </button>
     </div>
   );

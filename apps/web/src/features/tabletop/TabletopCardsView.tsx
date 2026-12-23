@@ -3,7 +3,7 @@ import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
   clearPile,
   clearSecretHandToDiscard,
-  FLOWER_MAX_PLAYERS,
+  CARD_MAX_PLAYERS,
   HORSE_MAX_PLAYERS,
   createCardTabletopState,
   discardFromSecretHand,
@@ -17,12 +17,13 @@ import {
   formatTabletopCardLabel,
   getTabletopPreset,
   getTarotPotTotal,
+  hasCardPlayers,
   playDuelRound,
   redealBoard,
   resetTarotPot,
   reshuffleFullDeck,
   setCardTabletopDifficulty,
-  setFlowerPlayerCount,
+  setCardPlayerCount,
   setHorsePlayerCount,
   type CardTabletopState,
   type LocalGameFinishSummary,
@@ -43,7 +44,8 @@ import {
 } from '../players/playerNames.js';
 import { AutobusBoard, DealerBoard, PileCallsBoard } from './CardGuessBoards.js';
 import { DesertBoard, HorsesBoard, ThreePilesBoard } from './CardTableBoards.js';
-import { FlowerBoard, FlowerScores } from './FlowerBoard.js';
+import { CardPlayersPanel, CardScores, CardTurnTitle } from './CardPlayers.js';
+import { FlowerBoard } from './FlowerBoard.js';
 import { PlayingCardView } from './PlayingCardView.js';
 import {
   isValidCardTabletopState,
@@ -62,11 +64,18 @@ export interface TabletopCardsViewProps {
   onRequestExit: () => void;
 }
 
-/** La course et la fleur comptent d'emblée les joueurs saisis. */
-function createNamedCardState(slug: TabletopGameSlug, difficulty: DifficultyLevel) {
+/** Les jeux qui suivent les joueurs partent d'emblée des noms saisis. */
+function createNamedCardState(
+  slug: TabletopGameSlug,
+  difficulty: DifficultyLevel,
+  maxPlayers: number,
+) {
   const fresh = createCardTabletopState(slug, difficulty);
-  if (slug === 'la-fleure') {
-    return setFlowerPlayerCount(fresh, Math.min(FLOWER_MAX_PLAYERS, getDefaultPlayerCount(2)));
+  if (hasCardPlayers(slug)) {
+    return setCardPlayerCount(
+      fresh,
+      Math.min(CARD_MAX_PLAYERS, maxPlayers, getDefaultPlayerCount(2)),
+    );
   }
   return slug === 'jeu-des-chevaux'
     ? setHorsePlayerCount(fresh, Math.min(HORSE_MAX_PLAYERS, getDefaultPlayerCount(4)))
@@ -88,7 +97,7 @@ export function TabletopCardsView({
       slug,
       (val): val is CardTabletopState => isValidCardTabletopState(slug, val),
     );
-    return restored ?? createNamedCardState(slug, initialDifficulty);
+    return restored ?? createNamedCardState(slug, initialDifficulty, game.maxPlayers);
   });
 
   useEffect(() => {
@@ -104,11 +113,14 @@ export function TabletopCardsView({
   if (preset.kind !== 'cards') {
     return null;
   }
+  const hasPlayers = hasCardPlayers(slug);
+  // La fleur affiche elle-même son tour et ses scores.
+  const showPlayers = hasPlayers && state.layout !== 'flower';
 
   const handleRestart = () => {
-    const fresh = createNamedCardState(slug, state.difficulty);
+    const fresh = createNamedCardState(slug, state.difficulty, game.maxPlayers);
     setState(
-      state.flower ? setFlowerPlayerCount(fresh, state.flower.scores.length) : fresh,
+      state.players ? setCardPlayerCount(fresh, state.players.scores.length) : fresh,
     );
     onRestart?.();
   };
@@ -120,7 +132,7 @@ export function TabletopCardsView({
       difficulty: state.difficulty,
       status: 'terminee',
       outcome: `${state.actionCount} action${state.actionCount > 1 ? 's' : ''}`,
-      playerCount: state.flower?.scores.length ?? game.minPlayers,
+      playerCount: state.players?.scores.length ?? game.minPlayers,
     });
   };
 
@@ -138,7 +150,7 @@ export function TabletopCardsView({
             {state.actionCount} action{state.actionCount > 1 ? 's' : ''} jouée
             {state.actionCount > 1 ? 's' : ''}.
           </p>
-          {state.layout === 'flower' ? <FlowerScores state={state} /> : null}
+          {hasPlayers ? <CardScores state={state} /> : null}
           <div className="mt-1 flex w-full flex-col gap-2.5">
             <button
               type="button"
@@ -569,7 +581,10 @@ export function TabletopCardsView({
       )}
 
       {/* Main felt card board */}
-      <div className="cel-outline-md rounded-[18px] bg-surface-felt p-3.5">{renderBoard()}</div>
+      <div className="cel-outline-md rounded-[18px] bg-surface-felt p-3.5">
+        {showPlayers ? <CardTurnTitle state={state} /> : null}
+        {renderBoard()}
+      </div>
 
       {/* Status message */}
       {state.lastMessage && state.layout !== 'flower' ? (
@@ -584,6 +599,8 @@ export function TabletopCardsView({
 
       {renderSecretHandPanel()}
 
+      {showPlayers ? <CardPlayersPanel game={game} state={state} update={setState} /> : null}
+
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -591,7 +608,7 @@ export function TabletopCardsView({
           className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[13px] font-extrabold text-ink-light uppercase"
         >
           <RefreshIcon size={16} />
-          <span>{state.layout === 'flower' ? 'Tout recommencer' : 'Nouvelle donne'}</span>
+          <span>{hasPlayers ? 'Tout recommencer' : 'Nouvelle donne'}</span>
         </button>
         <button
           type="button"
