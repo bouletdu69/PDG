@@ -1,95 +1,79 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { canApplyPwaUpdate, shouldReloadOnNeedReload } from './pwaUpdateState.js';
-
-const UPDATE_SAFETY_RESET_MS = 4000;
+import { canApplyPwaUpdate, reloadForUpdate, shouldAutoReload } from './pwaUpdateState.js';
 
 export interface PwaUpdateController {
   readonly needRefresh: boolean;
   readonly isUpdating: boolean;
-  readonly applyUpdate: () => Promise<void>;
+  readonly applyUpdate: () => void;
 }
 
+/**
+ * Le nouveau service worker prend la main tout seul (`skipWaiting`). La page se recharge sans
+ * rien demander tant que personne n'y a touché ; ensuite, le bandeau « Actualiser » prend le relais.
+ */
 export function usePwaUpdate(isGameActive: boolean): PwaUpdateController {
+  const [needRefresh, setNeedRefresh] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
-  const resetTimerRef = useRef<number | null>(null);
-  const isGameActiveRef = useRef(isGameActive);
-  const userRequestedReloadRef = useRef(false);
-  const pendingReloadRef = useRef(false);
-  const setNeedRefreshRef = useRef<((value: boolean) => void) | null>(null);
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const hasInteractedRef = useRef(false);
 
-  useEffect(() => {
-    isGameActiveRef.current = isGameActive;
-  }, [isGameActive]);
-
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
+  useRegisterSW({
     immediate: true,
-    onNeedReload() {
-      if (
-        shouldReloadOnNeedReload({
-          isGameActive: isGameActiveRef.current,
-          userRequestedReload: userRequestedReloadRef.current,
-        })
-      ) {
-        window.location.reload();
-        return;
-      }
-      pendingReloadRef.current = true;
-      setNeedRefreshRef.current?.(true);
+    onRegisteredSW(_url, registration) {
+      registrationRef.current = registration ?? null;
     },
+    // Sans ce rappel, la bibliothèque rechargerait la page même en pleine partie.
+    onNeedReload() {},
   });
 
   useEffect(() => {
-    setNeedRefreshRef.current = setNeedRefresh;
-  }, [setNeedRefresh]);
-
-  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    let hadController = navigator.serviceWorker.controller !== null;
+    const handleControllerChange = () => {
+      // Première installation : la page est déjà à jour.
+      if (hadController) setNeedRefresh(true);
+      hadController = true;
+    };
+    const handleInteraction = () => {
+      hasInteractedRef.current = true;
+    };
+    const checkForUpdate = () => {
+      if (document.visibilityState !== 'visible') return;
+      // Hors-ligne : la prochaine ouverture réessaiera.
+      registrationRef.current?.update().catch(() => {});
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+    document.addEventListener('visibilitychange', checkForUpdate);
+    window.addEventListener('pointerdown', handleInteraction, true);
+    window.addEventListener('keydown', handleInteraction, true);
     return () => {
-      if (resetTimerRef.current !== null) {
-        window.clearTimeout(resetTimerRef.current);
-        resetTimerRef.current = null;
-      }
+      navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+      document.removeEventListener('visibilitychange', checkForUpdate);
+      window.removeEventListener('pointerdown', handleInteraction, true);
+      window.removeEventListener('keydown', handleInteraction, true);
     };
   }, []);
 
-  const applyUpdate = useCallback(async () => {
-    if (!canApplyPwaUpdate({ needRefresh, isGameActive, isUpdating })) {
-      return;
+  useEffect(() => {
+    const isRoomRoute = window.location.pathname.startsWith('/room');
+    if (
+      shouldAutoReload({
+        needRefresh,
+        isGameActive,
+        isRoomRoute,
+        hasInteracted: hasInteractedRef.current,
+      })
+    ) {
+      reloadForUpdate();
     }
-    if (pendingReloadRef.current) {
-      setIsUpdating(true);
-      window.location.reload();
-      return;
-    }
+  }, [needRefresh, isGameActive]);
+
+  const applyUpdate = useCallback(() => {
+    if (!canApplyPwaUpdate({ needRefresh, isGameActive, isUpdating })) return;
     setIsUpdating(true);
-    userRequestedReloadRef.current = true;
-    if (resetTimerRef.current !== null) {
-      window.clearTimeout(resetTimerRef.current);
-    }
-    resetTimerRef.current = window.setTimeout(() => {
-      resetTimerRef.current = null;
-      userRequestedReloadRef.current = false;
-      setIsUpdating(false);
-    }, UPDATE_SAFETY_RESET_MS);
+    reloadForUpdate();
+  }, [isGameActive, isUpdating, needRefresh]);
 
-    try {
-      await updateServiceWorker(true);
-    } catch {
-      if (resetTimerRef.current !== null) {
-        window.clearTimeout(resetTimerRef.current);
-        resetTimerRef.current = null;
-      }
-      userRequestedReloadRef.current = false;
-      setIsUpdating(false);
-    }
-  }, [isGameActive, isUpdating, needRefresh, updateServiceWorker]);
-
-  return {
-    needRefresh,
-    isUpdating,
-    applyUpdate,
-  };
+  return { needRefresh, isUpdating, applyUpdate };
 }

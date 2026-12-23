@@ -18,11 +18,36 @@ export function canApplyPwaUpdate(input: PwaUpdateActionInput): boolean {
   return input.needRefresh && !input.isGameActive && !input.isUpdating;
 }
 
-export interface PwaNeedReloadDecisionInput {
-  readonly isGameActive: boolean;
-  readonly userRequestedReload: boolean;
+export interface PwaAutoReloadInput extends PwaUpdateVisibilityInput {
+  readonly isRoomRoute: boolean;
+  readonly hasInteracted: boolean;
 }
 
-export function shouldReloadOnNeedReload(input: PwaNeedReloadDecisionInput): boolean {
-  return !input.isGameActive && input.userRequestedReload;
+/** Seulement à l'ouverture : rien n'est commencé, donc rien ne peut être perdu. */
+export function shouldAutoReload(input: PwaAutoReloadInput): boolean {
+  return (
+    input.needRefresh && !input.isGameActive && !input.isRoomRoute && !input.hasInteracted
+  );
+}
+
+const UPDATE_RELOAD_KEY = 'cdi_update_reload_v1';
+
+export function reloadForUpdate(): void {
+  try {
+    window.sessionStorage.setItem(UPDATE_RELOAD_KEY, '1');
+  } catch {
+    // Stockage bloqué : la session sera seulement comptée deux fois.
+  }
+  window.location.reload();
+}
+
+/** Vrai une seule fois après un rechargement de mise à jour : même session pour les mesures. */
+export function consumeUpdateReload(): boolean {
+  try {
+    const isUpdateReload = window.sessionStorage.getItem(UPDATE_RELOAD_KEY) !== null;
+    window.sessionStorage.removeItem(UPDATE_RELOAD_KEY);
+    return isUpdateReload;
+  } catch {
+    return false;
+  }
 }

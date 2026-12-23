@@ -61,6 +61,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
     - *421*, *Jeu des dés*, *Jeu du dé* et *Quintuplo* arbitrés (`games/dice-table.ts`, `DiceTableView.tsx`) : tours, duels, bluff, verdict nominatif et scores par joueur. En India et Nico, un 1 contre un 6 donne des shots à la place de l'écart.
     - *Ligne verte* (`games/green-line.ts`, `GreenLineView.tsx`) : une ligne par joueur, une carte annoncée par tour. *Le rato* (`games/rato.ts`, `RatoView.tsx`) : on se passe le téléphone, chacun pose en secret, l'appli révèle et désigne le gagnant (égalité : la table choisit le vainqueur du chifoudoigt).
     - *Pyramide de l'ivresse* (`games/drunk-pyramid.ts`, `DrunkPyramidView.tsx`) : on se passe le téléphone, un duel attaque/défense secret par carte dévoilée ; l'appli gère bluff, désistement, gorgées et prochain attaquant.
+    - Mise à jour de la PWA (`features/pwa/usePwaUpdate.ts`) : le nouveau service worker prend la main seul (`skipWaiting`, contrairement à `E01-REQ-14.1`), puis la page se recharge seule à l'ouverture tant que personne n'y a touché. Sinon, bandeau « Actualiser » hors partie. Jamais de rechargement pendant une partie ni un salon.
     - Pas encore arbitrés de bout en bout : *Dutch*, *Double face* (brouillon), *Wizz Wazz Wouzz* et *Chiffou-doigts* (oraux).
     - Dés animés dans tous les jeux de dés (`local-games/diceRoll.ts`, `DiceTray.tsx`) : le résultat reste caché 850 ms, rien ne bouge si le téléphone réduit les animations.
     - Salle d'attente du *99* débloquée : ne pas rendre `<main>` `inert` avec `isGameActive`, qui est déjà vrai dans la salle d'attente.
@@ -78,7 +79,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 
 ### Commandes vérifiées
 
-- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `297/297` tests — `@cdi/shared` 145, `@cdi/server` 42, `@cdi/web` 110).
+- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `298/298` tests — `@cdi/shared` 145, `@cdi/server` 42, `@cdi/web` 111).
 - Valider Compose sans jamais fuiter `.env` : `docker compose config --quiet` (ne jamais lancer `docker compose config` sans `--quiet`).
 - Avant tout redéploiement prod : vérifier qu'aucun salon Socket.IO n'est actif via `docker logs --since 10m cdi-app`, puis `docker compose up -d --build cdi-app` et contrôler `docker ps` + `https://cdi.bouletech.com/`.
 - Note Docker : `node:26-alpine` n'embarque pas Corepack ; `docker/Dockerfile` installe `pnpm@12.30.1` via `npm install -g`.

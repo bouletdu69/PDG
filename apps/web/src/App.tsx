@@ -9,6 +9,7 @@ import {
   type AgeGateState,
 } from './features/gate/ageGateState.js';
 import { useIsGameActive } from './features/pwa/activeGameRegistry.js';
+import { consumeUpdateReload } from './features/pwa/pwaUpdateState.js';
 import { usePwaUpdate } from './features/pwa/usePwaUpdate.js';
 import { formatAppRoute, parseAppRoute, type AppRoute } from './lib/routeParser.js';
 import { safeStorage } from './lib/storage.js';
@@ -32,7 +33,7 @@ export function App() {
   useEffect(() => {
     if (!sessionLoggedRef.current) {
       sessionLoggedRef.current = true;
-      recordSessionStart();
+      if (!consumeUpdateReload()) recordSessionStart();
       void flushTelemetryBuffer();
     }
     return installTelemetryAutoFlush();

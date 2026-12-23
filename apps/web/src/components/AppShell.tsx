@@ -417,7 +417,7 @@ export function AppShell({
         isGameActive={isGameActive}
         isUpdating={pwaUpdate.isUpdating}
         onRefresh={() => {
-          void pwaUpdate.applyUpdate();
+          pwaUpdate.applyUpdate();
         }}
       />
     </>
@@ -436,7 +436,7 @@ export function AppShell({
         isGameActive={isGameActive}
         isUpdating={pwaUpdate.isUpdating}
         onRefresh={() => {
-          void pwaUpdate.applyUpdate();
+          pwaUpdate.applyUpdate();
         }}
       />
     </div>
