@@ -56,7 +56,7 @@ describe('fausses pubs de cocktails', () => {
     for (const recipe of CATALOG_RECIPES) {
       expect(existsSync(path.join(process.cwd(), 'public', recipe.poster!))).toBe(true);
       expect(html).toContain(recipe.poster!);
-      expect(html).toContain(recipe.name);
+      expect(html).toContain(recipe.name.replaceAll("'", '&#x27;'));
     }
   });
 });

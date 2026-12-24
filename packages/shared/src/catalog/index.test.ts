@@ -13,10 +13,10 @@ import {
 } from './index.js';
 
 describe('catalog integrity (E01-REQ-07)', () => {
-  it('contains exactly 26 real games with unique ids and slugs and the 7 house cocktails (OQ-1)', () => {
+  it('contains exactly 26 real games with unique ids and slugs and the 10 house cocktails (OQ-1)', () => {
     expect(CATALOG_GAMES).toHaveLength(26);
-    expect(CATALOG_RECIPES).toHaveLength(7);
-    expect(new Set(CATALOG_RECIPES.map((recipe) => recipe.id)).size).toBe(7);
+    expect(CATALOG_RECIPES).toHaveLength(10);
+    expect(new Set(CATALOG_RECIPES.map((recipe) => recipe.id)).size).toBe(10);
     for (const recipe of CATALOG_RECIPES) {
       expect(recipe.ingredients.length).toBeGreaterThanOrEqual(2);
       expect(recipe.poster).toBe(`/images/cocktails/${recipe.slug}.webp`);

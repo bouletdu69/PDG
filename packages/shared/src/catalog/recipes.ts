@@ -12,6 +12,9 @@ export const CATALOG_RECIPES: readonly RecipeEntry[] = [
   createRecipe('la-mule', 'La mule', ['Whisky', 'Bière']),
   createRecipe('blue-moon', 'Blue moon', ['Ricard', 'Gin', 'Menthe', 'Eau']),
   createRecipe('la-prairie', 'La prairie', ['Bière', 'Menthe']),
+  createRecipe('flash-ma-queen', 'Flash Ma Queen', ['Vodka', 'Tequila', 'Grenadine', 'Schweppes']),
+  createRecipe('le-mokai', 'Le Mokai', ['Vodka', 'Grenadine', 'Citron']),
+  createRecipe('le-colins', "Le Colin's", ['Yeager', 'Cassis', 'Eau']),
 ];
 
 function createRecipe(slug: string, name: string, ingredients: readonly string[]): RecipeEntry {

@@ -52,7 +52,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
   - `feat-retours-maxime` (partie de la PR #6, PR à ouvrir) → retours de Maxime :
     - Jeux de cartes arbitrés par le téléphone (*Plu ou moin*, *Autobus*, *Dealeur*, *Gay-guerre*, *Chevaux* avec mises, *Traversée du désert*, *Plus ou moins* cartes).
     - *Chiffou-doigts* fusionné en un seul jeu, *Plus ou moins* version dés supprimé, *Double face* arbitré (boutons Rouge et Noir sous la carte).
-    - Le Bar : 7 cocktails avec affiche et ingrédients, sans doses.
+    - Le Bar : 10 cocktails avec affiche et ingrédients, sans doses.
     - Fausses pubs plein écran (`features/ads/`) : toutes les 5 min de jeu, après 4 s sans toucher l'écran, désactivables, jamais dans *Le 99*.
     - Noms des joueurs (`features/players/`) : demandés à chaque ouverture de l'appli, bouton `Joueurs` sur l'accueil et en partie, stockés uniquement sur le téléphone. Le moteur écrit toujours « Joueur N », remplacé à l'affichage.
     - Décor : `taverne-scene.webp` montre la bande en caricatures et ses trois animaux. Le dépôt est public : ne jamais y écrire qui est qui. Les repères des boutons (`sceneProjection.ts`) évitent les visages.
@@ -66,7 +66,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
     - Pas encore arbitrés de bout en bout : *Wizz Wazz Wouzz* et *Chiffou-doigts* (oraux). *Dutch* a été supprimé.
     - Dés animés dans tous les jeux de dés (`local-games/diceRoll.ts`, `DiceTray.tsx`) : le résultat reste caché 850 ms, rien ne bouge si le téléphone réduit les animations.
     - Salle d'attente du *99* débloquée : ne pas rendre `<main>` `inert` avec `isGameActive`, qui est déjà vrai dans la salle d'attente.
-- **Catalogue actuel** : **26 jeux** (**23 jouables** sur téléphone : 6 `E03` + 15 `tabletop` + 2 Multi QR, *Le 99* et *Le rato* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 7 cocktails ; doses et préparation manquent encore (`OQ-1`).
+- **Catalogue actuel** : **26 jeux** (**23 jouables** sur téléphone : 6 `E03` + 15 `tabletop` + 2 Multi QR, *Le 99* et *Le rato* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 10 cocktails ; doses et préparation manquent encore (`OQ-1`).
 - **Ordre de merge** : `#4` → `#5` → `#6` → `feat-retours-maxime` (ne jamais pousser directement sur `main`).
 - **Revue en attente** : les derniers commits de PR #6 (tabletop, Kinito, feedback catalog) n'ont pas encore eu de revue par un second agent (quota 429 lors du lancement).
 
