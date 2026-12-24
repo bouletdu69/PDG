@@ -15,6 +15,8 @@ export const CATALOG_RECIPES: readonly RecipeEntry[] = [
   createRecipe('flash-ma-queen', 'Flash Ma Queen', ['Vodka', 'Tequila', 'Grenadine', 'Schweppes']),
   createRecipe('le-mokai', 'Le Mokai', ['Vodka', 'Grenadine', 'Citron']),
   createRecipe('le-colins', "Le Colin's", ['Yeager', 'Cassis', 'Eau']),
+  createRecipe('tropicocerf', 'Tropicocerf', ['Yeager', 'Oasis']),
+  createRecipe('le-harvest', 'Le Harvest', ['Rhum', 'Coca', 'Grenadine', 'Citron']),
 ];
 
 function createRecipe(slug: string, name: string, ingredients: readonly string[]): RecipeEntry {
