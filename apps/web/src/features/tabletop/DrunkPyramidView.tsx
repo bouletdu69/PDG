@@ -149,8 +149,11 @@ function DefensePanel({ state, move }: { state: DrunkPyramidState; move: Move })
       <button type="button" onClick={() => move(callPyramidBluff)} className={SECONDARY_BTN}>
         Bluff !
       </button>
+      <p className="text-center text-[14px] font-bold text-ink-light">
+        Si tu as tort, tu bois le double ({sips(floor * 2)}).
+      </p>
       <button type="button" onClick={() => move(giveUpPyramid)} className={SECONDARY_BTN}>
-        Je me désiste ({sips(getPyramidHalf(floor))})
+        Je te crois, je me couche ({sips(getPyramidHalf(floor))})
       </button>
     </>
   );
