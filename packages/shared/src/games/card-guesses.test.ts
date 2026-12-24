@@ -316,7 +316,7 @@ describe('Tours et gorgées par joueur', () => {
   it('plus ou moins cartes: a miss scores and keeps the turn', () => {
     const base = createCardTabletopState('plus-ou-moins-version-cartes', 'india');
     const three = { ...base, piles: [[c('5')], [c('6')], [c('7')]], drawPile: [c('2'), c('10')] };
-    const missed = playThreePilesCall(three, 0, 'higher');
+    const missed = playThreePilesCall(three, 0, 'top', 'higher');
     expect(at(missed)).toMatchObject({ turn: 0, scores: [{ drunk: 2 }, {}] });
     expect(missed.lastMessage).toContain('Joueur 1 boit 2 gorgées');
     expect(at(passPileTurn({ ...missed, streak: 3 })).turn).toBe(1);

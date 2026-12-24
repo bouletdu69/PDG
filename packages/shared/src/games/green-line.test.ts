@@ -4,9 +4,8 @@ import {
   answerGreenLine,
   createGreenLineState,
   createStandard52Deck,
-  dealNextGreenLine,
   getGreenLineAnswers,
-  getNextGreenLinePlayer,
+  isGreenLineTurnOver,
   passGreenLineTurn,
   setGreenLinePlayerCount,
   type GreenLineAnswer,
@@ -28,20 +27,10 @@ const RIGHT: GreenLineAnswer[] = [...LINE_RIGHT, ...LINE_RIGHT, 'clubs', 'hearts
 const WRONG: GreenLineAnswer[] = [...LINE_WRONG, ...LINE_WRONG, 'spades', 'spades'];
 
 function game(difficulty: DifficultyLevel, cards = CARDS): GreenLineState {
-  const base = createGreenLineState(difficulty, 2);
-  return { ...base, boards: base.boards.map(() => ({ cards, revealed: 0 })) };
+  return { ...createGreenLineState(difficulty, 2), cards };
 }
-
-/** Joueur 1 suit `first`, joueur 2 répond toujours juste. */
-function playAll(state: GreenLineState, first: GreenLineAnswer[]): GreenLineState {
-  let next = state;
-  for (let i = 0; i < 10; i += 1) {
-    next = passGreenLineTurn(answerGreenLine(next, first[i]!));
-    next = answerGreenLine(next, RIGHT[i]!);
-    if (i < 9) next = passGreenLineTurn(next);
-  }
-  return next;
-}
+const playAll = (state: GreenLineState, answers: GreenLineAnswer[]) =>
+  answers.reduce(answerGreenLine, state);
 
 describe('Ligne verte', () => {
   it.each([
@@ -54,46 +43,36 @@ describe('Ligne verte', () => {
     expect(playAll(game(level), RIGHT).scores[0]).toMatchObject({ drunk: 0, given });
   });
 
-  it('plays one card each, then waits for the next player', () => {
+  it('keeps the same player for all 10 cards, then deals new ones to the next', () => {
     let state = answerGreenLine(game('souka'), 'black');
     expect(state.verdict).toContain('Joueur 1 boit 1 gorgée.');
+    expect(state).toMatchObject({ turn: 0, revealed: 1 });
+    expect(passGreenLineTurn(state)).toBe(state);
+    state = playAll(state, WRONG.slice(1));
+    expect(isGreenLineTurnOver(state)).toBe(true);
     expect(getGreenLineAnswers(state)).toEqual([]);
     expect(answerGreenLine(state, 'red')).toBe(state);
-    state = passGreenLineTurn(state);
-    expect(state.turn).toBe(1);
-    expect(state.boards.map((board) => board.revealed)).toEqual([1, 0]);
-    expect(passGreenLineTurn(state)).toBe(state);
+    const next = passGreenLineTurn(state);
+    expect(next).toMatchObject({ turn: 1, revealed: 0, verdict: null });
+    expect(next.cards).toHaveLength(10);
+    expect(next.cards).not.toEqual(state.cards);
+    expect(next.scores).toBe(state.scores);
+    expect(passGreenLineTurn({ ...next, revealed: 10 }).turn).toBe(0);
   });
 
   it('counts a tie as a miss and asks the suit of the 4th card', () => {
     const cards = [c('5'), c('5', 'hearts'), c('5', 'clubs'), c('A'), ...CARDS.slice(4)];
-    const at = (revealed: number) => {
-      const base = game('souka', cards);
-      return { ...base, boards: base.boards.map((board) => ({ ...board, revealed })) };
-    };
+    const at = (revealed: number) => ({ ...game('souka', cards), revealed });
     expect(answerGreenLine(at(1), 'higher').lastCorrect).toBe(false);
     expect(answerGreenLine(at(2), 'between').lastCorrect).toBe(false);
     expect(answerGreenLine(at(3), 'spades').lastCorrect).toBe(true);
   });
 
-  it('skips players who are done, then deals again with the same scores', () => {
-    const base = game('souka');
-    const late = { ...base, boards: [base.boards[0]!, { cards: CARDS, revealed: 10 }] };
-    const played = answerGreenLine(late, 'black');
-    expect(getNextGreenLinePlayer(played)).toBe(0);
-    expect(dealNextGreenLine(played)).toBe(played);
-    const done = playAll(base, WRONG);
-    expect(getNextGreenLinePlayer(done)).toBeNull();
-    const again = dealNextGreenLine(done);
-    expect(again.scores).toBe(done.scores);
-    expect(again.boards.every((board) => board.revealed === 0)).toBe(true);
-  });
-
   it('lets a player join at any time but leave only before the first card', () => {
     const start = setGreenLinePlayerCount(game('souka'), 3);
-    expect(setGreenLinePlayerCount(start, 2).boards).toHaveLength(2);
+    expect(setGreenLinePlayerCount(start, 2).scores).toHaveLength(2);
     const started = answerGreenLine(start, 'red');
     expect(setGreenLinePlayerCount(started, 2)).toBe(started);
-    expect(setGreenLinePlayerCount(started, 4).boards[3]?.revealed).toBe(0);
+    expect(setGreenLinePlayerCount(started, 4).scores).toHaveLength(4);
   });
 });

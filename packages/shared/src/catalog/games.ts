@@ -1,10 +1,10 @@
 import type { GameEntry } from './types.js';
 
 /**
- * Catalogue des 27 jeux Discord de La Taverne (import S2 / E01-REQ-07, Le podeck retiré).
+ * Catalogue des 26 jeux de La Taverne (import S2 / E01-REQ-07, Le podeck et Dutch retirés).
  * Aucun nom civil d'auteur Discord n'est inclus ici (`INV-7`).
  * Les étiquettes `souka` / `india` / `nico` sont conservées pour la V1 entre amis (`OQ-4`).
- * Corrections `OQ-2` intégrées : doublon *India* sur *Dutch* corrigé en `nico`,
+ * Corrections `OQ-2` intégrées :
  * rédaction clarifiée sur *Le dealeur* (`nico`) et *Pyramide de l'ivresse* (`bluff`).
  */
 export const CATALOG_GAMES: readonly GameEntry[] = [
@@ -337,52 +337,6 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
     ],
   },
   {
-    id: 'dutch',
-    slug: 'dutch',
-    name: 'Dutch',
-    zone: 'table_de_jeu',
-    mode: 'jouable_local',
-    playable: true,
-    shortDescription: '4 cartes cachées : vise le score le plus bas et crie « Dutch » au bon moment.',
-    material: 'Jeu de 52 cartes',
-    minPlayers: 2,
-    maxPlayers: 8,
-    publicSafe: true,
-    variants: [
-      {
-        level: 'souka',
-        summary: 'Règles complètes avec prise de carte chez l’adversaire et pénalité de 2 gorgées.',
-        rules: [
-          'Distribue 4 cartes faces cachées par joueur. Au départ, chacun mémorise 2 de ses cartes.',
-          'À son tour, pioche 1 carte : défausse-la, échange-la avec 1 carte de ton jeu, ou jette aussi une autre carte de même valeur.',
-          'Défausse rapide : à tout moment, si tu possèdes la même valeur que la carte du dessus de la défausse, jette-la.',
-          'Pouvoirs : Valet = échange à l’aveugle avec un adversaire · Dame = regarde 1 de tes cartes · Roi rouge = 0 point · Roi noir = carte la plus haute.',
-          'Dire « Dutch » déclenche le dernier tour. Les perdants boivent leur total de points en gorgées (pénalité d’erreur = 2 gorgées).',
-          'Pénalités de pioche : regarder une de ses cartes sans y avoir droit = pioche 1 carte ; erreur de défausse rapide = reprends ta carte et pioches-en 1.',
-          'Prise chez l’adversaire autorisée : si la carte prise correspond à la défausse, l’adversaire reprend 2 cartes ; sinon tu la lui rends et pioches 1 carte.',
-        ],
-      },
-      {
-        level: 'india',
-        summary: 'Même base que Souka, sans la prise de carte chez l’adversaire.',
-        rules: [
-          'Mêmes règles de base, pouvoirs de cartes et pénalités que Souka, mais il est interdit de prendre une carte chez un adversaire.',
-          'Les perdants boivent leur score en gorgées.',
-        ],
-      },
-      {
-        level: 'nico',
-        summary: 'Défausse rapide = 3 gorgées distribuées, vol adverse punitif à 5 gorgées.',
-        rules: [
-          'Mêmes règles de base et pouvoirs que Souka.',
-          'Défausse rapide hors tour : réussir à jeter une carte identique permet de distribuer 3 gorgées.',
-          'Prise chez l’adversaire : si c’est bon, l’adversaire prend 2 cartes + 5 gorgées ; si c’est faux, tu prends 1 carte + 5 gorgées et rends sa carte.',
-          'Les perdants boivent leur score en gorgées.',
-        ],
-      },
-    ],
-  },
-  {
     id: 'qui-veut-des-gros-nichons',
     slug: 'qui-veut-des-gros-nichons',
     name: 'Qui veut des gros nichons',
@@ -564,7 +518,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         level: 'souka',
         summary: 'Paliers de 1, 2, 3, 4 puis 8 gorgées.',
         rules: [
-          'Chacun a 2 lignes de 4 cartes face à face et 2 cartes entre les deux. À son tour, chacun annonce une seule carte, puis passe la main : peu importe qui finit en premier.',
+          '2 lignes de 4 cartes face à face et 2 cartes entre les deux. Un joueur annonce les 10 cartes, en commençant par la ligne qui fait boire, puis c’est au suivant avec de nouvelles cartes.',
           'Une ligne fait boire en cas d’échec ; l’autre fait distribuer en cas de réussite.',
           'Annonces de chaque ligne : rouge ou noir, plus ou moins, entre ou extérieur, puis le symbole. Pour les cartes centrales, on devine aussi le symbole : juste, tu distribues ; faux, tu bois.',
           'Gorgées progressives : 1 / 2 / 3 / 4 puis 8 gorgées.',
@@ -814,9 +768,9 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         level: 'souka',
         summary: '3 cartes d’affilée pour passer son tour.',
         rules: [
-          'Pose 3 cartes de base. Sur chacune, on peut jouer « plus » au-dessus et « moins » en dessous, à tout moment.',
-          'Choisis n’importe quelle pile disponible et annonce « plus » ou « moins ». Si juste, la carte se pose du côté annoncé et c’est elle qu’il faudra battre ensuite ; celle du centre reste.',
-          'Si faux, toute la pile est défaussée, remplacée par 1 carte neuve et le joueur boit autant de gorgées que de cartes retirées.',
+          'Pose 3 cartes de base, avec une place libre au-dessus et en dessous de chacune. À chaque place, on peut dire « plus » ou « moins ».',
+          'Place libre : on se compare à la carte du centre. Si juste, la carte retournée prend la place, et c’est à elle qu’on se compare ensuite ; celle du centre reste.',
+          'Si faux, toute la colonne est défaussée, remplacée par 1 carte neuve, et le joueur boit autant de gorgées que de cartes retournées dans la colonne.',
           'Il faut réussir 3 cartes d’affilée pour passer son tour.',
         ],
       },

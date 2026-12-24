@@ -134,12 +134,23 @@ describe('DiceTableView SSR smoke', () => {
 });
 
 describe('TabletopCardsView SSR smoke', () => {
+  it('only resumes Plus ou moins games whose cards have a spot', () => {
+    const slug = 'plus-ou-moins-version-cartes';
+    const state = createCardTabletopState(slug, 'souka', () => 0.2);
+    const withExtra = (extra: object) => ({
+      ...state,
+      piles: state.piles.map((pile) => [...pile, { ...pile[0], ...extra }]),
+    });
+    expect(isValidCardTabletopState(slug, state)).toBe(true);
+    expect(isValidCardTabletopState(slug, withExtra({ side: 'top' }))).toBe(true);
+    expect(isValidCardTabletopState(slug, withExtra({}))).toBe(false);
+  });
+
   it.each([
     'la-fleure',
     'traversee-du-desert',
     'jeu-des-chevaux',
     'le-dealeur',
-    'dutch',
   ] as const)('renders %s cleanly without emojis or "99" card back', (slug) => {
     const html = renderToStaticMarkup(
       createElement(TabletopCardsView, {
@@ -206,7 +217,7 @@ describe('Pyramide and Ligne verte views', () => {
     expect(html).not.toMatch(EMOJI_PATTERN);
     const saved: unknown = JSON.parse(JSON.stringify(state));
     expect(isValidGreenLineState(saved)).toBe(true);
-    expect(isValidGreenLineState({ ...state, boards: [] })).toBe(false);
+    expect(isValidGreenLineState({ ...state, cards: [] })).toBe(false);
   });
 });
 

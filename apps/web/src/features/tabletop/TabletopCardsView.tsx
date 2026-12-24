@@ -1,17 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
-  clearSecretHandToDiscard,
   CARD_MAX_PLAYERS,
   HORSE_MAX_PLAYERS,
   createCardTabletopState,
-  discardFromSecretHand,
-  discardSlotCard,
-  drawToFreeTable,
-  drawToSecretHand,
   finishCardTabletop,
-  flipBoardSlot,
-  formatTabletopCardLabel,
   getTabletopPreset,
   hasCardPlayers,
   playDuelRound,
@@ -23,11 +16,9 @@ import {
   type LocalGameFinishSummary,
   type TabletopGameSlug,
 } from '@cdi/shared/games';
-import { HoldToReveal } from '../../components/HoldToReveal.js';
 import {
   CardsIcon,
   RefreshIcon,
-  TrashIcon,
   TrophyIcon,
 } from '../../components/Icons.js';
 import {
@@ -167,81 +158,6 @@ export function TabletopCardsView({
     );
   }
 
-  const renderSecretHandPanel = () => {
-    if (!preset.allowSecretHand) return null;
-    const dealSize = preset.defaultHandSize ?? 3;
-    return (
-      <div className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-display text-[13px] font-black text-primary-amber uppercase tabular-nums">
-            Main secrète ({state.secretHand.length})
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setState((prev) => drawToSecretHand(prev, 1))}
-              className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center rounded-[10px] bg-surface-slate-hi px-2.5 font-display text-[12px] font-extrabold text-ink-light uppercase"
-            >
-              +1 carte
-            </button>
-            <button
-              type="button"
-              onClick={() => setState((prev) => drawToSecretHand(prev, dealSize))}
-              className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center rounded-[10px] bg-primary-amber px-2.5 font-display text-[12px] font-black text-ink-on-amber uppercase"
-            >
-              +{dealSize}
-            </button>
-          </div>
-        </div>
-
-        {state.secretHand.length > 0 ? (
-          <>
-            <HoldToReveal
-              hiddenLabel="Maintenir pour voir la main"
-              revealedLabel="Relâche pour cacher"
-            >
-              {(revealed) => (
-                <div className="flex flex-wrap justify-center gap-2 py-1">
-                  {state.secretHand.map((card) => (
-                    <div key={card.id} className="flex flex-col items-center gap-1">
-                      <PlayingCardView
-                        card={card}
-                        faceDown={!revealed}
-                        size="sm"
-                      />
-                      {revealed ? (
-                        <button
-                          type="button"
-                          aria-label={`Défausser ${formatTabletopCardLabel(card)}`}
-                          onClick={() => setState((prev) => discardFromSecretHand(prev, card.id))}
-                          className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] bg-surface-night px-2 font-mono text-[11px] font-bold text-ink-muted uppercase"
-                        >
-                          Jeter
-                        </button>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </HoldToReveal>
-            <button
-              type="button"
-              onClick={() => setState((prev) => clearSecretHandToDiscard(prev))}
-              className="cel-outline-sm cel-press inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-surface-night px-3 font-display text-[12px] font-extrabold text-ink-muted uppercase"
-            >
-              <TrashIcon size={15} />
-              <span>Défausser toute la main</span>
-            </button>
-          </>
-        ) : (
-          <p className="text-center text-[13px] font-medium text-ink-muted">
-            Appuie sur +{dealSize} pour distribuer une main privée à regarder en maintenant appuyé.
-          </p>
-        )}
-      </div>
-    );
-  };
-
   const renderBoard = () => {
     switch (state.layout) {
       case 'flower':
@@ -316,61 +232,6 @@ export function TabletopCardsView({
       case 'secret_draw':
         return <DealerBoard state={state} update={setState} />;
 
-      case 'free': {
-        return (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setState((prev) => drawToFreeTable(prev, true))}
-                className="cel-outline-md cel-press inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[13px] font-black text-ink-on-amber uppercase"
-              >
-                <CardsIcon size={16} />
-                <span>Poser visible</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setState((prev) => drawToFreeTable(prev, false))}
-                className="cel-outline-sm cel-press inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate-hi px-3 font-display text-[13px] font-extrabold text-ink-light uppercase"
-              >
-                <span>Poser cachée</span>
-              </button>
-            </div>
-
-            {state.slots.length > 0 ? (
-              <div className="flex flex-wrap justify-center gap-2 py-1">
-                {state.slots.map((slot) => (
-                  <div key={slot.id} className="flex flex-col items-center gap-1">
-                    <PlayingCardView
-                      card={slot.card}
-                      faceDown={!slot.faceUp}
-                      size="sm"
-                      ariaLabel={
-                        slot.faceUp
-                          ? `Recacher ${formatTabletopCardLabel(slot.card)}`
-                          : 'Retourner la carte'
-                      }
-                      onClick={() => setState((prev) => flipBoardSlot(prev, slot.id))}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setState((prev) => discardSlotCard(prev, slot.id))}
-                      className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[8px] bg-surface-night px-2 font-mono text-[11px] font-bold text-ink-muted uppercase"
-                    >
-                      Jeter
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-3 text-center text-[14px] font-medium text-ink-muted">
-                Table vide · pose une carte visible/cachée ou distribue une main privée ci-dessous.
-              </p>
-            )}
-          </div>
-        );
-      }
-
     }
   };
 
@@ -418,8 +279,6 @@ export function TabletopCardsView({
           {personalizeMessage(state.lastMessage, names)}
         </p>
       ) : null}
-
-      {renderSecretHandPanel()}
 
       {showPlayers ? <CardPlayersPanel game={game} state={state} update={setState} /> : null}
 

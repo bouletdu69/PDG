@@ -19,7 +19,6 @@ export const TABLETOP_GAME_SLUGS = [
   'la-gay-guerre',
   'le-dealeur',
   'l-autobus',
-  'dutch',
   'traversee-du-desert',
   'double-face',
   'ligne-verte',
@@ -49,8 +48,7 @@ export type TabletopCardLayout =
   | 'duel'
   | 'pile'
   | 'three_piles'
-  | 'secret_draw'
-  | 'free';
+  | 'secret_draw';
 
 export type TabletopDeckType = 'standard52' | 'tarot78';
 
@@ -58,8 +56,6 @@ export interface CardTabletopPreset {
   readonly kind: 'cards';
   readonly deckType: TabletopDeckType;
   readonly layout: TabletopCardLayout;
-  readonly allowSecretHand?: boolean;
-  readonly defaultHandSize?: number;
   readonly showRankTracker?: boolean;
 }
 
@@ -110,14 +106,6 @@ export function getTabletopPreset(
         deckType: 'standard52',
         layout: 'secret_draw',
         showRankTracker: true,
-      };
-    case 'dutch':
-      return {
-        kind: 'cards',
-        deckType: 'standard52',
-        layout: 'free',
-        allowSecretHand: true,
-        defaultHandSize: 4,
       };
   }
 }
@@ -385,6 +373,8 @@ export interface TabletopCard {
   readonly numericValue: number;
   readonly isRed: boolean;
   readonly isHead: boolean;
+  /** Plus ou moins : place occupée autour de la carte centrale de sa pile. */
+  readonly side?: 'top' | 'bottom';
 }
 
 const STANDARD52_RANKS: ReadonlyArray<{
@@ -618,7 +608,6 @@ export interface CardTabletopState {
   readonly piles: readonly (readonly TabletopCard[])[];
   readonly duel: CardDuelState | null;
   readonly secretCard: SecretDealerCardState | null;
-  readonly secretHand: readonly TabletopCard[];
   readonly horses: HorsesRaceState | null;
   readonly streak: number;
   readonly actionCount: number;
@@ -698,7 +687,6 @@ function buildInitialLayout(
   piles: TabletopCard[][];
   duel: CardDuelState | null;
   secretCard: SecretDealerCardState | null;
-  secretHand: TabletopCard[];
   horses: HorsesRaceState | null;
   lastMessage: string | null;
 } {
@@ -802,18 +790,13 @@ function buildInitialLayout(
         const card = drawPile.shift();
         return card ? [card] : [];
       });
-      lastMessage = 'Choisis une des 3 piles et annonce plus ou moins.';
+      lastMessage = 'Choisis une place en haut ou en bas, puis annonce plus ou moins.';
       break;
     }
     case 'secret_draw': {
       const card = drawPile.shift() ?? null;
       secretCard = { card, revealed: false };
       lastMessage = 'Le téléphone est le croupier : choisis une valeur, tu as 2 essais.';
-      break;
-    }
-    case 'free': {
-      piles = [];
-      lastMessage = 'Pioche sur la table ou distribue une main privée.';
       break;
     }
   }
@@ -825,7 +808,6 @@ function buildInitialLayout(
     piles,
     duel,
     secretCard,
-    secretHand: [],
     horses,
     lastMessage,
   };
@@ -1405,113 +1387,6 @@ export function resetHorsesRace(
   return redealBoard(state, rng);
 }
 
-export function drawToFreeTable(
-  state: CardTabletopState,
-  faceUp: boolean,
-  rng: Rng = createDefaultRng(),
-): CardTabletopState {
-  if (state.phase === 'finished') {
-    return state;
-  }
-  const res = drawWithReshuffle(state.drawPile, state.discardPile, 1, rng);
-  const card = res.drawn[0];
-  if (!card) {
-    return { ...state, lastMessage: 'Plus aucune carte disponible.' };
-  }
-  const slot: TabletopBoardSlot = {
-    id: `free-${Date.now()}-${state.actionCount + 1}-${card.id}`,
-    label: faceUp ? formatTabletopCardLabel(card) : 'Carte cachée',
-    group: 'table',
-    card,
-    faceUp,
-  };
-  return {
-    ...state,
-    drawPile: res.drawPile,
-    discardPile: res.discardPile,
-    slots: [...state.slots, slot],
-    actionCount: state.actionCount + 1,
-    lastMessage: faceUp
-      ? `${formatTabletopCardLabel(card)} posée sur la table.`
-      : '1 carte posée face cachée sur la table.',
-  };
-}
-
-export function discardSlotCard(
-  state: CardTabletopState,
-  slotId: string,
-): CardTabletopState {
-  if (state.phase === 'finished') {
-    return state;
-  }
-  const target = state.slots.find((slot) => slot.id === slotId);
-  if (!target) {
-    return state;
-  }
-  return {
-    ...state,
-    slots: state.slots.filter((slot) => slot.id !== slotId),
-    discardPile: [target.card, ...state.discardPile],
-    actionCount: state.actionCount + 1,
-    lastMessage: `${formatTabletopCardLabel(target.card)} défaussée.`,
-  };
-}
-
-export function drawToSecretHand(
-  state: CardTabletopState,
-  count: number,
-  rng: Rng = createDefaultRng(),
-): CardTabletopState {
-  if (state.phase === 'finished' || count <= 0) {
-    return state;
-  }
-  const res = drawWithReshuffle(state.drawPile, state.discardPile, count, rng);
-  if (res.drawn.length === 0) {
-    return { ...state, lastMessage: 'Plus aucune carte disponible.' };
-  }
-  return {
-    ...state,
-    drawPile: res.drawPile,
-    discardPile: res.discardPile,
-    secretHand: [...state.secretHand, ...res.drawn],
-    actionCount: state.actionCount + 1,
-    lastMessage: `${res.drawn.length} carte${res.drawn.length > 1 ? 's' : ''} ajoutée${res.drawn.length > 1 ? 's' : ''} à la main secrète.`,
-  };
-}
-
-export function discardFromSecretHand(
-  state: CardTabletopState,
-  cardId: string,
-): CardTabletopState {
-  if (state.phase === 'finished') {
-    return state;
-  }
-  const target = state.secretHand.find((card) => card.id === cardId);
-  if (!target) {
-    return state;
-  }
-  return {
-    ...state,
-    secretHand: state.secretHand.filter((card) => card.id !== cardId),
-    discardPile: [target, ...state.discardPile],
-    actionCount: state.actionCount + 1,
-    lastMessage: `${formatTabletopCardLabel(target)} défaussée.`,
-  };
-}
-
-export function clearSecretHandToDiscard(state: CardTabletopState): CardTabletopState {
-  if (state.phase === 'finished' || state.secretHand.length === 0) {
-    return state;
-  }
-  return {
-    ...state,
-    secretHand: [],
-    discardPile: [...state.secretHand, ...state.discardPile],
-    actionCount: state.actionCount + 1,
-    lastMessage: 'Main secrète défaussée.',
-  };
-}
-
 export function reshuffleFullDeck(
   state: CardTabletopState,
   rng: Rng = createDefaultRng(),
@@ -1560,36 +1435,36 @@ export type PileCall = 'red' | 'black' | 'higher' | 'lower';
 
 export const PILE_CALL_LIMIT = 8;
 
+export type PileSide = 'top' | 'bottom';
+
 export interface PileEnds {
   readonly center: TabletopCard | null;
-  /** Dernière carte posée au-dessus du centre, ou `null` si personne n'a encore dit « plus ». */
+  /** Dernière carte posée au-dessus du centre, ou `null` si la place est libre. */
   readonly top: TabletopCard | null;
-  /** Dernière carte posée en dessous, ou `null` si personne n'a encore dit « moins ». */
+  /** Dernière carte posée en dessous, ou `null` si la place est libre. */
   readonly bottom: TabletopCard | null;
 }
 
-/** Le haut ne fait que monter et le bas que descendre : les extrêmes sont les cartes visibles. */
 export function getPileEnds(pile: readonly TabletopCard[]): PileEnds {
   const [center = null, ...rest] = pile;
-  let top: TabletopCard | null = null;
-  let bottom: TabletopCard | null = null;
-  for (const card of center ? rest : []) {
-    if (card.numericValue > (top ?? center)!.numericValue) top = card;
-    if (card.numericValue < (bottom ?? center)!.numericValue) bottom = card;
-  }
-  return { center, top, bottom };
+  const last = (side: PileSide) => rest.filter((card) => card.side === side).pop() ?? null;
+  return { center, top: last('top'), bottom: last('bottom') };
 }
 
-/** Plus ou moins : « plus » joue au-dessus de la carte centrale, « moins » en dessous. */
+/**
+ * Plus ou moins : en haut comme en bas, on annonce plus ou moins que la carte déjà posée
+ * à cette place, ou que celle du centre si la place est libre.
+ */
 export function playThreePilesCall(
   state: CardTabletopState,
   pileIndex: number,
+  side: PileSide,
   call: 'higher' | 'lower',
   rng: Rng = createDefaultRng(),
 ): CardTabletopState {
   const pile = state.piles[pileIndex];
   const ends = getPileEnds(pile ?? []);
-  const reference = (call === 'higher' ? ends.top : ends.bottom) ?? ends.center;
+  const reference = ends[side] ?? ends.center;
   if (state.phase === 'finished' || state.layout !== 'three_piles' || !pile || !reference) {
     return state;
   }
@@ -1598,7 +1473,7 @@ export function playThreePilesCall(
   const card = res.drawn[0];
   if (!card) return { ...state, lastMessage: 'Plus de cartes : appuie sur Mélanger.' };
   const label = formatTabletopCardLabel(card);
-  const nextPile = [...pile, card];
+  const nextPile = [...pile, { ...card, side }];
   const replacePile = (value: readonly TabletopCard[]) =>
     state.piles.map((entry, index) => (index === pileIndex ? value : entry));
 

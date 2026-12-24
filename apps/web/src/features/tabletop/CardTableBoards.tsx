@@ -110,30 +110,37 @@ export function ThreePilesBoard({ state, update }: BoardProps) {
   const goal = getPileStreakGoal(state.difficulty);
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1">
         {state.piles.map((pile, index) => {
           const { center, top, bottom } = getPileEnds(pile);
-          const renderCall = (call: 'higher' | 'lower') => (
-            <button
-              type="button"
-              aria-label={`${call === 'higher' ? 'Plus' : 'Moins'} sur la pile ${index + 1}`}
-              disabled={!center}
-              onClick={() => guard(() => update((prev) => playThreePilesCall(prev, index, call)))}
-              className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[10px] bg-surface-paper px-1 font-display text-[14px] font-black text-ink-paper uppercase disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              {call === 'higher' ? 'Plus' : 'Moins'}
-            </button>
+          const renderCalls = (side: 'top' | 'bottom') => (
+            <div className="grid w-full grid-cols-2 gap-1">
+              {(['higher', 'lower'] as const).map((call) => (
+                <button
+                  key={call}
+                  type="button"
+                  aria-label={`${call === 'higher' ? 'Plus' : 'Moins'} en ${side === 'top' ? 'haut' : 'bas'} sur la pile ${index + 1}`}
+                  disabled={!center}
+                  onClick={() =>
+                    guard(() => update((prev) => playThreePilesCall(prev, index, side, call)))
+                  }
+                  className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[10px] bg-surface-paper font-display text-[24px] leading-none font-black text-ink-paper disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  {call === 'higher' ? '+' : '−'}
+                </button>
+              ))}
+            </div>
           );
           return (
             <div
               key={`pile-${index}`}
-              className="flex flex-col items-center gap-1.5 rounded-[12px] bg-surface-night/45 p-2"
+              className="flex flex-col items-center gap-1.5 rounded-[12px] bg-surface-night/45 p-1"
             >
-              {renderCall('higher')}
+              {renderCalls('top')}
               {top ? <PlayingCardView card={top} size="xs" /> : <EmptySpot />}
               <PlayingCardView card={center} size="xs" highlighted />
               {bottom ? <PlayingCardView card={bottom} size="xs" /> : <EmptySpot />}
-              {renderCall('lower')}
+              {renderCalls('bottom')}
               <span className="font-mono text-[12px] font-bold text-ink-light tabular-nums">
                 {pile.length} carte{pile.length > 1 ? 's' : ''}
               </span>
@@ -160,20 +167,10 @@ export function ThreePilesBoard({ state, update }: BoardProps) {
 
 export function DoubleFaceBoard({ state, update }: BoardProps) {
   const guard = useTapGuard(state.actionCount);
-  const hasPlayed = state.actionCount > 0;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-end justify-center gap-4">
-        <div className="flex flex-col items-center gap-1">
-          <PlayingCardView card={state.drawPile[0] ?? null} faceDown size="lg" ariaLabel="Paquet" />
-          <span className="font-mono text-[12px] font-bold text-ink-light">Paquet</span>
-        </div>
-        <div className="flex flex-col items-center gap-1">
-          <PlayingCardView card={state.piles[0]?.[state.piles[0].length - 1] ?? null} size="lg" />
-          <span className="font-mono text-[12px] font-bold text-ink-light">
-            {hasPlayed ? 'Retournée' : 'Départ'}
-          </span>
-        </div>
+      <div className="flex justify-center">
+        <PlayingCardView card={state.piles[0]?.[state.piles[0].length - 1] ?? null} size="lg" />
       </div>
       {state.difficulty === 'india' ? (
         <p className="text-center font-display text-[15px] font-black text-ink-light tabular-nums">

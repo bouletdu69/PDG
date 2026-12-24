@@ -3,18 +3,13 @@ import { CATALOG_GAMES } from '../catalog/games.js';
 import {
   TABLETOP_GAME_SLUGS,
   clearPile,
-  clearSecretHandToDiscard,
   createCardTabletopState,
   createStandard52Deck,
   createTarot78Deck,
   dealDuelPair,
-  discardFromSecretHand,
-  discardSlotCard,
   drawHorseCard,
   drawSecretDealerCard,
-  drawToFreeTable,
   drawToPile,
-  drawToSecretHand,
   evaluate421,
   evaluateJeuDuDe,
   evaluateQuintuplo,
@@ -42,7 +37,7 @@ function createSeqRng(values: readonly number[]): () => number {
 }
 
 describe('tabletop registry & catalog alignment', () => {
-  it('matches every non-E03 non-QR non-oral catalog game exactly (16 slugs)', () => {
+  it('matches every non-E03 non-QR non-oral catalog game exactly (15 slugs)', () => {
     const e03Slugs = new Set([
       'kinito',
       'precho',
@@ -63,7 +58,7 @@ describe('tabletop registry & catalog alignment', () => {
       .map((game) => game.slug)
       .sort();
 
-    expect(TABLETOP_GAME_SLUGS).toHaveLength(16);
+    expect(TABLETOP_GAME_SLUGS).toHaveLength(15);
     expect([...TABLETOP_GAME_SLUGS].sort()).toEqual(expected);
     expect(isTabletopGameSlug('le-podeck')).toBe(false);
 
@@ -220,18 +215,5 @@ describe('tabletop card & tarot engine', () => {
     expect(dealer.secretCard?.revealed).toBe(true);
     dealer = drawSecretDealerCard(dealer, createSeqRng([0.5]));
     expect(dealer.secretCard?.revealed).toBe(false);
-  });
-
-  it('handles the free table and secret hands', () => {
-    let dutch = createCardTabletopState('dutch', 'souka', createSeqRng([0.1]));
-    dutch = drawToFreeTable(dutch, true, createSeqRng([0.2]));
-    dutch = drawToSecretHand(dutch, 4, createSeqRng([0.3]));
-    expect(dutch.slots).toHaveLength(1);
-    expect(dutch.secretHand).toHaveLength(4);
-    dutch = discardSlotCard(dutch, dutch.slots[0]!.id);
-    dutch = discardFromSecretHand(dutch, dutch.secretHand[0]!.id);
-    dutch = clearSecretHandToDiscard(dutch);
-    expect(dutch.secretHand).toHaveLength(0);
-    expect(dutch.discardPile).toHaveLength(5);
   });
 });

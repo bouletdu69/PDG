@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
-  GREEN_LINE_CARDS,
   GREEN_LINE_MAX_PLAYERS,
   answerGreenLine,
   createGreenLineState,
-  dealNextGreenLine,
   formatTabletopCardLabel,
   getGreenLineAnswers,
   getGreenLineStage,
   getGreenLineZone,
-  getNextGreenLinePlayer,
+  isGreenLineTurnOver,
   passGreenLineTurn,
   setGreenLinePlayerCount,
   type GreenLineAnswer,
@@ -48,7 +46,7 @@ const QUESTIONS: readonly string[] = [
 ];
 const ZONES = [
   { zone: 'drink', title: 'Boire', hint: 'raté, tu bois', first: 0, count: 4 },
-  { zone: 'center', title: 'Milieu', hint: 'juste, tu distribues ; raté, tu bois', first: 8, count: 2 },
+  { zone: 'center', title: 'Milieu', hint: 'tu distribues ou tu bois', first: 8, count: 2 },
   { zone: 'give', title: 'Distribuer', hint: 'juste, tu distribues', first: 4, count: 4 },
 ] as const;
 const ZONE_TITLES = { drink: 'Ligne boire', give: 'Ligne distribuer', center: 'Milieu' } as const;
@@ -85,11 +83,10 @@ export function GreenLineView({
     saveTabletopGameState('ligne-verte', state);
   }, [state, initialState]);
 
-  const board = state.boards[state.turn];
   const answers = getGreenLineAnswers(state);
-  const next = getNextGreenLinePlayer(state);
-  const current = board && state.step === 'answer' ? board.revealed : null;
-  const isAllDone = next === null;
+  const isTurnOver = isGreenLineTurnOver(state);
+  const player = playerLabel(state.turn);
+  const nextPlayer = playerLabel((state.turn + 1) % state.scores.length);
 
   return (
     <CardTableFrame
@@ -97,7 +94,7 @@ export function GreenLineView({
       difficulty={state.difficulty}
       onDifficultyChange={(difficulty) => setState((prev) => ({ ...prev, difficulty }))}
       isFinished={state.phase === 'finished'}
-      title={isAllDone ? 'Tout le monde a fini' : `À ${playerLabel(state.turn)} de jouer`}
+      title={isTurnOver ? `${player} a fini` : `À ${player} de jouer`}
       turn={state.turn}
       verdict={state.verdict}
       isBadNews={state.verdict?.includes(' boit ') ?? false}
@@ -128,15 +125,15 @@ export function GreenLineView({
             {title} · {hint}
           </p>
           <div className="flex justify-center gap-2">
-            {board?.cards.slice(first, first + count).map((card, offset) => {
+            {state.cards.slice(first, first + count).map((card, offset) => {
               const index = first + offset;
-              const isUp = index < board.revealed;
+              const isUp = index < state.revealed;
               return (
                 <PlayingCardView
                   key={card.id}
                   card={card}
                   faceDown={!isUp}
-                  highlighted={index === current}
+                  highlighted={index === state.revealed}
                   size="xs"
                   ariaLabel={`${title} ${offset + 1} : ${isUp ? formatTabletopCardLabel(card) : 'carte cachée'}`}
                 />
@@ -146,10 +143,10 @@ export function GreenLineView({
         </div>
       ))}
 
-      {current !== null && current < GREEN_LINE_CARDS ? (
+      {!isTurnOver ? (
         <>
           <p className="text-center font-display text-[16px] font-black text-primary-amber">
-            {ZONE_TITLES[getGreenLineZone(current)]} : {QUESTIONS[getGreenLineStage(current)]}
+            {ZONE_TITLES[getGreenLineZone(state.revealed)]} : {QUESTIONS[getGreenLineStage(state.revealed)]}
           </p>
           <div
             className={`grid gap-2 ${
@@ -182,13 +179,11 @@ export function GreenLineView({
       ) : (
         <button
           type="button"
-          onClick={() =>
-            guard(() => setState((prev) => (isAllDone ? dealNextGreenLine(prev) : passGreenLineTurn(prev))))
-          }
+          onClick={() => guard(() => setState((prev) => passGreenLineTurn(prev)))}
           className={PRIMARY_BTN}
         >
           <CardsIcon size={18} />
-          <span>{next === null ? 'Nouvelles lignes' : `Au tour de ${playerLabel(next)}`}</span>
+          <span>Au tour de {nextPlayer}</span>
         </button>
       )}
     </CardTableFrame>

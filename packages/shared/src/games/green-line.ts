@@ -12,8 +12,9 @@ import {
 import type { Rng } from './types.js';
 
 /**
- * Ligne verte : chacun a sa ligne « boire » (cartes 0 à 3), sa ligne « distribuer » (4 à 7)
- * et ses 2 cartes centrales (8 et 9). À son tour, un joueur annonce une seule carte.
+ * Ligne verte : une ligne « boire » (cartes 0 à 3), une ligne « distribuer » (4 à 7) et
+ * 2 cartes centrales (8 et 9). Un joueur annonce les 10 cartes, puis le suivant en reçoit
+ * de nouvelles.
  */
 export const GREEN_LINE_CARDS = 10;
 export const GREEN_LINE_MIN_PLAYERS = 2;
@@ -22,20 +23,15 @@ export const GREEN_LINE_MAX_PLAYERS = 12;
 export type GreenLineAnswer = AutobusAnswer;
 export type GreenLineZone = 'drink' | 'give' | 'center';
 
-export interface GreenLineBoard {
-  readonly cards: readonly TabletopCard[];
-  readonly revealed: number;
-}
-
 export interface GreenLineState {
   readonly slug: 'ligne-verte';
   readonly difficulty: DifficultyLevel;
   readonly phase: 'playing' | 'finished';
   readonly scores: readonly CardPlayerScore[];
-  readonly boards: readonly GreenLineBoard[];
   readonly turn: number;
-  /** `result` : la carte du joueur vient d'être retournée, on attend le suivant. */
-  readonly step: 'answer' | 'result';
+  /** Les 10 cartes du joueur en cours. */
+  readonly cards: readonly TabletopCard[];
+  readonly revealed: number;
   readonly lastCorrect: boolean | null;
   readonly moveCount: number;
   readonly verdict: string | null;
@@ -54,9 +50,8 @@ const SIPS: Readonly<Partial<Record<DifficultyLevel, readonly number[]>>> = {
   india: [2, 4, 6, 8, 10],
 };
 
-function dealBoard(rng: Rng): GreenLineBoard {
-  const cards = shuffleTabletopCards(createStandard52Deck(), rng).slice(0, GREEN_LINE_CARDS);
-  return { cards, revealed: 0 };
+function dealCards(rng: Rng): readonly TabletopCard[] {
+  return shuffleTabletopCards(createStandard52Deck(), rng).slice(0, GREEN_LINE_CARDS);
 }
 
 export function createGreenLineState(
@@ -70,9 +65,9 @@ export function createGreenLineState(
     difficulty,
     phase: 'playing',
     scores: Array.from({ length: count }, () => EMPTY_SCORE),
-    boards: Array.from({ length: count }, () => dealBoard(rng)),
     turn: 0,
-    step: 'answer',
+    cards: dealCards(rng),
+    revealed: 0,
     lastCorrect: null,
     moveCount: 0,
     verdict: null,
@@ -80,11 +75,7 @@ export function createGreenLineState(
 }
 
 /** On peut toujours ajouter un joueur ; en retirer seulement avant la première annonce. */
-export function setGreenLinePlayerCount(
-  state: GreenLineState,
-  count: number,
-  rng: Rng = createDefaultRng(),
-): GreenLineState {
+export function setGreenLinePlayerCount(state: GreenLineState, count: number): GreenLineState {
   const isShrinking = count < state.scores.length;
   if (
     count < GREEN_LINE_MIN_PLAYERS ||
@@ -96,7 +87,6 @@ export function setGreenLinePlayerCount(
   return {
     ...state,
     scores: Array.from({ length: count }, (_, i) => state.scores[i] ?? EMPTY_SCORE),
-    boards: Array.from({ length: count }, (_, i) => state.boards[i] ?? dealBoard(rng)),
   };
 }
 
@@ -109,21 +99,27 @@ export function getGreenLineStage(index: number): number {
   return index < 8 ? index % 4 : 4;
 }
 
-export function getGreenLineAnswers(state: GreenLineState): readonly GreenLineAnswer[] {
-  const board = state.boards[state.turn];
-  if (state.phase === 'finished' || state.step !== 'answer' || !board) return [];
-  return board.revealed < GREEN_LINE_CARDS
-    ? (ANSWERS[getGreenLineStage(board.revealed)] ?? [])
-    : [];
+/** Le joueur en cours a retourné ses 10 cartes : c'est au suivant. */
+export function isGreenLineTurnOver(state: GreenLineState): boolean {
+  return state.revealed >= GREEN_LINE_CARDS;
 }
 
-function isCorrect(board: GreenLineBoard, index: number, answer: GreenLineAnswer): boolean {
-  const card = board.cards[index];
+export function getGreenLineAnswers(state: GreenLineState): readonly GreenLineAnswer[] {
+  if (state.phase === 'finished' || isGreenLineTurnOver(state)) return [];
+  return ANSWERS[getGreenLineStage(state.revealed)] ?? [];
+}
+
+function isCorrect(
+  cards: readonly TabletopCard[],
+  index: number,
+  answer: GreenLineAnswer,
+): boolean {
+  const card = cards[index];
   if (!card) return false;
   const lineStart = index - (index % 4);
   const value = card.numericValue;
-  const first = board.cards[lineStart]?.numericValue ?? value;
-  const second = board.cards[lineStart + 1]?.numericValue ?? value;
+  const first = cards[lineStart]?.numericValue ?? value;
+  const second = cards[lineStart + 1]?.numericValue ?? value;
   const low = Math.min(first, second);
   const high = Math.max(first, second);
   switch (getGreenLineStage(index)) {
@@ -139,13 +135,12 @@ function isCorrect(board: GreenLineBoard, index: number, answer: GreenLineAnswer
 }
 
 export function answerGreenLine(state: GreenLineState, answer: GreenLineAnswer): GreenLineState {
-  const board = state.boards[state.turn];
-  if (!board || !getGreenLineAnswers(state).includes(answer)) return state;
-  const index = board.revealed;
-  const card = board.cards[index];
+  if (!getGreenLineAnswers(state).includes(answer)) return state;
+  const index = state.revealed;
+  const card = state.cards[index];
   if (!card) return state;
 
-  const correct = isCorrect(board, index, answer);
+  const correct = isCorrect(state.cards, index, answer);
   const zone = getGreenLineZone(index);
   const gives = correct && zone !== 'drink';
   const drinks = !correct && zone !== 'give';
@@ -167,9 +162,7 @@ export function answerGreenLine(state: GreenLineState, answer: GreenLineAnswer):
 
   return {
     ...state,
-    boards: state.boards.map((entry, i) =>
-      i === state.turn ? { ...entry, revealed: index + 1 } : entry,
-    ),
+    revealed: index + 1,
     scores: state.scores.map((score, i) =>
       i !== state.turn
         ? score
@@ -180,46 +173,25 @@ export function answerGreenLine(state: GreenLineState, answer: GreenLineAnswer):
             shots: (score.shots ?? 0) + (drinks && isShot ? 1 : 0),
           },
     ),
-    step: 'result',
     lastCorrect: correct,
     moveCount: state.moveCount + 1,
     verdict: `${formatTabletopCardLabel(card)} : ${correct ? 'bien vu' : 'raté'}, ${effect}`,
   };
 }
 
-/** Prochain joueur qui n'a pas fini sa ligne, ou `null` quand tout le monde a terminé. */
-export function getNextGreenLinePlayer(state: GreenLineState): number | null {
-  const count = state.boards.length;
-  for (let offset = 1; offset <= count; offset += 1) {
-    const player = (state.turn + offset) % count;
-    if ((state.boards[player]?.revealed ?? 0) < GREEN_LINE_CARDS) return player;
-  }
-  return null;
-}
-
-export function passGreenLineTurn(state: GreenLineState): GreenLineState {
-  const next = getNextGreenLinePlayer(state);
-  if (state.phase === 'finished' || state.step !== 'result' || next === null) return state;
-  return {
-    ...state,
-    turn: next,
-    step: 'answer',
-    lastCorrect: null,
-    moveCount: state.moveCount + 1,
-    verdict: null,
-  };
-}
-
-/** Tout le monde a fini : nouvelles cartes, les gorgées continuent de s'additionner. */
-export function dealNextGreenLine(
+/** Joueur suivant, avec de nouvelles cartes ; les gorgées continuent de s'additionner. */
+export function passGreenLineTurn(
   state: GreenLineState,
   rng: Rng = createDefaultRng(),
 ): GreenLineState {
-  if (state.phase === 'finished' || getNextGreenLinePlayer(state) !== null) return state;
+  if (state.phase === 'finished' || !isGreenLineTurnOver(state)) return state;
   return {
-    ...createGreenLineState(state.difficulty, state.scores.length, rng),
-    scores: state.scores,
+    ...state,
     turn: (state.turn + 1) % state.scores.length,
+    cards: dealCards(rng),
+    revealed: 0,
+    lastCorrect: null,
     moveCount: state.moveCount + 1,
+    verdict: null,
   };
 }

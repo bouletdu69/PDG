@@ -45,7 +45,6 @@ const VALID_CARD_LAYOUTS = new Set<string>([
   'pile',
   'three_piles',
   'secret_draw',
-  'free',
 ]);
 const VALID_DECK_TYPES = new Set<string>(['standard52', 'tarot78']);
 const VALID_SUITS = new Set<string>(['hearts', 'diamonds', 'spades', 'clubs', 'trump', 'excuse']);
@@ -224,8 +223,14 @@ export function isValidCardTabletopState(
   if (!Array.isArray(value.piles)) return false;
   for (const pile of value.piles) {
     if (!Array.isArray(pile) || !pile.every(isValidTabletopCard)) return false;
+    // Une partie d'avant les places en haut et en bas ne peut pas être reprise.
+    if (
+      value.layout === 'three_piles' &&
+      pile.slice(1).some((card) => card.side !== 'top' && card.side !== 'bottom')
+    ) {
+      return false;
+    }
   }
-  if (!Array.isArray(value.secretHand) || !value.secretHand.every(isValidTabletopCard)) return false;
   if (typeof value.streak !== 'number' || !Number.isFinite(value.streak) || value.streak < 0) {
     return false;
   }
@@ -342,17 +347,10 @@ export function isValidGreenLineState(value: unknown): value is GreenLineState {
   const count = (value.scores as unknown[]).length;
   return (
     isCount(value.turn, count - 1) &&
-    (value.step === 'answer' || value.step === 'result') &&
     (value.lastCorrect === null || typeof value.lastCorrect === 'boolean') &&
-    Array.isArray(value.boards) &&
-    value.boards.length === count &&
-    value.boards.every(
-      (board) =>
-        isPlainRecord(board) &&
-        isCardList(board.cards, GREEN_LINE_CARDS) &&
-        board.cards.length === GREEN_LINE_CARDS &&
-        isCount(board.revealed, GREEN_LINE_CARDS),
-    )
+    isCardList(value.cards, GREEN_LINE_CARDS) &&
+    value.cards.length === GREEN_LINE_CARDS &&
+    isCount(value.revealed, GREEN_LINE_CARDS)
   );
 }
 

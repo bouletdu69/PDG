@@ -77,23 +77,41 @@ describe('Plus ou moins', () => {
     };
   }
 
-  it('plays above and below the centre at any time', () => {
-    let state = playThreePilesCall(three('souka', [c('7'), c('3'), c('9')]), 0, 'higher');
-    state = playThreePilesCall(state, 0, 'lower');
+  it('plays plus or minus on both spots, against the card already there', () => {
+    const draws = [c('7'), c('6', 'hearts'), c('9'), c('8', 'clubs')];
+    let state = playThreePilesCall(three('souka', draws), 0, 'top', 'higher');
+    // En bas, la place est libre : on se compare au centre (5), et « plus » y est permis.
+    state = playThreePilesCall(state, 0, 'bottom', 'higher');
     expect(getPileEnds(state.piles[0] ?? [])).toMatchObject({
       center: { rank: '5' },
       top: { rank: '7' },
-      bottom: { rank: '3' },
+      bottom: { rank: '6' },
     });
     expect(passPileTurn(state)).toBe(state);
-    state = playThreePilesCall(state, 0, 'higher');
-    expect(getPileEnds(state.piles[0] ?? []).top?.rank).toBe('9');
+    state = playThreePilesCall(state, 0, 'top', 'higher');
     expect(state.streak).toBe(3);
     expect(passPileTurn(state).streak).toBe(0);
+    // Le 8 bat le centre, mais il est bien « moins » que le 9 en haut.
+    state = playThreePilesCall(state, 0, 'top', 'lower');
+    expect(getPileEnds(state.piles[0] ?? [])).toMatchObject({
+      center: { rank: '5' },
+      top: { rank: '8' },
+      bottom: { rank: '6' },
+    });
+    expect(state.piles[0]).toHaveLength(5);
+  });
+
+  it('drinks every card turned in the column, replaced ones included', () => {
+    let state = three('souka', [c('7'), c('9'), c('2'), c('10')]);
+    state = playThreePilesCall(state, 0, 'top', 'higher');
+    state = playThreePilesCall(state, 0, 'top', 'higher');
+    state = playThreePilesCall(state, 0, 'top', 'higher');
+    expect(state.lastMessage).toContain('Joueur 1 boit 4 gorgées');
+    expect(getPileEnds(state.piles[0] ?? [])).toMatchObject({ top: null, bottom: null });
   });
 
   it('drinks and replaces only the failed pile', () => {
-    const state = playThreePilesCall(three('india', [c('2'), c('10')]), 0, 'higher');
+    const state = playThreePilesCall(three('india', [c('2'), c('10')]), 0, 'top', 'higher');
     expect(state.lastMessage).toContain('Joueur 1 boit 2 gorgées');
     expect(state.piles.map((pile) => pile.length)).toEqual([1, 1, 1]);
     expect(state.piles[0]?.[0]?.rank).toBe('10');
@@ -102,7 +120,7 @@ describe('Plus ou moins', () => {
 
   it('treats the same value as a cul sec, except in souka', () => {
     const tie = (level: DifficultyLevel) =>
-      playThreePilesCall(three(level, [c('5', 'hearts'), c('10')]), 0, 'higher').lastMessage;
+      playThreePilesCall(three(level, [c('5', 'hearts'), c('10')]), 0, 'bottom', 'higher').lastMessage;
     expect(tie('india')).toContain('cul sec');
     expect(tie('souka')).toContain('Joueur 1 boit 2 gorgées');
   });

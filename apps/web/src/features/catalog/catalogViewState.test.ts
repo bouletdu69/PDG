@@ -25,7 +25,7 @@ describe('catalogViewState helpers', () => {
     expect(getCatalogEmptyState(CATALOG_GAMES, '   ', 'all')).toEqual({
       kind: 'none',
       displayQuery: '',
-      globalMatchesCount: 27,
+      globalMatchesCount: 26,
     });
   });
 
