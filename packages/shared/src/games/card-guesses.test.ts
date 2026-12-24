@@ -46,7 +46,7 @@ function pile(difficulty: DifficultyLevel, top: TabletopCard, next: TabletopCard
   } satisfies CardTabletopState;
 }
 
-describe('Plu ou moin : annonces validées', () => {
+describe('Purple : annonces validées', () => {
   it('accepts a correct combo and unlocks passing at 3 cards, keeping the pile', () => {
     let state = pile('india', c('5'), [c('8', 'hearts'), c('3'), c('9')]);
     expect(passPileTurn(state)).toBe(state);
@@ -275,7 +275,7 @@ describe('Tours et gorgées par joueur', () => {
     expect(at(reshuffleFullDeck(won)).turn).toBe(1);
   });
 
-  it('plu ou moin: the drinker replays, passing hands the pile over', () => {
+  it('purple: the drinker replays, passing hands the pile over', () => {
     const tie = playPileCalls(pile('india', c('5'), [c('5', 'hearts')]), ['higher']);
     expect(at(clearPile(tie, 0))).toMatchObject({ turn: 0, scores: [{ culSecs: 1 }, {}] });
     let state: CardTabletopState = pile('india', c('5'), [c('8'), c('9'), c('10')]);

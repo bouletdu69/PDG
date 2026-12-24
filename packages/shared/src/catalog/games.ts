@@ -96,7 +96,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
   {
     id: 'plu-ou-moin',
     slug: 'plu-ou-moin',
-    name: 'Plu ou moin',
+    name: 'Purple',
     zone: 'table_de_jeu',
     mode: 'jouable_local',
     playable: true,

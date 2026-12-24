@@ -1428,7 +1428,7 @@ export function finishCardTabletop(state: CardTabletopState): CardTabletopState 
 }
 
 /* ========================================================================== */
-/*  Annonces arbitrées : Plu ou moin, L'autobus, Le dealeur                   */
+/*  Annonces arbitrées : Purple, L'autobus, Le dealeur                   */
 /* ========================================================================== */
 
 export type PileCall = 'red' | 'black' | 'higher' | 'lower';
