@@ -257,6 +257,14 @@ export function PlayIcon(props: IconProps) {
   );
 }
 
+export function PauseIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M8 5v14M16 5v14" strokeWidth={4} />
+    </SvgBase>
+  );
+}
+
 export function MinusIcon(props: IconProps) {
   return (
     <SvgBase {...props}>

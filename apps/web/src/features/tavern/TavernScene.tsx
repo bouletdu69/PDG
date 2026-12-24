@@ -165,6 +165,24 @@ export function TavernScene({ dimmed, onSelectZone }: TavernSceneProps) {
         <span className="fx-foam absolute" style={{ left: '68.5%', top: '35.5%', animationDelay: '0s' }} />
         <span className="fx-foam absolute" style={{ left: '70%', top: '36%', animationDelay: '1.5s' }} />
 
+        {/* Cigarette smoke curling up from the ghost */}
+        <svg
+          className="absolute overflow-visible"
+          style={{ left: '27.6%', top: '52.1%', width: '5.8%', height: '5.6%' }}
+          viewBox="0 0 44 75"
+          fill="none"
+          stroke="#f1e9e2"
+          strokeLinecap="round"
+        >
+          <path className="fx-smoke" d="M20 74 C12 60 30 52 22 38 C15 25 28 18 23 4" strokeWidth="4" />
+          <path
+            className="fx-smoke"
+            d="M20 74 C28 62 14 52 23 40 C31 28 18 20 26 8"
+            strokeWidth="3"
+            style={{ animationDelay: '-2s' }}
+          />
+        </svg>
+
         {/* Friend asleep on the sofa */}
         <span className="fx-zzz absolute" style={{ left: '15%', top: '67%', animationDelay: '1.2s' }}>
           z

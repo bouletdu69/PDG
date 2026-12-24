@@ -67,7 +67,10 @@ export interface DiceTableState {
   readonly quintuplo: QuintuploRound;
   /** Jeu du dé : gorgées de base, choisies par la table. */
   readonly baseSips: 2 | 3;
+  /** Jeu du dé : heure du dernier départ du chrono, `null` à l'arrêt ou en pause. */
   readonly startedAtMs: number | null;
+  /** Jeu du dé : temps déjà écoulé avant ce départ. */
+  readonly elapsedMs?: number;
   readonly awaitingLastHand: boolean;
 }
 
@@ -106,6 +109,7 @@ export function createDiceTableState(
     quintuplo: EMPTY_QUINTUPLO,
     baseSips: 2,
     startedAtMs: null,
+    elapsedMs: 0,
     awaitingLastHand: false,
   };
 }
@@ -145,8 +149,8 @@ export function setDiceTableDifficulty(
   difficulty: DifficultyLevel,
 ): DiceTableState {
   if (state.difficulty === difficulty || !isDiceTableBetweenRounds(state)) return state;
-  // Le chrono repart avec le niveau : une longue partie ne fait pas exploser les gorgées.
-  return { ...state, difficulty, losses: state.losses.map(() => 0), startedAtMs: null };
+  // Le chrono revient à zéro avec le niveau : une longue partie ne fait pas exploser les gorgées.
+  return { ...state, difficulty, losses: state.losses.map(() => 0), startedAtMs: null, elapsedMs: 0 };
 }
 
 export function finishDiceTable(state: DiceTableState): DiceTableState {
@@ -346,9 +350,25 @@ function rollTogether(state: DiceTableState, rng: Rng): DiceTableState {
 
 /* ---------- Jeu du dé ---------- */
 
+export function getDiceTimerMs(state: DiceTableState, nowMs: number): number {
+  const running = state.startedAtMs === null ? 0 : Math.max(0, nowMs - state.startedAtMs);
+  return (state.elapsedMs ?? 0) + running;
+}
+
+export function toggleDiceTimer(state: DiceTableState, nowMs: number = Date.now()): DiceTableState {
+  return state.startedAtMs === null
+    ? { ...state, startedAtMs: nowMs }
+    : { ...state, startedAtMs: null, elapsedMs: getDiceTimerMs(state, nowMs) };
+}
+
+/** Le chrono et les gorgées repartent de zéro ; il continue de tourner s'il tournait. */
+export function resetDiceTimer(state: DiceTableState, nowMs: number = Date.now()): DiceTableState {
+  return { ...state, startedAtMs: state.startedAtMs === null ? null : nowMs, elapsedMs: 0 };
+}
+
 export function getDiceTier(state: DiceTableState, nowMs: number): number {
-  if (state.startedAtMs === null || state.difficulty === 'souka') return 0;
-  return Math.max(0, Math.floor((nowMs - state.startedAtMs) / DICE_TIER_MS));
+  if (state.difficulty === 'souka') return 0;
+  return Math.floor(getDiceTimerMs(state, nowMs) / DICE_TIER_MS);
 }
 
 export function getJeuDuDeSips(state: DiceTableState, base: number, nowMs: number): number {
@@ -365,14 +385,12 @@ function rollSingle(state: DiceTableState, rng: Rng, nowMs: number): DiceTableSt
   const value = rollDie(rng);
   const count = state.scores.length;
   const player = state.turn;
-  const startedAtMs = state.difficulty === 'souka' ? null : (state.startedAtMs ?? nowMs);
-  const started = { ...state, startedAtMs };
-  const sips = getJeuDuDeSips(started, state.baseSips, nowMs);
+  const sips = getJeuDuDeSips(state, state.baseSips, nowMs);
   // Les noms suivent le sens des aiguilles d'une montre : le suivant est à gauche.
   const left = (player + 1) % count;
   const right = (player - 1 + count) % count;
   const next: DiceTableState = {
-    ...started,
+    ...state,
     dice: [value],
     rollCount: state.rollCount + 1,
     turn: left,
@@ -390,7 +408,7 @@ function rollSingle(state: DiceTableState, rng: Rng, nowMs: number): DiceTableSt
     case 3:
       return drink(player, '');
     case 4: {
-      const given = getJeuDuDeSips(started, 5, nowMs);
+      const given = getJeuDuDeSips(state, 5, nowMs);
       return {
         ...next,
         scores: addScore(state.scores, player, { given }),

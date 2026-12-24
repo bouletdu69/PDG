@@ -10,16 +10,19 @@ import {
   evaluate421,
   finishDiceTable,
   formatQuintuploClaim,
+  getDiceTimerMs,
   getJeuDuDeSips,
   getQuintuploSips,
   isClaimAtLeast,
   isDiceTableBetweenRounds,
   pickLastHand,
   readQuintuploHand,
+  resetDiceTimer,
   rollDiceTable,
   setDiceTableBaseSips,
   setDiceTableDifficulty,
   setDiceTablePlayerCount,
+  toggleDiceTimer,
   type DiceTableScore,
   type DiceTableSlug,
   type DiceTableState,
@@ -28,7 +31,7 @@ import {
   type QuintuploClaim,
 } from '@cdi/shared/games';
 import { HoldToReveal } from '../../components/HoldToReveal.js';
-import { DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
+import { DiceIcon, PauseIcon, PlayIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from '../local-games/DiceFace.js';
 import { useDiceRoll } from '../local-games/diceRoll.js';
 import { DiceTray } from '../local-games/DiceTray.js';
@@ -150,17 +153,29 @@ function Throws421({ state }: { state: DiceTableState }) {
   );
 }
 
+function formatTimer(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 function PenaltyPanel({ state, update }: PartProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const isRunning = state.startedAtMs !== null && state.difficulty !== 'souka';
+  const hasTimer = state.difficulty !== 'souka';
+  const isRunning = hasTimer && state.startedAtMs !== null;
   useEffect(() => {
     if (!isRunning) return;
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const timer = window.setInterval(() => setNowMs(Date.now()), 250);
     return () => window.clearInterval(timer);
   }, [isRunning]);
 
   const now = Math.max(nowMs, state.startedAtMs ?? 0);
   const sips = getJeuDuDeSips(state, state.baseSips, now);
+  const timerMs = getDiceTimerMs(state, now);
+  const act = (change: (prev: DiceTableState, at: number) => DiceTableState) => {
+    const at = Date.now();
+    setNowMs(at);
+    update((prev) => change(prev, at));
+  };
   return (
     <div className={PANEL}>
       <div className="flex items-center justify-between gap-2">
@@ -182,6 +197,41 @@ function PenaltyPanel({ state, update }: PartProps) {
           ))}
         </div>
       </div>
+      {hasTimer ? (
+        <>
+          <div className="flex items-baseline justify-between gap-2">
+            <span
+              role="timer"
+              aria-label="Chrono"
+              className="font-mono text-[28px] leading-none font-bold text-primary-amber tabular-nums"
+            >
+              {formatTimer(timerMs)}
+            </span>
+            <span className="text-right text-[13px] font-semibold text-ink-muted tabular-nums">
+              {state.difficulty === 'nico' ? 'Gorgées doublées' : '+1 gorgée'} toutes les 5 min
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => act(toggleDiceTimer)}
+              className={`${CHIP} gap-1.5 ${isRunning ? CHIP_OFF : CHIP_ON}`}
+            >
+              {isRunning ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
+              <span>{isRunning ? 'Pause' : timerMs > 0 ? 'Reprendre' : 'Démarrer'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={timerMs === 0}
+              onClick={() => act(resetDiceTimer)}
+              className={`${CHIP} gap-1.5 ${CHIP_OFF}`}
+            >
+              <RefreshIcon size={16} />
+              <span>Remettre à zéro</span>
+            </button>
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -13,6 +13,8 @@ import {
   setDiceTableDifficulty,
   setDiceTablePlayerCount,
   type DiceTableState,
+  resetDiceTimer,
+  toggleDiceTimer,
 } from './dice-table.js';
 import type { DieValue } from './types.js';
 
@@ -112,21 +114,44 @@ describe('Jeu du dé arbitré', () => {
     expect(done.turn).toBe(1);
   });
 
+  const timed = (level: 'souka' | 'india' | 'nico') =>
+    toggleDiceTimer(createDiceTableState('le-jeu-du-de', level, 2), 0);
+  const sipsAt = (state: DiceTableState, now: number) =>
+    rollDiceTable(state, dice(3), now).scores[0]?.drunk;
+
   it('raises the sips every 5 minutes in india and doubles them in nico', () => {
-    const later = (level: 'india' | 'nico') => {
-      const first = rollDiceTable(createDiceTableState('le-jeu-du-de', level, 2), dice(4), 0);
-      return rollDiceTable(first, dice(3), 2 * DICE_TIER_MS).scores[1]?.drunk;
-    };
-    expect(later('india')).toBe(4);
-    expect(later('nico')).toBe(8);
+    expect(sipsAt(timed('india'), DICE_TIER_MS - 1)).toBe(2);
+    expect(sipsAt(timed('india'), 2 * DICE_TIER_MS)).toBe(4);
+    expect(sipsAt(timed('nico'), 2 * DICE_TIER_MS)).toBe(8);
+    expect(sipsAt(timed('souka'), 2 * DICE_TIER_MS)).toBe(2);
+    expect(rollDiceTable(timed('india'), dice(4), DICE_TIER_MS).scores[0]?.given).toBe(6);
   });
 
-  it('restarts the timer when the level changes after a long game', () => {
+  it('only counts the time while the timer runs, and starts it on demand', () => {
+    const idle = createDiceTableState('le-jeu-du-de', 'india', 2);
+    expect(rollDiceTable(idle, dice(3), 0).startedAtMs).toBeNull();
+    expect(sipsAt(idle, 9 * DICE_TIER_MS)).toBe(2);
+    const paused = toggleDiceTimer(timed('india'), DICE_TIER_MS);
+    expect(sipsAt(paused, 9 * DICE_TIER_MS)).toBe(3);
+    const resumed = toggleDiceTimer(paused, 9 * DICE_TIER_MS);
+    expect(sipsAt(resumed, 10 * DICE_TIER_MS)).toBe(4);
+  });
+
+  it('resets the timer and the sips without changing whether it runs', () => {
+    const late = 3 * DICE_TIER_MS;
+    const running = resetDiceTimer(timed('nico'), late);
+    expect(sipsAt(running, late)).toBe(2);
+    expect(sipsAt(running, late + DICE_TIER_MS)).toBe(4);
+    const paused = resetDiceTimer(toggleDiceTimer(timed('nico'), late), late);
+    expect(paused).toMatchObject({ startedAtMs: null, elapsedMs: 0 });
+  });
+
+  it('puts the timer back to zero when the level changes after a long game', () => {
     const late = 8 * DICE_TIER_MS;
     for (const level of ['souka', 'india'] as const) {
-      const first = rollDiceTable(createDiceTableState('le-jeu-du-de', level, 2), dice(4), 0);
-      const nico = rollDiceTable(setDiceTableDifficulty(first, 'nico'), dice(3), late);
-      expect(nico.scores[1]?.drunk).toBe(2);
+      const paused = toggleDiceTimer(timed(level), late);
+      expect(sipsAt(setDiceTableDifficulty(timed(level), 'nico'), late)).toBe(2);
+      expect(sipsAt(setDiceTableDifficulty(paused, 'nico'), late)).toBe(2);
     }
   });
 });

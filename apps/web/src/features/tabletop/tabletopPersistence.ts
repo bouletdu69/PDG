@@ -154,6 +154,7 @@ export function isValidDiceTableState(
   if (value.verdict !== null && typeof value.verdict !== 'string') return false;
   if (value.baseSips !== 2 && value.baseSips !== 3) return false;
   if (value.startedAtMs !== null && !isCount(value.startedAtMs)) return false;
+  if (value.elapsedMs !== undefined && !isCount(value.elapsedMs)) return false;
   if (typeof value.awaitingLastHand !== 'boolean') return false;
   if (!Array.isArray(losses) || losses.length !== last + 1 || !losses.every((n) => isCount(n))) {
     return false;

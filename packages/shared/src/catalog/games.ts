@@ -972,7 +972,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         summary: '+1 gorgée toutes les 5 minutes.',
         rules: [
           'Mêmes 6 faces de dé que Souka.',
-          'Lancez un chrono : toutes les 5 minutes, on ajoute +1 gorgée à chaque pénalité.',
+          'Démarrez le chrono : toutes les 5 minutes, on ajoute +1 gorgée à chaque pénalité. Il se met en pause et se remet à zéro quand vous voulez.',
         ],
       },
       {
@@ -980,7 +980,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         summary: 'Les gorgées doublent toutes les 5 minutes.',
         rules: [
           'Mêmes 6 faces de dé que Souka.',
-          'Lancez un chrono : toutes les 5 minutes, le nombre de gorgées double.',
+          'Démarrez le chrono : toutes les 5 minutes, le nombre de gorgées double. Il se met en pause et se remet à zéro quand vous voulez.',
         ],
       },
     ],
