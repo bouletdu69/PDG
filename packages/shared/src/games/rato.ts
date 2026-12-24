@@ -1,228 +1,230 @@
 import { createDefaultRng } from './dice.js';
-import {
-  createTarot78Deck,
-  shuffleTabletopCards,
-  type CardPlayerScore,
-  type TabletopCard,
-} from './tabletop.js';
+import { createTarot78Deck, shuffleTabletopCards, type TabletopCard } from './tabletop.js';
 import type { Rng } from './types.js';
 
+export const RATO_GAME_SLUG = 'le-rato';
 export const RATO_HAND_SIZE = 3;
 export const RATO_MIN_PLAYERS = 2;
 export const RATO_MAX_PLAYERS = 10;
+/** Les salons du 99 ont 4 caractères : la longueur du code suffit à reconnaître le jeu. */
+export const RATO_ROOM_CODE_LENGTH = 5;
 
-/**
- * Le rato : chacun choisit en secret des cartes dont la somme approche l'atout sans le
- * dépasser. Les choix restent cachés jusqu'au dernier joueur.
- */
-export interface RatoState {
-  readonly slug: 'le-rato';
-  readonly difficulty: 'unique';
-  readonly phase: 'playing' | 'finished';
-  readonly scores: readonly CardPlayerScore[];
-  readonly hands: readonly (readonly TabletopCard[])[];
-  readonly drawPile: readonly TabletopCard[];
-  readonly discardPile: readonly TabletopCard[];
-  readonly trumpPile: readonly TabletopCard[];
-  readonly trumps: readonly TabletopCard[];
-  /** Cartes posées par chaque joueur déjà passé (vide = il passe). */
-  readonly plays: readonly (readonly TabletopCard[])[];
-  readonly step: 'choose' | 'tie' | 'reveal';
-  readonly tied: readonly number[];
-  readonly winner: number | null;
-  readonly moveCount: number;
-  readonly verdict: string | null;
+export function isRatoRoomCode(code: string): boolean {
+  return code.trim().length === RATO_ROOM_CODE_LENGTH;
 }
 
-const EMPTY_SCORE: CardPlayerScore = { drunk: 0, given: 0 };
+type Cards = readonly TabletopCard[];
+export type RatoStep = 'choose' | 'tie' | 'reveal';
 
-export function sumRatoCards(cards: readonly TabletopCard[]): number {
+/**
+ * Le rato, chacun sur son téléphone. Cet état complet reste sur le serveur : chaque joueur
+ * ne reçoit que sa main, et les cartes posées seulement quand tout le monde a validé.
+ */
+export interface RatoGame {
+  readonly players: readonly string[];
+  readonly hands: Readonly<Record<string, Cards>>;
+  /** Cartes validées ; une liste vide veut dire « impossible de jouer ». */
+  readonly plays: Readonly<Record<string, Cards>>;
+  readonly given: Readonly<Record<string, number>>;
+  readonly drawPile: Cards;
+  readonly discardPile: Cards;
+  readonly trumpPile: Cards;
+  readonly trumps: Cards;
+  readonly step: RatoStep;
+  readonly tied: readonly string[];
+  readonly winner: string | null;
+  /** Augmente dès que les choix repartent de zéro : écarte les messages en retard. */
+  readonly turn: number;
+}
+
+export interface RatoRoomPlayer {
+  readonly id: string;
+  readonly pseudo: string;
+  readonly isConnected: boolean;
+  readonly hasPlayed: boolean;
+  readonly given: number;
+}
+
+/** Ce qu'un joueur a le droit de voir. */
+export interface RatoRoomView {
+  readonly roomCode: string;
+  readonly phase: 'waiting' | 'playing';
+  readonly you: string;
+  readonly hostId: string;
+  readonly players: readonly RatoRoomPlayer[];
+  readonly step: RatoStep;
+  readonly turn: number;
+  readonly trumps: Cards;
+  readonly hand: Cards;
+  /** Mes cartes validées, ou `null` tant que je n'ai pas choisi. */
+  readonly played: Cards | null;
+  /** Cartes de tous, uniquement une fois la manche révélée. */
+  readonly plays: Readonly<Record<string, Cards>> | null;
+  readonly tied: readonly string[];
+  readonly winner: string | null;
+}
+
+export interface RatoSession {
+  readonly roomCode: string;
+  readonly token: string;
+  readonly pseudo: string;
+}
+
+export type RatoAck<T = null> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly code: string; readonly message: string };
+
+export function sumRatoCards(cards: Cards): number {
   return cards.reduce((sum, card) => sum + card.numericValue, 0);
 }
 
-export function getRatoPot(state: RatoState): number {
-  return sumRatoCards(state.trumps);
+/** « Impossible » n'est permis que si même la plus petite carte dépasse l'atout. */
+export function isRatoHandBlocked(hand: Cards, pot: number): boolean {
+  return hand.every((card) => card.numericValue > pot);
 }
 
-function refillHands(
-  hands: readonly (readonly TabletopCard[])[],
-  drawPile: readonly TabletopCard[],
-  discardPile: readonly TabletopCard[],
-  rng: Rng,
-): Pick<RatoState, 'hands' | 'drawPile' | 'discardPile'> {
-  let draw = [...drawPile];
-  let discard = [...discardPile];
-  const next = hands.map((hand) => {
-    const filled = [...hand];
-    while (filled.length < RATO_HAND_SIZE) {
+function refill(game: RatoGame, rng: Rng): RatoGame {
+  let draw = [...game.drawPile];
+  let discard = [...game.discardPile];
+  const hands: Record<string, Cards> = {};
+  for (const id of game.players) {
+    const hand = [...(game.hands[id] ?? [])];
+    while (hand.length < RATO_HAND_SIZE) {
       if (draw.length === 0) {
         draw = shuffleTabletopCards(discard, rng);
         discard = [];
       }
       const card = draw.shift();
       if (!card) break;
-      filled.push(card);
+      hand.push(card);
     }
-    return filled;
-  });
-  return { hands: next, drawPile: draw, discardPile: discard };
+    hands[id] = hand;
+  }
+  return { ...game, hands, drawPile: draw, discardPile: discard };
 }
 
-function turnTrump(
-  trumpPile: readonly TabletopCard[],
-  onTable: readonly TabletopCard[],
-  rng: Rng,
-): { trumps: readonly TabletopCard[]; trumpPile: readonly TabletopCard[] } {
-  const isOnTable = new Set(onTable.map((card) => card.id));
+function addTrump(game: RatoGame, rng: Rng): RatoGame {
+  const onTable = new Set(game.trumps.map((card) => card.id));
   const pile =
-    trumpPile.length > 0
-      ? trumpPile
+    game.trumpPile.length > 0
+      ? game.trumpPile
       : shuffleTabletopCards(
-          createTarot78Deck().filter((card) => card.suit === 'trump' && !isOnTable.has(card.id)),
+          createTarot78Deck().filter((card) => card.suit === 'trump' && !onTable.has(card.id)),
           rng,
         );
-  // Les 21 atouts déjà posés : aucun ne s'ajoute, la table rejoue avec le même total.
-  return { trumps: [...onTable, ...pile.slice(0, 1)], trumpPile: pile.slice(1) };
+  return { ...game, trumps: [...game.trumps, ...pile.slice(0, 1)], trumpPile: pile.slice(1) };
 }
 
-export function createRatoState(playerCount: number, rng: Rng = createDefaultRng()): RatoState {
-  const count = Math.max(RATO_MIN_PLAYERS, Math.min(RATO_MAX_PLAYERS, playerCount));
+export function createRatoGame(
+  players: readonly string[],
+  rng: Rng = createDefaultRng(),
+): RatoGame {
   const suits = createTarot78Deck().filter(
     (card) => card.suit !== 'trump' && card.suit !== 'excuse',
   );
-  const empty = Array.from({ length: count }, () => []);
-  const first = turnTrump([], [], rng);
-  return {
-    slug: 'le-rato',
-    difficulty: 'unique',
-    phase: 'playing',
-    scores: Array.from({ length: count }, () => EMPTY_SCORE),
-    ...refillHands(empty, shuffleTabletopCards(suits, rng), [], rng),
-    ...first,
-    plays: [],
+  const empty: RatoGame = {
+    players,
+    hands: {},
+    plays: {},
+    given: {},
+    drawPile: shuffleTabletopCards(suits, rng),
+    discardPile: [],
+    trumpPile: [],
+    trumps: [],
     step: 'choose',
     tied: [],
     winner: null,
-    moveCount: 0,
-    verdict: null,
+    turn: 1,
   };
+  return addTrump(refill(empty, rng), rng);
 }
 
-/** Un joueur arrive entre deux manches ; on n'en retire qu'avant le premier choix. */
-export function canSetRatoPlayerCount(state: RatoState, count: number): boolean {
-  return (
-    state.phase === 'playing' &&
-    count >= RATO_MIN_PLAYERS &&
-    count <= RATO_MAX_PLAYERS &&
-    (state.step === 'reveal' || (state.step === 'choose' && state.plays.length === 0)) &&
-    (count >= state.scores.length || state.moveCount === 0)
-  );
+function win(game: RatoGame, winner: string): RatoGame {
+  const given = (game.given[winner] ?? 0) + sumRatoCards(game.trumps);
+  return { ...game, step: 'reveal', winner, given: { ...game.given, [winner]: given } };
 }
 
-export function setRatoPlayerCount(
-  state: RatoState,
-  count: number,
-  rng: Rng = createDefaultRng(),
-): RatoState {
-  if (!canSetRatoPlayerCount(state, count)) return state;
-  const removed = state.hands.slice(count).flat();
-  const hands = Array.from({ length: count }, (_, i) => state.hands[i] ?? []);
-  return {
-    ...state,
-    scores: Array.from({ length: count }, (_, i) => state.scores[i] ?? EMPTY_SCORE),
-    // Pendant la révélation, les mains sont complétées à la manche suivante.
-    ...(state.step === 'reveal'
-      ? { hands }
-      : refillHands(hands, state.drawPile, [...state.discardPile, ...removed], rng)),
-  };
+/** Dès que tout le monde a validé : un gagnant, une égalité, ou un atout de plus. */
+function settle(game: RatoGame, rng: Rng): RatoGame {
+  if (game.step !== 'choose' || !game.players.every((id) => game.plays[id])) return game;
+  const totals = game.players.map((id) => sumRatoCards(game.plays[id] ?? []));
+  const best = Math.max(...totals);
+  if (best === 0) return { ...addTrump(game, rng), plays: {}, turn: game.turn + 1 };
+  const tied = game.players.filter((_, index) => totals[index] === best);
+  const [first] = tied;
+  return tied.length === 1 && first ? win(game, first) : { ...game, step: 'tie', tied };
 }
 
-/** Joueur qui choisit ses cartes, ou `null` hors de cette étape. */
-export function getRatoChooser(state: RatoState): number | null {
-  return state.phase === 'playing' && state.step === 'choose' ? state.plays.length : null;
-}
-
-export function canPlayRatoCards(state: RatoState, cardIds: readonly string[]): boolean {
-  const chooser = getRatoChooser(state);
-  if (chooser === null || new Set(cardIds).size !== cardIds.length) return false;
-  const cards = (state.hands[chooser] ?? []).filter((card) => cardIds.includes(card.id));
-  return cards.length === cardIds.length && sumRatoCards(cards) <= getRatoPot(state);
-}
-
-function win(state: RatoState, winner: number): RatoState {
-  const pot = getRatoPot(state);
-  const total = sumRatoCards(state.plays[winner] ?? []);
-  return {
-    ...state,
-    step: 'reveal',
-    winner,
-    scores: state.scores.map((score, index) =>
-      index === winner ? { ...score, given: score.given + pot } : score,
-    ),
-    verdict: `Joueur ${winner + 1} gagne avec ${total} et distribue ${pot} gorgée${pot > 1 ? 's' : ''} !`,
-  };
-}
-
-/** Pose des cartes (ou passe avec une liste vide). Au dernier joueur, tout est révélé. */
+/** Valide un choix secret. `null` si le coup est interdit. */
 export function playRatoCards(
-  state: RatoState,
+  game: RatoGame,
+  player: string,
   cardIds: readonly string[],
   rng: Rng = createDefaultRng(),
-): RatoState {
-  const chooser = getRatoChooser(state);
-  if (chooser === null || !canPlayRatoCards(state, cardIds)) return state;
-  const played = (state.hands[chooser] ?? []).filter((card) => cardIds.includes(card.id));
-  const next: RatoState = {
-    ...state,
-    plays: [...state.plays, played],
-    moveCount: state.moveCount + 1,
-    verdict: null,
-  };
-  if (next.plays.length < next.hands.length) return next;
-
-  const best = Math.max(...next.plays.map((cards) => (cards.length > 0 ? sumRatoCards(cards) : 0)));
-  if (best === 0) {
-    const turned = turnTrump(next.trumpPile, next.trumps, rng);
-    const added = turned.trumps[next.trumps.length];
-    return {
-      ...next,
-      ...turned,
-      plays: [],
-      verdict: `Personne ne joue : ${added ? `l’atout ${added.rank} s’ajoute, ` : ''}${sumRatoCards(turned.trumps)} gorgées en jeu.`,
-    };
+): RatoGame | null {
+  const hand = game.hands[player];
+  if (game.step !== 'choose' || !game.players.includes(player) || !hand || game.plays[player]) {
+    return null;
   }
-  const tied = next.plays.flatMap((cards, index) => (sumRatoCards(cards) === best ? [index] : []));
-  const [first] = tied;
-  if (tied.length === 1 && first !== undefined) return win(next, first);
-  return {
-    ...next,
-    step: 'tie',
-    tied,
-    verdict: `Égalité à ${best} : départagez-vous au chifoudoigt !`,
-  };
+  const pot = sumRatoCards(game.trumps);
+  const cards = hand.filter((card) => cardIds.includes(card.id));
+  if (cards.length !== cardIds.length || sumRatoCards(cards) > pot) return null;
+  if (cards.length === 0 && !isRatoHandBlocked(hand, pot)) return null;
+  return settle({ ...game, plays: { ...game.plays, [player]: cards } }, rng);
 }
 
-export function pickRatoTieWinner(state: RatoState, player: number): RatoState {
-  if (state.phase !== 'playing' || state.step !== 'tie' || !state.tied.includes(player)) {
-    return state;
-  }
-  return { ...win(state, player), moveCount: state.moveCount + 1 };
+export function pickRatoTieWinner(game: RatoGame, winner: string): RatoGame | null {
+  return game.step === 'tie' && game.tied.includes(winner) ? win(game, winner) : null;
 }
 
-/** Manche suivante : les cartes posées sont défaussées et chacun revient à 3 cartes. */
-export function nextRatoRound(state: RatoState, rng: Rng = createDefaultRng()): RatoState {
-  if (state.phase !== 'playing' || state.step !== 'reveal') return state;
-  const played = new Set(state.plays.flat().map((card) => card.id));
-  const kept = state.hands.map((hand) => hand.filter((card) => !played.has(card.id)));
-  return {
-    ...state,
-    ...refillHands(kept, state.drawPile, [...state.discardPile, ...state.plays.flat()], rng),
-    ...turnTrump(state.trumpPile, [], rng),
-    plays: [],
+/** Manche suivante : nouvel atout, on garde ses cartes non posées et on repioche jusqu'à 3. */
+export function nextRatoRound(game: RatoGame, rng: Rng = createDefaultRng()): RatoGame | null {
+  if (game.step !== 'reveal') return null;
+  const played = Object.values(game.plays).flat();
+  const isPlayed = new Set(played.map((card) => card.id));
+  const hands = Object.fromEntries(
+    game.players.map((id) => [id, (game.hands[id] ?? []).filter((card) => !isPlayed.has(card.id))]),
+  );
+  const next: RatoGame = {
+    ...game,
+    hands,
+    discardPile: [...game.discardPile, ...played],
+    plays: {},
+    trumps: [],
     step: 'choose',
     tied: [],
     winner: null,
-    moveCount: state.moveCount + 1,
-    verdict: null,
+    turn: game.turn + 1,
   };
+  return addTrump(refill(next, rng), rng);
+}
+
+/** On peut arriver en cours de route : cartes tout de suite, ou à la manche suivante. */
+export function addRatoPlayer(
+  game: RatoGame,
+  player: string,
+  rng: Rng = createDefaultRng(),
+): RatoGame {
+  const next = { ...game, players: [...game.players, player] };
+  return game.step === 'choose' ? refill(next, rng) : next;
+}
+
+export function removeRatoPlayer(
+  game: RatoGame,
+  player: string,
+  rng: Rng = createDefaultRng(),
+): RatoGame {
+  const { [player]: hand = [], ...hands } = game.hands;
+  const { [player]: _play, ...plays } = game.plays;
+  const next: RatoGame = {
+    ...game,
+    players: game.players.filter((id) => id !== player),
+    hands,
+    plays,
+    discardPile: [...game.discardPile, ...hand],
+    tied: game.tied.filter((id) => id !== player),
+  };
+  const [last] = next.tied;
+  if (next.step === 'tie' && next.tied.length === 1 && last) return win(next, last);
+  return next.players.length > 0 ? settle(next, rng) : next;
 }

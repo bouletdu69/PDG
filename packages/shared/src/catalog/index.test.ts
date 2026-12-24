@@ -58,8 +58,8 @@ describe('catalog integrity (E01-REQ-07)', () => {
 
     expect(tableGames).toHaveLength(22);
     expect(canapeGames).toHaveLength(5);
-    expect(localGames).toHaveLength(23);
-    expect(multiGames).toHaveLength(1);
+    expect(localGames).toHaveLength(22);
+    expect(multiGames).toHaveLength(2);
     expect(rulesGames).toHaveLength(3);
     expect(rulesGames.map((g) => g.slug).sort()).toEqual([
       'jeu-de-la-culture-g',

@@ -368,3 +368,13 @@ export function MessageSquareIcon(props: IconProps) {
     </SvgBase>
   );
 }
+
+/** Panneau sens interdit. */
+export function NoEntryIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <circle cx="12" cy="12" r="10.5" fill="#C62433" stroke="#FFFFFF" strokeWidth="2" />
+      <rect x="6" y="10" width="12" height="4" rx="1" fill="#FFFFFF" />
+    </svg>
+  );
+}

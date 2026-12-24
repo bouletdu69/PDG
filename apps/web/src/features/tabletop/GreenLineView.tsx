@@ -20,7 +20,7 @@ import {
 import { CardsIcon } from '../../components/Icons.js';
 import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PRIMARY_BTN } from './boardStyles.js';
-import { AUTOBUS_LABELS, PAPER, autobusTone, choiceClass } from './CardGuessBoards.js';
+import { AUTOBUS_LABELS, autobusTone, choiceClass } from './CardGuessBoards.js';
 import { CardTableFrame } from './CardTableFrame.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
 import {
@@ -43,29 +43,21 @@ const QUESTIONS: readonly string[] = [
   'Rouge ou noir ?',
   'Plus ou moins que la carte 1 ?',
   'Entre ou hors des cartes 1 et 2 ?',
-  'As à 4, 5 à 9 ou bûche ?',
+  'Quel symbole ?',
   'Quel symbole ?',
 ];
 const ZONES = [
   { zone: 'drink', title: 'Boire', hint: 'raté, tu bois', first: 0, count: 4 },
-  { zone: 'center', title: 'Milieu', hint: 'le symbole', first: 8, count: 2 },
+  { zone: 'center', title: 'Milieu', hint: 'juste, tu distribues ; raté, tu bois', first: 8, count: 2 },
   { zone: 'give', title: 'Distribuer', hint: 'juste, tu distribues', first: 4, count: 4 },
 ] as const;
 const ZONE_TITLES = { drink: 'Ligne boire', give: 'Ligne distribuer', center: 'Milieu' } as const;
 
 function getChoice(answer: GreenLineAnswer): { label: string; tone: string } {
-  switch (answer) {
-    case 'low':
-      return { label: 'As à 4', tone: PAPER };
-    case 'middle':
-      return { label: '5 à 9', tone: PAPER };
-    case 'log':
-      return { label: 'Bûche', tone: PAPER };
-    case 'outside':
-      return { label: 'Hors', tone: PAPER };
-    default:
-      return { label: AUTOBUS_LABELS[answer], tone: autobusTone(answer) };
-  }
+  return {
+    label: answer === 'outside' ? 'Hors' : AUTOBUS_LABELS[answer],
+    tone: autobusTone(answer),
+  };
 }
 
 export function GreenLineView({
@@ -133,7 +125,7 @@ export function GreenLineView({
       {ZONES.map(({ zone, title, hint, first, count }) => (
         <div key={zone} className="flex flex-col gap-1.5">
           <p className="text-center font-mono text-[12px] font-bold text-ink-light">
-            <span className="text-primary-amber">{title}</span> · {hint}
+            {title} · {hint}
           </p>
           <div className="flex justify-center gap-2">
             {board?.cards.slice(first, first + count).map((card, offset) => {
@@ -161,7 +153,7 @@ export function GreenLineView({
           </p>
           <div
             className={`grid gap-2 ${
-              answers.length === 4 ? 'grid-cols-4' : answers.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
+              answers.length === 4 ? 'grid-cols-4' : 'grid-cols-2'
             }`}
           >
             {answers.map((answer) => {

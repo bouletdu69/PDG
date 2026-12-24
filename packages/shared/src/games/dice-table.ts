@@ -61,6 +61,8 @@ export interface DiceTableState {
   readonly rollCount: number;
   readonly verdict: string | null;
   readonly round421: Round421;
+  /** 421 : lancers de la manche ou du duel qui vient de se terminer. */
+  readonly lastThrows?: readonly DiceThrow[];
   readonly losses: readonly number[];
   readonly quintuplo: QuintuploRound;
   /** Jeu du dé : gorgées de base, choisies par la table. */
@@ -131,6 +133,7 @@ export function setDiceTablePlayerCount(state: DiceTableState, count: number): D
     losses: players.map((index) => state.losses[index] ?? 0),
     turn: state.turn < next ? state.turn : 0,
     dice: [],
+    lastThrows: [],
     verdict: null,
     round421: createRound421(players),
     quintuplo: EMPTY_QUINTUPLO,
@@ -222,6 +225,8 @@ function settle421(state: DiceTableState, round: Round421, loser: number): DiceT
     isCulSec ? { culSecs: 1 } : { drunk: round.sips ?? 0 },
   );
   if (!isCulSec) scores = addScore(scores, winner, { given: round.sips ?? 0 });
+  const won = round.stage === 'worst' ? null : round.throws.find((e) => e.player === winner);
+  const hand = won ? ` avec ${evaluate421(won.values).label.replace(' !', '').toLowerCase()}` : '';
   const penalty = isCulSec ? 'boit cul sec' : `boit ${sipsText(round.sips ?? 0)}`;
   return {
     ...state,
@@ -231,7 +236,7 @@ function settle421(state: DiceTableState, round: Round421, loser: number): DiceT
     round421: createRound421(
       range(state.scores.length).map((offset) => (loser + offset) % state.scores.length),
     ),
-    verdict: `${nameOf(winner)} gagne : ${nameOf(loser)} ${penalty}${
+    verdict: `${nameOf(winner)} gagne${hand} : ${nameOf(loser)} ${penalty}${
       isStreak ? ' (2 défaites d’affilée)' : ''
     } !`,
   };
@@ -301,7 +306,7 @@ function roll421(state: DiceTableState, rng: Rng): DiceTableState {
     turn: queue[0] ?? player,
     verdict: `${nameOf(player)} : ${evaluate421(dice).label}`,
   };
-  return queue.length > 0 ? next : resolve421(next, round);
+  return queue.length > 0 ? next : resolve421({ ...next, lastThrows: round.throws }, round);
 }
 
 /* ---------- Jeu des dés ---------- */
@@ -353,10 +358,6 @@ export function getJeuDuDeSips(state: DiceTableState, base: number, nowMs: numbe
 
 export function setDiceTableBaseSips(state: DiceTableState, baseSips: 2 | 3): DiceTableState {
   return { ...state, baseSips };
-}
-
-export function resetDiceTimer(state: DiceTableState, nowMs: number): DiceTableState {
-  return { ...state, startedAtMs: nowMs };
 }
 
 function rollSingle(state: DiceTableState, rng: Rng, nowMs: number): DiceTableState {

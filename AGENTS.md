@@ -38,7 +38,7 @@ Monorepo greenfield de la PWA mobile de jeux de soirée et cocktails maison *La 
 
 <!-- /bmad:context -->
 
-## Reprise rapide (mis à jour le 2026-12-23)
+## Reprise rapide (mis à jour le 2026-12-24)
 
 Cette section vit hors des balises `bmad:context` pour être conservée au refresh et donner immédiatement le contexte réel à toute IA arrivant dans le dépôt (ne jamais y mettre de secret, IP, port SSH, token ou nom civil — le dépôt Git est public).
 
@@ -51,7 +51,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
   - PR #6 `feat-dice-cards-play` → 18 jeux de dés, 52 cartes et tarot 78 cartes jouables sur 1 tel (`packages/shared/src/games/tabletop.ts` + `apps/web/src/features/tabletop/`), correctif Kinito (2 options : *Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*), variante par défaut `souka`, règle combo *Plu ou moin*, retrait de *Le podeck*.
   - `feat-retours-maxime` (partie de la PR #6, PR à ouvrir) → retours de Maxime :
     - Jeux de cartes arbitrés par le téléphone (*Plu ou moin*, *Autobus*, *Dealeur*, *Gay-guerre*, *Chevaux* avec mises, *Traversée du désert*, *Plus ou moins* cartes).
-    - *Chiffou-doigts* fusionné en un seul jeu, *Plus ou moins* version dés supprimé, *Double face* marqué brouillon (vraies règles attendues).
+    - *Chiffou-doigts* fusionné en un seul jeu, *Plus ou moins* version dés supprimé, *Double face* arbitré (boutons Rouge et Noir sous le paquet).
     - Le Bar : 7 cocktails avec affiche et ingrédients, sans doses.
     - Fausses pubs plein écran (`features/ads/`) : toutes les 5 min de jeu, après 4 s sans toucher l'écran, désactivables, jamais dans *Le 99*.
     - Noms des joueurs (`features/players/`) : demandés à chaque ouverture de l'appli, bouton `Joueurs` sur l'accueil et en partie, stockés uniquement sur le téléphone. Le moteur écrit toujours « Joueur N », remplacé à l'affichage.
@@ -59,13 +59,14 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
     - *La fleure* : vraie fleur (`FlowerBoard.tsx`), arbitrée par le téléphone. Un joueur annonce les 7 cartes, l'appli compte ses gorgées bues et données, puis passe au suivant. As = 14, une égalité est ratée.
     - Tours et gorgées par joueur (`CardPlayers.tsx`, `state.players`) pour *La fleure*, *Plu ou moin*, *Dealeur* (As fort ou faible, choisi avant la première annonce), *Autobus*, *Traversée du désert* (une pyramide chacun) et *Plus ou moins* cartes. À l'*Autobus* et aux deux *Plus ou moins*, une erreur garde la main au même joueur.
     - *421*, *Jeu des dés*, *Jeu du dé* et *Quintuplo* arbitrés (`games/dice-table.ts`, `DiceTableView.tsx`) : tours, duels, bluff, verdict nominatif et scores par joueur. En India et Nico, un 1 contre un 6 donne des shots à la place de l'écart.
-    - *Ligne verte* (`games/green-line.ts`, `GreenLineView.tsx`) : une ligne par joueur, une carte annoncée par tour. *Le rato* (`games/rato.ts`, `RatoView.tsx`) : on se passe le téléphone, chacun pose en secret, l'appli révèle et désigne le gagnant (égalité : la table choisit le vainqueur du chifoudoigt).
+    - *Ligne verte* (`games/green-line.ts`, `GreenLineView.tsx`) : une ligne par joueur, une carte annoncée par tour. La 4e carte et les 2 du milieu demandent le symbole.
+    - *Le rato* se joue en salon QR, chacun sur son téléphone (`games/rato.ts`, `apps/server/src/modules/rato/`, `features/rato/`) : espace Socket.IO `/rato`, séparé du *99*. Codes de 5 caractères (4 pour *Le 99*) : c'est la longueur qui choisit le jeu sur `/room/:code` (`isRatoRoomCode`). L'état complet reste sur le serveur, `projectView` n'envoie à chacun que sa main, et les cartes posées seulement quand tout le monde a validé.
     - *Pyramide de l'ivresse* (`games/drunk-pyramid.ts`, `DrunkPyramidView.tsx`) : on se passe le téléphone, un duel attaque/défense secret par carte dévoilée ; l'appli gère bluff, désistement, gorgées et prochain attaquant.
     - Mise à jour de la PWA (`features/pwa/usePwaUpdate.ts`) : le nouveau service worker prend la main seul (`skipWaiting`, contrairement à `E01-REQ-14.1`), puis la page se recharge seule à l'ouverture tant que personne n'y a touché. Sinon, bandeau « Actualiser » hors partie. Jamais de rechargement pendant une partie ni un salon.
-    - Pas encore arbitrés de bout en bout : *Dutch*, *Double face* (brouillon), *Wizz Wazz Wouzz* et *Chiffou-doigts* (oraux).
+    - Pas encore arbitrés de bout en bout : *Dutch*, *Wizz Wazz Wouzz* et *Chiffou-doigts* (oraux).
     - Dés animés dans tous les jeux de dés (`local-games/diceRoll.ts`, `DiceTray.tsx`) : le résultat reste caché 850 ms, rien ne bouge si le téléphone réduit les animations.
     - Salle d'attente du *99* débloquée : ne pas rendre `<main>` `inert` avec `isGameActive`, qui est déjà vrai dans la salle d'attente.
-- **Catalogue actuel** : **27 jeux** (**24 jouables** sur téléphone : 6 `E03` + 17 `tabletop` + 1 Multi QR *Le 99* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 7 cocktails ; doses et préparation manquent encore (`OQ-1`).
+- **Catalogue actuel** : **27 jeux** (**24 jouables** sur téléphone : 6 `E03` + 16 `tabletop` + 2 Multi QR, *Le 99* et *Le rato* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 7 cocktails ; doses et préparation manquent encore (`OQ-1`).
 - **Ordre de merge** : `#4` → `#5` → `#6` → `feat-retours-maxime` (ne jamais pousser directement sur `main`).
 - **Revue en attente** : les derniers commits de PR #6 (tabletop, Kinito, feedback catalog) n'ont pas encore eu de revue par un second agent (quota 429 lors du lancement).
 
@@ -74,7 +75,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 - `packages/shared` (`@cdi/shared`) :
   - Client-safe (zéro `zod`, zéro `node:fs`) : `./catalog`, `./games`, `./le99-engine`, `./le99-client`, `./profile-client`, `./session-client`, `./feedback-client`.
   - Serveur (avec Zod) : `./env`, `./errors`, `./telemetry`, `./profile`, `./session`, `./feedback`, `./le99`.
-- `apps/server` (`@cdi/server`) : Fastify + Better Auth (Google OAuth + invité) + Socket.IO (*Le 99*, projection privée `INV-4`) + Drizzle ORM (`apps/server/drizzle/`) + `POST /api/telemetry` + `GET/POST/DELETE /api/feedback`.
+- `apps/server` (`@cdi/server`) : Fastify + Better Auth (Google OAuth + invité) + Socket.IO (*Le 99* et *Le rato*, projection privée `INV-4`) + Drizzle ORM (`apps/server/drizzle/`) + `POST /api/telemetry` + `GET/POST/DELETE /api/feedback`.
 - `apps/web` (`@cdi/web`) : React 19 + Vite 8 + Tailwind 4 + `vite-plugin-pwa` (`registerType: 'prompt'`).
 
 ### Commandes vérifiées

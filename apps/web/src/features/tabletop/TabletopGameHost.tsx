@@ -12,7 +12,6 @@ import { useWakeLock } from '../local-games/useWakeLock.js';
 import { DiceTableView } from './DiceTableView.js';
 import { DrunkPyramidView } from './DrunkPyramidView.js';
 import { GreenLineView } from './GreenLineView.js';
-import { RatoView } from './RatoView.js';
 import { TabletopCardsView } from './TabletopCardsView.js';
 import {
   clearActiveTabletopGame,
@@ -167,13 +166,6 @@ export function TabletopGameHost({
         />
       ) : slug === 'pyramide-de-l-ivresse' ? (
         <DrunkPyramidView
-          game={game}
-          onFinishSummary={handleFinishSummary}
-          onRestart={handleRestart}
-          onRequestExit={handleExit}
-        />
-      ) : slug === 'le-rato' ? (
-        <RatoView
           game={game}
           onFinishSummary={handleFinishSummary}
           onRestart={handleRestart}

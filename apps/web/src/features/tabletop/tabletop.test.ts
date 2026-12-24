@@ -9,7 +9,6 @@ import {
   createDiceTableState,
   createDrunkPyramidState,
   createGreenLineState,
-  createRatoState,
   createStandard52Deck,
   DICE_TABLE_SLUGS,
   formatTabletopCardLabel,
@@ -23,7 +22,6 @@ import { TabletopCardsView } from './TabletopCardsView.js';
 import { DiceTableView } from './DiceTableView.js';
 import { DrunkPyramidView } from './DrunkPyramidView.js';
 import { GreenLineView } from './GreenLineView.js';
-import { RatoView } from './RatoView.js';
 import { TabletopGameCta } from './TabletopGameCta.js';
 import {
   ACTIVE_TABLETOP_GAME_KEY,
@@ -35,7 +33,6 @@ import {
   isValidDiceTableState,
   isValidDrunkPyramidState,
   isValidGreenLineState,
-  isValidRatoState,
   isValidCardTabletopState,
   saveActiveTabletopGame,
   saveTabletopGameState,
@@ -103,18 +100,6 @@ describe('TabletopGameCta in GameDetailView', () => {
       }),
     );
     expect(fHtml).toContain('Jouer avec les cartes');
-
-    const rato = getGame('le-rato');
-    const rHtml = renderToStaticMarkup(
-      createElement(GameDetailView, {
-        game: rato,
-        totalCount: 30,
-        onBack: () => {},
-        onNavigateRoom: () => {},
-        renderCta: () => createElement(TabletopGameCta, { slug: 'le-rato', onLaunch: () => {} }),
-      }),
-    );
-    expect(rHtml).toContain('Jouer avec le tarot');
   });
 });
 
@@ -133,7 +118,8 @@ describe('DiceTableView SSR smoke', () => {
   it.each(DICE_TABLE_SLUGS)('renders %s with a turn, a score list and no emoji', (slug) => {
     const html = render(createDiceTableState(slug, 'india', 3));
     expect(html).toContain(slug === 'jeu-des-des' ? 'Tout le monde lance' : 'À Joueur 1 de lancer');
-    expect(html).toContain('Gorgées de la partie');
+    // Le jeu du dé ne montre les gorgées de chacun qu'à la fin.
+    expect(html.includes('Gorgées de la partie')).toBe(slug !== 'le-jeu-du-de');
     expect(html).not.toMatch(EMOJI_PATTERN);
   });
 
@@ -185,7 +171,7 @@ describe('TabletopCardsView SSR smoke', () => {
   });
 });
 
-describe('Pyramide, Ligne verte and Rato views', () => {
+describe('Pyramide and Ligne verte views', () => {
   it('hides every hand and unturned pyramid card', () => {
     const state = createDrunkPyramidState(3);
     const html = renderToStaticMarkup(
@@ -221,25 +207,6 @@ describe('Pyramide, Ligne verte and Rato views', () => {
     const saved: unknown = JSON.parse(JSON.stringify(state));
     expect(isValidGreenLineState(saved)).toBe(true);
     expect(isValidGreenLineState({ ...state, boards: [] })).toBe(false);
-  });
-
-  it('never shows a hand before its owner asks for it', () => {
-    const state = createRatoState(3);
-    const html = renderToStaticMarkup(
-      createElement(RatoView, {
-        game: getGame('le-rato'),
-        initialState: state,
-        onRequestExit: () => {},
-      }),
-    );
-    expect(html).toContain('Passe le téléphone à Joueur 1');
-    for (const card of state.hands.flat()) {
-      expect(html).not.toContain(formatTabletopCardLabel(card));
-    }
-    expect(html).not.toMatch(EMOJI_PATTERN);
-    const saved: unknown = JSON.parse(JSON.stringify(state));
-    expect(isValidRatoState(saved)).toBe(true);
-    expect(isValidRatoState({ ...state, trumps: [] })).toBe(false);
   });
 });
 

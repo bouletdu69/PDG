@@ -11,9 +11,10 @@ import {
   getDesertChoices,
   getHorseBets,
   getHorseResults,
-  getPileDirection,
+  getPileEnds,
   getPileStreakGoal,
   passPileTurn,
+  playDoubleFace,
   playThreePilesCall,
   redealBoard,
   resetHorsesRace,
@@ -28,6 +29,7 @@ import { CardsIcon, MinusIcon, PlusIcon, RefreshIcon } from '../../components/Ic
 import { getPlayerLabel, usePlayerLabel, usePlayerNames } from '../players/playerNames.js';
 import { PlayerCountStepper } from '../local-games/PlayerCountStepper.js';
 import { PRIMARY_BTN, SECONDARY_BTN, type BoardProps } from './boardStyles.js';
+import { autobusTone, choiceClass } from './CardGuessBoards.js';
 import { useNextPlayerLabel } from './CardPlayers.js';
 import { PlayingCardView, TabletopSuitGlyph } from './PlayingCardView.js';
 import { useTapGuard } from './useTapGuard.js';
@@ -90,7 +92,17 @@ export function DesertBoard({ state, update }: BoardProps) {
   );
 }
 
-/* ---------------------- Plus ou moins version cartes --------------------- */
+/* ---------------------- Plus ou moins --------------------- */
+
+/** Même place qu'une carte `xs`, pour que les boutons ne bougent pas. */
+function EmptySpot() {
+  return (
+    <div
+      aria-hidden="true"
+      className="h-[82px] w-[60px] shrink-0 rounded-[11px] border-[2.5px] border-dashed border-ink-light/30"
+    />
+  );
+}
 
 export function ThreePilesBoard({ state, update }: BoardProps) {
   const guard = useTapGuard(state.actionCount);
@@ -100,31 +112,31 @@ export function ThreePilesBoard({ state, update }: BoardProps) {
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-3 gap-2">
         {state.piles.map((pile, index) => {
-          const direction = getPileDirection(pile);
+          const { center, top, bottom } = getPileEnds(pile);
+          const renderCall = (call: 'higher' | 'lower') => (
+            <button
+              type="button"
+              aria-label={`${call === 'higher' ? 'Plus' : 'Moins'} sur la pile ${index + 1}`}
+              disabled={!center}
+              onClick={() => guard(() => update((prev) => playThreePilesCall(prev, index, call)))}
+              className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[10px] bg-surface-paper px-1 font-display text-[14px] font-black text-ink-paper uppercase disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              {call === 'higher' ? 'Plus' : 'Moins'}
+            </button>
+          );
           return (
             <div
               key={`pile-${index}`}
-              className="flex flex-col items-center gap-2 rounded-[12px] bg-surface-night/45 p-2"
+              className="flex flex-col items-center gap-1.5 rounded-[12px] bg-surface-night/45 p-2"
             >
-              <PlayingCardView card={pile[pile.length - 1] ?? null} size="sm" />
+              {renderCall('higher')}
+              {top ? <PlayingCardView card={top} size="xs" /> : <EmptySpot />}
+              <PlayingCardView card={center} size="xs" highlighted />
+              {bottom ? <PlayingCardView card={bottom} size="xs" /> : <EmptySpot />}
+              {renderCall('lower')}
               <span className="font-mono text-[12px] font-bold text-ink-light tabular-nums">
                 {pile.length} carte{pile.length > 1 ? 's' : ''}
               </span>
-              {(['higher', 'lower'] as const).map((call) => {
-                const label = call === 'higher' ? 'Plus' : 'Moins';
-                return (
-                  <button
-                    key={call}
-                    type="button"
-                    aria-label={`${label} sur la pile ${index + 1}`}
-                    disabled={pile.length === 0 || (direction !== null && direction !== call)}
-                    onClick={() => guard(() => update((prev) => playThreePilesCall(prev, index, call)))}
-                    className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[10px] bg-surface-paper px-1 font-display text-[14px] font-black text-ink-paper uppercase disabled:cursor-not-allowed disabled:opacity-35"
-                  >
-                    {label}
-                  </button>
-                );
-              })}
             </div>
           );
         })}
@@ -140,6 +152,46 @@ export function ThreePilesBoard({ state, update }: BoardProps) {
       >
         Passer à {nextPlayer}
       </button>
+    </div>
+  );
+}
+
+/* ------------------------------ Double face ------------------------------ */
+
+export function DoubleFaceBoard({ state, update }: BoardProps) {
+  const guard = useTapGuard(state.actionCount);
+  const hasPlayed = state.actionCount > 0;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-end justify-center gap-4">
+        <div className="flex flex-col items-center gap-1">
+          <PlayingCardView card={state.drawPile[0] ?? null} faceDown size="lg" ariaLabel="Paquet" />
+          <span className="font-mono text-[12px] font-bold text-ink-light">Paquet</span>
+        </div>
+        <div className="flex flex-col items-center gap-1">
+          <PlayingCardView card={state.piles[0]?.[state.piles[0].length - 1] ?? null} size="lg" />
+          <span className="font-mono text-[12px] font-bold text-ink-light">
+            {hasPlayed ? 'Retournée' : 'Départ'}
+          </span>
+        </div>
+      </div>
+      {state.difficulty === 'india' ? (
+        <p className="text-center font-display text-[15px] font-black text-ink-light tabular-nums">
+          Banque : {state.streak * 2} gorgées
+        </p>
+      ) : null}
+      <div className="grid grid-cols-2 gap-2">
+        {(['red', 'black'] as const).map((call) => (
+          <button
+            key={call}
+            type="button"
+            onClick={() => guard(() => update((prev) => playDoubleFace(prev, call)))}
+            className={choiceClass(autobusTone(call))}
+          >
+            {call === 'red' ? 'Rouge' : 'Noir'}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

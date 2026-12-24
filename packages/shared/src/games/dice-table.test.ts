@@ -45,7 +45,7 @@ describe('421 arbitré', () => {
 
   it('makes the lowest drink the sips of the best hand, and lets the loser start', () => {
     const state = throwAll(createDiceTableState('421', 'souka', 3), [5, 5, 5], [6, 3, 1], [6, 6, 2]);
-    expect(state.verdict).toBe('Joueur 1 gagne : Joueur 2 boit 5 gorgées !');
+    expect(state.verdict).toBe('Joueur 1 gagne avec brelan de 5 : Joueur 2 boit 5 gorgées !');
     expect(state.scores[1]?.drunk).toBe(5);
     expect(state.scores[0]?.given).toBe(5);
     expect(state.round421.queue).toEqual([1, 2, 0]);
@@ -169,5 +169,11 @@ describe('Quintuplo arbitré', () => {
     const bigger = setDiceTablePlayerCount(over, 5);
     expect(bigger.scores).toHaveLength(5);
     expect(bigger.scores[0]?.drunk).toBe(10);
+  });
+
+  it('forgets the last throws when the number of players changes', () => {
+    const state = throwAll(createDiceTableState('421', 'souka', 2), [4, 2, 1], [6, 6, 3]);
+    expect(state.lastThrows).toHaveLength(2);
+    expect(setDiceTablePlayerCount(state, 3).lastThrows).toEqual([]);
   });
 });

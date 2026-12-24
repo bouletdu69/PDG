@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canPlayRatoCards,
-  createRatoState,
+  addRatoPlayer,
+  createRatoGame,
   createTarot78Deck,
-  getRatoChooser,
-  getRatoPot,
+  isRatoRoomCode,
   nextRatoRound,
   pickRatoTieWinner,
   playRatoCards,
-  setRatoPlayerCount,
-  type RatoState,
+  removeRatoPlayer,
+  sumRatoCards,
+  type RatoGame,
   type TabletopCard,
 } from './index.js';
 
@@ -20,90 +20,103 @@ function c(rank: string, suit = 'spades'): TabletopCard {
   return card;
 }
 const ids = (...cards: TabletopCard[]) => cards.map((card) => card.id);
+const HANDS = {
+  ana: [c('7'), c('4'), c('R')],
+  bob: [c('10', 'hearts'), c('3', 'hearts'), c('D', 'hearts')],
+};
 
-const ANA = [c('7'), c('4'), c('R')];
-const BOB = [c('10', 'hearts'), c('1', 'hearts'), c('D', 'hearts')];
-
-function game(trump: string): RatoState {
-  const base = createRatoState(2);
-  const held = new Set(ids(...ANA, ...BOB));
-  const suits = DECK.filter((card) => card.suit !== 'trump' && card.suit !== 'excuse');
+function game(trump: string): RatoGame {
+  const base = createRatoGame(['ana', 'bob']);
+  const held = new Set(ids(...HANDS.ana, ...HANDS.bob));
   return {
     ...base,
-    hands: [ANA, BOB],
-    drawPile: suits.filter((card) => !held.has(card.id)),
+    hands: HANDS,
+    drawPile: DECK.filter(
+      (card) => card.suit !== 'trump' && card.suit !== 'excuse' && !held.has(card.id),
+    ),
     trumps: [c(trump, 'trump')],
     trumpPile: DECK.filter((card) => card.suit === 'trump' && card.rank !== trump),
   };
 }
+const play = (state: RatoGame, who: string, ...cards: TabletopCard[]) => {
+  const next = playRatoCards(state, who, ids(...cards));
+  if (!next) throw new Error('coup refusé');
+  return next;
+};
 
 describe('Le rato', () => {
-  it('deals 3 cards each, without trumps or the excuse, and turns one trump', () => {
-    const state = createRatoState(10);
-    expect(state.hands.every((hand) => hand.length === 3)).toBe(true);
-    const suits = [...state.hands.flat(), ...state.drawPile].map((card) => card.suit);
-    expect(suits).toHaveLength(56);
-    expect(suits.some((suit) => suit === 'trump' || suit === 'excuse')).toBe(false);
-    expect(state.trumps[0]?.suit).toBe('trump');
-    expect(state.trumpPile).toHaveLength(20);
+  it('accepts choices in any order, and the closest total gives the trump', () => {
+    const waiting = play(game('12'), 'bob', c('10', 'hearts'));
+    expect(waiting.step).toBe('choose');
+    const done = play(waiting, 'ana', c('7'), c('4'));
+    expect(done).toMatchObject({ step: 'reveal', winner: 'ana', given: { ana: 12 } });
   });
 
-  it('refuses a sum above the trump, then lets the closest player give', () => {
-    let state = game('12');
-    expect(canPlayRatoCards(state, ids(c('R')))).toBe(false);
-    expect(canPlayRatoCards(state, ids(c('10', 'hearts')))).toBe(false);
-    state = playRatoCards(state, ids(c('7'), c('4')));
-    expect(getRatoChooser(state)).toBe(1);
-    state = playRatoCards(state, ids(c('10', 'hearts')));
-    expect(state).toMatchObject({ step: 'reveal', winner: 0 });
-    expect(state.verdict).toContain('Joueur 1 gagne avec 11 et distribue 12 gorgées');
-    expect(state.scores[0]?.given).toBe(12);
-
-    const next = nextRatoRound(state);
-    expect(next.hands.every((hand) => hand.length === 3)).toBe(true);
-    expect(next.hands[0]?.[0]?.id).toBe(c('R').id);
-    expect(next.trumps).toHaveLength(1);
-    const all = [...next.hands.flat(), ...next.drawPile, ...next.discardPile];
-    expect(new Set(all.map((card) => card.id)).size).toBe(56);
+  it('refuses a total above the trump, foreign or repeated cards, and a second choice', () => {
+    const state = game('12');
+    expect(playRatoCards(state, 'ana', ids(c('7'), c('4'), c('R')))).toBeNull();
+    expect(playRatoCards(state, 'ana', ids(c('10', 'hearts')))).toBeNull();
+    expect(playRatoCards(state, 'ana', ids(c('4'), c('4')))).toBeNull();
+    expect(playRatoCards(state, 'eve', [])).toBeNull();
+    expect(playRatoCards(play(state, 'ana', c('4')), 'ana', ids(c('7')))).toBeNull();
   });
 
-  it('adds a trump when nobody plays, keeping the same hands', () => {
-    const start = game('3');
-    const state = playRatoCards(playRatoCards(start, []), []);
-    expect(state.step).toBe('choose');
+  it('only lets a blocked hand pass, and adds a trump when nobody can play', () => {
+    expect(playRatoCards(game('12'), 'ana', [])).toBeNull();
+    const state = play(play(game('2'), 'ana'), 'bob');
+    expect(state).toMatchObject({ step: 'choose', plays: {}, turn: 2, hands: HANDS });
     expect(state.trumps).toHaveLength(2);
-    expect(getRatoPot(state)).toBe(3 + state.trumps[1]!.numericValue);
-    expect(state.hands).toEqual(start.hands);
-    expect(getRatoChooser(state)).toBe(0);
+    expect(sumRatoCards(state.trumps)).toBeGreaterThan(2);
   });
 
-  it('never puts the same trump on the table twice', () => {
-    let state: RatoState = { ...game('3'), trumpPile: [] };
-    for (let i = 0; i < 23; i += 1) state = playRatoCards(playRatoCards(state, []), []);
-    expect(new Set(state.trumps.map((card) => card.id)).size).toBe(21);
-    expect(state.trumps).toHaveLength(21);
-    expect(getRatoPot(state)).toBe(231);
+  it('lets a blocked player pass while the others play', () => {
+    const state = play(play(game('3'), 'ana'), 'bob', c('3', 'hearts'));
+    expect(state).toMatchObject({ step: 'reveal', winner: 'bob', given: { bob: 3 } });
   });
 
-  it('asks who won the chifoudoigt on a tie', () => {
-    const tie = playRatoCards(
-      playRatoCards(game('12'), ids(c('7'), c('4'))),
-      ids(c('10', 'hearts'), c('1', 'hearts')),
-    );
-    expect(tie).toMatchObject({ step: 'tie', tied: [0, 1], winner: null });
-    expect(nextRatoRound(tie)).toBe(tie);
-    expect(pickRatoTieWinner(tie, 5)).toBe(tie);
-    expect(pickRatoTieWinner(tie, 1).scores[1]?.given).toBe(12);
+  it('settles a tie by hand, or when a tied player leaves', () => {
+    const hands = { ...HANDS, bob: [c('7', 'hearts'), c('3', 'hearts'), c('D', 'hearts')] };
+    const tie = play(play({ ...game('7'), hands }, 'ana', c('7')), 'bob', c('7', 'hearts'));
+    expect(tie).toMatchObject({ step: 'tie', tied: ['ana', 'bob'], winner: null });
+    expect(pickRatoTieWinner(tie, 'eve')).toBeNull();
+    expect(pickRatoTieWinner(tie, 'bob')).toMatchObject({ winner: 'bob', given: { bob: 7 } });
+    expect(removeRatoPlayer(tie, 'ana')).toMatchObject({ step: 'reveal', winner: 'bob' });
   });
 
-  it('changes the table only between rounds, and never drops someone mid-game', () => {
-    const start = game('12');
-    expect(setRatoPlayerCount(start, 3).hands[2]).toHaveLength(3);
-    const middle = playRatoCards(start, []);
-    expect(setRatoPlayerCount(middle, 3)).toBe(middle);
-    const done = playRatoCards(middle, ids(c('10', 'hearts')));
-    expect(setRatoPlayerCount(done, 1)).toBe(done);
-    const joined = nextRatoRound(setRatoPlayerCount(done, 3));
-    expect(joined.hands.map((hand) => hand.length)).toEqual([3, 3, 3]);
+  it('keeps unplayed cards and always goes back to 3', () => {
+    const done = play(play(game('12'), 'ana', c('7'), c('4')), 'bob', c('10', 'hearts'));
+    expect(nextRatoRound(game('12'))).toBeNull();
+    const next = nextRatoRound(done)!;
+    expect(next.hands.ana).toHaveLength(3);
+    expect(next.hands.ana).toContainEqual(c('R'));
+    expect(next.hands.bob).toHaveLength(3);
+    expect(next.trumps).toHaveLength(1);
+    expect(next).toMatchObject({ step: 'choose', plays: {}, given: { ana: 12 }, turn: 2 });
+  });
+
+  it('never loses or duplicates a card over many rounds with people coming and going', () => {
+    let state = createRatoGame(['a', 'b', 'c']);
+    for (let i = 0; i < 120; i += 1) {
+      if (i % 17 === 5) state = addRatoPlayer(state, `p${i}`);
+      if (i % 23 === 11) state = removeRatoPlayer(state, state.players[0]!);
+      const { turn } = state;
+      for (const id of state.players) {
+        if (state.step !== 'choose' || state.turn !== turn) break;
+        const pot = sumRatoCards(state.trumps);
+        const card = (state.hands[id] ?? []).find((entry) => entry.numericValue <= pot);
+        state = play(state, id, ...(card ? [card] : []));
+      }
+      if (state.step === 'tie') state = pickRatoTieWinner(state, state.tied[0]!)!;
+      if (state.step === 'reveal') state = nextRatoRound(state)!;
+      const all = [...state.drawPile, ...state.discardPile, ...Object.values(state.hands).flat()];
+      expect(new Set(ids(...all)).size).toBe(56);
+      expect(all).toHaveLength(56);
+      expect(state.players.every((id) => state.hands[id]?.length === 3)).toBe(true);
+    }
+  });
+
+  it('is recognised by the length of its room code', () => {
+    expect(isRatoRoomCode('ABCDE')).toBe(true);
+    expect(isRatoRoomCode('ABCD')).toBe(false);
   });
 });

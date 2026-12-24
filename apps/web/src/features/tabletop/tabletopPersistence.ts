@@ -12,9 +12,6 @@ import {
   PYRAMID_HAND_SIZE,
   PYRAMID_MAX_PLAYERS,
   PYRAMID_MIN_PLAYERS,
-  RATO_HAND_SIZE,
-  RATO_MAX_PLAYERS,
-  RATO_MIN_PLAYERS,
   HORSE_MAX_BET,
   HORSE_MAX_PLAYERS,
   HORSE_MIN_PLAYERS,
@@ -25,7 +22,6 @@ import {
   type DiceTableState,
   type DrunkPyramidState,
   type GreenLineState,
-  type RatoState,
   type TabletopGameSlug,
 } from '@cdi/shared/games';
 import type { KeyValueStorage } from '../../lib/storage.js';
@@ -357,32 +353,6 @@ export function isValidGreenLineState(value: unknown): value is GreenLineState {
         board.cards.length === GREEN_LINE_CARDS &&
         isCount(board.revealed, GREEN_LINE_CARDS),
     )
-  );
-}
-
-export function isValidRatoState(value: unknown): value is RatoState {
-  if (!isPlainRecord(value) || value.slug !== 'le-rato' || value.difficulty !== 'unique') return false;
-  if (!hasValidTableBase(value, RATO_MIN_PLAYERS, RATO_MAX_PLAYERS)) return false;
-  const count = (value.scores as unknown[]).length;
-  const { hands, plays, tied } = value;
-  return (
-    ['choose', 'tie', 'reveal'].includes(value.step as string) &&
-    Array.isArray(hands) &&
-    hands.length === count &&
-    hands.every((hand) => isCardList(hand, RATO_HAND_SIZE)) &&
-    Array.isArray(plays) &&
-    plays.length <= count &&
-    (value.step !== 'choose' || plays.length < count) &&
-    plays.every((cards) => isCardList(cards, RATO_HAND_SIZE)) &&
-    isCardList(value.drawPile, 56) &&
-    isCardList(value.discardPile, 56) &&
-    isCardList(value.trumpPile, 21) &&
-    Array.isArray(value.trumps) &&
-    value.trumps.length > 0 &&
-    value.trumps.every(isValidTabletopCard) &&
-    Array.isArray(tied) &&
-    tied.every((player) => isCount(player, count - 1)) &&
-    (value.winner === null || isCount(value.winner, count - 1))
   );
 }
 

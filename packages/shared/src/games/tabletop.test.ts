@@ -42,7 +42,7 @@ function createSeqRng(values: readonly number[]): () => number {
 }
 
 describe('tabletop registry & catalog alignment', () => {
-  it('matches every non-E03 non-Le99 non-oral catalog game exactly (17 slugs)', () => {
+  it('matches every non-E03 non-QR non-oral catalog game exactly (16 slugs)', () => {
     const e03Slugs = new Set([
       'kinito',
       'precho',
@@ -58,12 +58,12 @@ describe('tabletop registry & catalog alignment', () => {
     ]);
 
     const expected = CATALOG_GAMES.filter(
-      (game) => !e03Slugs.has(game.slug) && !oralSlugs.has(game.slug) && game.slug !== 'le-99',
+      (game) => !e03Slugs.has(game.slug) && !oralSlugs.has(game.slug) && game.mode !== 'jouable_multi',
     )
       .map((game) => game.slug)
       .sort();
 
-    expect(TABLETOP_GAME_SLUGS).toHaveLength(17);
+    expect(TABLETOP_GAME_SLUGS).toHaveLength(16);
     expect([...TABLETOP_GAME_SLUGS].sort()).toEqual(expected);
     expect(isTabletopGameSlug('le-podeck')).toBe(false);
 
@@ -84,7 +84,6 @@ describe('tabletop registry & catalog alignment', () => {
     expect(getTabletopCtaLabel('le-quintuplo')).toBe('Jouer avec les dés');
     expect(getTabletopCtaLabel('421')).toBe('Jouer avec les dés');
     expect(getTabletopCtaLabel('la-fleure')).toBe('Jouer avec les cartes');
-    expect(getTabletopCtaLabel('le-rato')).toBe('Jouer avec le tarot');
   });
 });
 
@@ -104,7 +103,7 @@ describe('tabletop dice engine & evaluators', () => {
     expect(evaluate421([2, 4, 1], 'india').sipsLabel).toBe('Cul sec !');
     expect(evaluate421([5, 5, 5], 'souka').label).toBe('Brelan de 5');
     expect(evaluate421([3, 5, 4], 'india').label).toBe('Suite (3-4-5)');
-    expect(evaluate421([6, 6, 2], 'souka').label).toBe('Paire de 6 (6-6-2)');
+    expect(evaluate421([6, 6, 2], 'souka').label).toBe('Paire de 6 + 2');
     expect(evaluate421([6, 4, 2], 'india').label).toBe('Chiffre : 6-4-2');
 
     expect(evaluateJeuDuDe(1)).toBe('Voisin de droite boit');

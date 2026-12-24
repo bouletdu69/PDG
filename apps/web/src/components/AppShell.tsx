@@ -7,13 +7,19 @@ import {
   type DifficultyLevel,
   type GameEntry,
 } from '@cdi/shared/catalog';
-import type { SupportedLocalGameSlug, TabletopGameSlug } from '@cdi/shared/games';
+import {
+  RATO_GAME_SLUG,
+  isRatoRoomCode,
+  type SupportedLocalGameSlug,
+  type TabletopGameSlug,
+} from '@cdi/shared/games';
 import type { Le99Difficulty } from '@cdi/shared/le99-client';
 import { BarDrawer } from '../features/bar/BarDrawer.js';
 import { CatalogDrawer } from '../features/catalog/CatalogDrawer.js';
 import { GameDetailView } from '../features/catalog/GameDetailView.js';
 import { findGameById, parseJoinCodeSubmission } from '../features/catalog/catalogViewState.js';
 import { Le99RoomHost } from '../features/le99/Le99RoomHost.js';
+import { RatoRoomHost } from '../features/rato/RatoRoomHost.js';
 import { LocalGameCta } from '../features/local-games/LocalGameCta.js';
 import { LocalGameHost } from '../features/local-games/LocalGameHost.js';
 import {
@@ -155,6 +161,11 @@ export function AppShell({
   const guideStepRef = useRef<WelcomeGuideStep>(0);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [le99CreateDifficulty, setLe99CreateDifficulty] = useState<Le99Difficulty | null>(null);
+  const [isCreatingRato, setIsCreatingRato] = useState(false);
+  const cancelRoomCreation = () => {
+    setLe99CreateDifficulty(null);
+    setIsCreatingRato(false);
+  };
   const [qgJoinOpen, setQgJoinOpen] = useState(false);
   const [qgJoinCode, setQgJoinCode] = useState('');
   const [qgJoinError, setQgJoinError] = useState<string | null>(null);
@@ -342,6 +353,7 @@ export function AppShell({
 
   const handleNavigateRoomFromDetail = (roomCode: string) => {
     closeDrawer();
+    cancelRoomCreation();
     onNavigateRoom(roomCode);
   };
 
@@ -381,7 +393,8 @@ export function AppShell({
   })();
 
   const isRoomRoute = route.kind === 'room';
-  const isLe99SurfaceOpen = isRoomRoute || le99CreateDifficulty !== null;
+  const isLe99SurfaceOpen = isRoomRoute || le99CreateDifficulty !== null || isCreatingRato;
+  const isRatoSurface = route.kind === 'room' ? isRatoRoomCode(route.roomCode) : isCreatingRato;
   // Pas `isGameActive` : la salle d'attente du 99 le met aussi à vrai, et elle doit rester utilisable.
   const isRoomCovered =
     activeDrawer !== null || activeLocalGame !== null || activeTabletopGame !== null;
@@ -637,7 +650,21 @@ export function AppShell({
                   roomCode={route.kind === 'room' ? route.roomCode : 'NOUVEAU'}
                   onRetry={recheckOnline}
                   onReturnHome={() => {
-                    setLe99CreateDifficulty(null);
+                    cancelRoomCreation();
+                    onNavigateHome();
+                  }}
+                />
+              ) : isRatoSurface ? (
+                <RatoRoomHost
+                  key="rato-host"
+                  roomCode={route.kind === 'room' ? route.roomCode : null}
+                  authenticatedPseudo={profileAuth.profile?.pseudo ?? null}
+                  onRoomCreated={(newCode) => {
+                    cancelRoomCreation();
+                    onNavigateRoom(newCode);
+                  }}
+                  onExitHome={() => {
+                    cancelRoomCreation();
                     onNavigateHome();
                   }}
                 />
@@ -654,14 +681,14 @@ export function AppShell({
                   initialDifficulty={le99CreateDifficulty ?? 'india'}
                   authenticatedPseudo={profileAuth.profile?.pseudo ?? null}
                   onRoomCreated={(newCode) => {
-                    setLe99CreateDifficulty(null);
+                    cancelRoomCreation();
                     onNavigateRoom(newCode);
                   }}
                   onRequestCreateNew={() => {
                     setLe99CreateDifficulty('india');
                   }}
                   onExitHome={() => {
-                    setLe99CreateDifficulty(null);
+                    cancelRoomCreation();
                     onNavigateHome();
                   }}
                 />
@@ -698,7 +725,7 @@ export function AppShell({
                 type="button"
                 onClick={() => {
                   closeDrawer();
-                  setLe99CreateDifficulty(null);
+                  cancelRoomCreation();
                   if (isRoomRoute) onNavigateHome();
                 }}
                 className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
@@ -862,6 +889,24 @@ export function AppShell({
                                 />
                               ),
                             }
+                          : selectedGame.slug === RATO_GAME_SLUG
+                          ? {
+                              renderCta: () => (
+                                <button
+                                  type="button"
+                                  disabled={!isOnline}
+                                  onClick={() => {
+                                    closeDrawer();
+                                    setLe99CreateDifficulty(null);
+                                    setIsCreatingRato(true);
+                                  }}
+                                  className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  <QrCodeIcon size={18} />
+                                  <span>Créer un salon QR</span>
+                                </button>
+                              ),
+                            }
                           : selectedGame.slug === 'le-99'
                           ? {
                               renderCta: ({ selectedLevel }) => (
@@ -876,6 +921,7 @@ export function AppShell({
                                         ? selectedLevel
                                         : 'india';
                                     closeDrawer();
+                                    setIsCreatingRato(false);
                                     setLe99CreateDifficulty(diff);
                                   }}
                                   className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"

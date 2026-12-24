@@ -19,7 +19,7 @@ export const GREEN_LINE_CARDS = 10;
 export const GREEN_LINE_MIN_PLAYERS = 2;
 export const GREEN_LINE_MAX_PLAYERS = 12;
 
-export type GreenLineAnswer = AutobusAnswer | 'low' | 'middle' | 'log';
+export type GreenLineAnswer = AutobusAnswer;
 export type GreenLineZone = 'drink' | 'give' | 'center';
 
 export interface GreenLineBoard {
@@ -46,7 +46,7 @@ const ANSWERS: readonly (readonly GreenLineAnswer[])[] = [
   ['red', 'black'],
   ['higher', 'lower'],
   ['between', 'outside'],
-  ['low', 'middle', 'log'],
+  STANDARD_SUITS,
   STANDARD_SUITS,
 ];
 const SIPS: Readonly<Partial<Record<DifficultyLevel, readonly number[]>>> = {
@@ -133,10 +133,6 @@ function isCorrect(board: GreenLineBoard, index: number, answer: GreenLineAnswer
       return answer === 'higher' ? value > first : value < first;
     case 2:
       return answer === 'between' ? value > low && value < high : value < low || value > high;
-    case 3: {
-      const group = card.rank === 'A' || value <= 4 ? 'low' : value <= 9 ? 'middle' : 'log';
-      return answer === group;
-    }
     default:
       return card.suit === answer;
   }

@@ -74,7 +74,7 @@ export function GameDetailView({
 
   const activeVariant = resolveSelectedVariant(game, selectedLevel);
   const isSingleVariant = game.variants.length === 1;
-  const isLe99 = game.id === 'le-99';
+  const isMulti = game.mode === 'jouable_multi';
 
   const handleJoinSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -221,7 +221,7 @@ export function GameDetailView({
 
       {/* Extensible CTA Slot (consumed by E03 local engines and E04 Le 99 rooms) */}
       <div data-slot="game-cta" className="flex flex-col gap-3">
-        {isLe99 ? (
+        {isMulti ? (
           <div className="cel-outline-sm flex flex-col gap-3 rounded-[14px] bg-surface-slate-hi p-4">
             {renderCta ? (
               renderCta({ game, selectedLevel: activeVariant?.level ?? selectedLevel })

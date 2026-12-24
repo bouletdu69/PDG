@@ -8,6 +8,7 @@ import {
   type AuthProfilesController,
 } from './modules/auth-profiles/routes.js';
 import type { AuthProfilesInternalService } from './modules/auth-profiles/service.js';
+import { registerRatoSocket, type RatoModuleOptions } from './modules/rato/registerRatoSocket.js';
 import { registerRoomsSocket, type RoomsModuleOptions } from './modules/rooms/index.js';
 import { registerTelemetryRoute } from './modules/telemetry/telemetryRoute.js';
 import { createTelemetryStore } from './modules/telemetry/telemetryStore.js';
@@ -23,6 +24,7 @@ export interface BuildAppOptions {
   authProfiles?: AuthProfilesController;
   authProfilesInternal?: AuthProfilesInternalService;
   rooms?: Omit<RoomsModuleOptions, 'authProfiles' | 'authProfilesInternal'>;
+  rato?: RatoModuleOptions;
 }
 
 const NO_CACHE_FILES = new Set(['index.html', 'manifest.webmanifest', 'sw.js', 'registerSW.js']);
@@ -121,7 +123,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     await registerAuthProfilesRoutes(app, options.authProfiles);
   }
 
-  registerRoomsSocket(app, {
+  const { io } = registerRoomsSocket(app, {
     telemetryStore,
     ...(options.authProfiles !== undefined ? { authProfiles: options.authProfiles } : {}),
     ...(options.authProfilesInternal !== undefined
@@ -129,6 +131,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       : {}),
     ...options.rooms,
   });
+  registerRatoSocket(app, io, options.rato);
 
   const resolvedWebDist = path.resolve(options.webDistDir);
 

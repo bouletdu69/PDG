@@ -22,8 +22,8 @@ function c(rank: string, suit = 'spades') {
 // Chaque ligne : 5 cœur, 9 pique, 7 trèfle, roi ; puis 2 cartes centrales.
 const LINE = [c('5', 'hearts'), c('9'), c('7', 'clubs'), c('R')];
 const CARDS = [...LINE, ...LINE, c('8', 'clubs'), c('A', 'hearts')];
-const LINE_RIGHT: GreenLineAnswer[] = ['red', 'higher', 'between', 'log'];
-const LINE_WRONG: GreenLineAnswer[] = ['black', 'lower', 'outside', 'middle'];
+const LINE_RIGHT: GreenLineAnswer[] = ['red', 'higher', 'between', 'spades'];
+const LINE_WRONG: GreenLineAnswer[] = ['black', 'lower', 'outside', 'hearts'];
 const RIGHT: GreenLineAnswer[] = [...LINE_RIGHT, ...LINE_RIGHT, 'clubs', 'hearts'];
 const WRONG: GreenLineAnswer[] = [...LINE_WRONG, ...LINE_WRONG, 'spades', 'spades'];
 
@@ -65,7 +65,7 @@ describe('Ligne verte', () => {
     expect(passGreenLineTurn(state)).toBe(state);
   });
 
-  it('counts the ace as low on the 4th card, and a tie as a miss', () => {
+  it('counts a tie as a miss and asks the suit of the 4th card', () => {
     const cards = [c('5'), c('5', 'hearts'), c('5', 'clubs'), c('A'), ...CARDS.slice(4)];
     const at = (revealed: number) => {
       const base = game('souka', cards);
@@ -73,7 +73,7 @@ describe('Ligne verte', () => {
     };
     expect(answerGreenLine(at(1), 'higher').lastCorrect).toBe(false);
     expect(answerGreenLine(at(2), 'between').lastCorrect).toBe(false);
-    expect(answerGreenLine(at(3), 'low').lastCorrect).toBe(true);
+    expect(answerGreenLine(at(3), 'spades').lastCorrect).toBe(true);
   });
 
   it('skips players who are done, then deals again with the same scores', () => {

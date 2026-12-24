@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
-  DICE_TIER_MS,
   QUINTUPLO_COMBOS,
   acceptQuintuplo,
   announceQuintuplo,
@@ -11,14 +10,12 @@ import {
   evaluate421,
   finishDiceTable,
   formatQuintuploClaim,
-  getDiceTier,
   getJeuDuDeSips,
   getQuintuploSips,
   isClaimAtLeast,
   isDiceTableBetweenRounds,
   pickLastHand,
   readQuintuploHand,
-  resetDiceTimer,
   rollDiceTable,
   setDiceTableBaseSips,
   setDiceTableDifficulty,
@@ -129,8 +126,12 @@ interface PartProps {
 
 function Throws421({ state }: { state: DiceTableState }) {
   const playerLabel = usePlayerLabel();
-  const { throws, queue } = state.round421;
+  const { stage, queue } = state.round421;
+  const isBetween = state.round421.throws.length === 0;
+  const throws = isBetween ? (state.lastThrows ?? []) : state.round421.throws;
   if (throws.length === 0) return null;
+  // Une fois la manche jugée, on garde les lancers affichés jusqu'au suivant.
+  const waiting = isBetween && stage === 'main' ? [] : queue;
   return (
     <ul className="m-0 flex w-full list-none flex-col gap-1 p-0 text-[14px] font-bold">
       {throws.map((entry) => (
@@ -139,8 +140,8 @@ function Throws421({ state }: { state: DiceTableState }) {
           <span className="shrink-0 text-primary-amber">{evaluate421(entry.values).label}</span>
         </li>
       ))}
-      {queue.map((player) => (
-        <li key={player} className="flex justify-between gap-2 opacity-70">
+      {waiting.map((player) => (
+        <li key={`wait-${player}`} className="flex justify-between gap-2 opacity-70">
           <span className="truncate">{playerLabel(player)}</span>
           <span>doit lancer</span>
         </li>
@@ -149,7 +150,7 @@ function Throws421({ state }: { state: DiceTableState }) {
   );
 }
 
-function TimerPanel({ state, update }: PartProps) {
+function PenaltyPanel({ state, update }: PartProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const isRunning = state.startedAtMs !== null && state.difficulty !== 'souka';
   useEffect(() => {
@@ -160,8 +161,6 @@ function TimerPanel({ state, update }: PartProps) {
 
   const now = Math.max(nowMs, state.startedAtMs ?? 0);
   const sips = getJeuDuDeSips(state, state.baseSips, now);
-  const elapsed = isRunning ? now - (state.startedAtMs ?? now) : 0;
-  const left = Math.ceil((DICE_TIER_MS - (elapsed % DICE_TIER_MS)) / 1000);
   return (
     <div className={PANEL}>
       <div className="flex items-center justify-between gap-2">
@@ -183,26 +182,6 @@ function TimerPanel({ state, update }: PartProps) {
           ))}
         </div>
       </div>
-      {state.difficulty === 'souka' ? null : (
-        <div className="flex items-center justify-between gap-2 text-[14px] font-semibold text-ink-muted">
-          <span className="tabular-nums">
-            {isRunning
-              ? `Palier ${getDiceTier(state, now) + 1} · ${
-                  state.difficulty === 'nico' ? '×2' : '+1'
-                } dans ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
-              : 'Le chrono part au premier lancer.'}
-          </span>
-          {isRunning ? (
-            <button
-              type="button"
-              onClick={() => update((prev) => resetDiceTimer(prev, Date.now()))}
-              className={`${CHIP} ${CHIP_OFF}`}
-            >
-              Remettre à zéro
-            </button>
-          ) : null}
-        </div>
-      )}
     </div>
   );
 }
@@ -536,11 +515,17 @@ export function DiceTableView({
           className={PRIMARY_BTN}
         >
           <DiceIcon size={20} />
-          <span>{slug === 'le-jeu-du-de' ? 'Lancer le dé' : 'Lancer les dés'}</span>
+          <span>
+            {slug !== 'le-jeu-du-de'
+              ? 'Lancer les dés'
+              : state.rollCount > 0
+                ? 'Relancer le dé'
+                : 'Lancer le dé'}
+          </span>
         </button>
       ) : null}
 
-      {slug === 'le-jeu-du-de' ? <TimerPanel state={state} update={setState} /> : null}
+      {slug === 'le-jeu-du-de' ? <PenaltyPanel state={state} update={setState} /> : null}
       {canEdit ? (
         <PlayerCountStepper
           value={state.scores.length}
@@ -549,7 +534,7 @@ export function DiceTableView({
           onChange={(count) => setState((prev) => setDiceTablePlayerCount(prev, count))}
         />
       ) : null}
-      <DiceScores state={state} />
+      {slug === 'le-jeu-du-de' ? null : <DiceScores state={state} />}
 
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={restart} className={SECONDARY_BTN}>

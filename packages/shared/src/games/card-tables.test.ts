@@ -7,8 +7,9 @@ import {
   getDesertChoices,
   getHorseBets,
   getHorseResults,
-  getPileDirection,
+  getPileEnds,
   passPileTurn,
+  playDoubleFace,
   playThreePilesCall,
   resetHorsesRace,
   setHorseBet,
@@ -66,7 +67,7 @@ describe('Traversée du désert', () => {
   });
 });
 
-describe('Plus ou moins version cartes', () => {
+describe('Plus ou moins', () => {
   function three(difficulty: DifficultyLevel, next: TabletopCard[]): CardTabletopState {
     return {
       ...createCardTabletopState('plus-ou-moins-version-cartes', difficulty),
@@ -76,13 +77,17 @@ describe('Plus ou moins version cartes', () => {
     };
   }
 
-  it('locks the direction of a pile and unlocks passing after 3 cards', () => {
-    let state = playThreePilesCall(three('souka', [c('7'), c('9'), c('3')]), 0, 'higher');
-    expect(getPileDirection(state.piles[0] ?? [])).toBe('higher');
-    expect(playThreePilesCall(state, 0, 'lower')).toBe(state);
-    state = playThreePilesCall(state, 0, 'higher');
+  it('plays above and below the centre at any time', () => {
+    let state = playThreePilesCall(three('souka', [c('7'), c('3'), c('9')]), 0, 'higher');
+    state = playThreePilesCall(state, 0, 'lower');
+    expect(getPileEnds(state.piles[0] ?? [])).toMatchObject({
+      center: { rank: '5' },
+      top: { rank: '7' },
+      bottom: { rank: '3' },
+    });
     expect(passPileTurn(state)).toBe(state);
-    state = playThreePilesCall(state, 1, 'lower');
+    state = playThreePilesCall(state, 0, 'higher');
+    expect(getPileEnds(state.piles[0] ?? []).top?.rank).toBe('9');
     expect(state.streak).toBe(3);
     expect(passPileTurn(state).streak).toBe(0);
   });
@@ -100,6 +105,45 @@ describe('Plus ou moins version cartes', () => {
       playThreePilesCall(three(level, [c('5', 'hearts'), c('10')]), 0, 'higher').lastMessage;
     expect(tie('india')).toContain('cul sec');
     expect(tie('souka')).toContain('Joueur 1 boit 2 gorgées');
+  });
+});
+
+describe('Double face', () => {
+  const face = (difficulty: DifficultyLevel, draws: TabletopCard[], streak = 0) => ({
+    ...createCardTabletopState('double-face', difficulty),
+    piles: [[c('5')]],
+    drawPile: draws,
+    discardPile: [],
+    streak,
+  });
+  const first = (state: CardTabletopState) => state.players?.scores[0];
+
+  it('gives or drinks the souka scale, one card each', () => {
+    const right = playDoubleFace(face('souka', [c('R', 'hearts')]), 'red');
+    expect(first(right)).toMatchObject({ drunk: 0, given: 5 });
+    expect(right.players?.turn).toBe(1);
+    expect(first(playDoubleFace(face('souka', [c('8')]), 'red'))).toMatchObject({ drunk: 2 });
+    expect(first(playDoubleFace(face('souka', [c('A')]), 'red'))).toMatchObject({ shots: 1 });
+  });
+
+  it('grows the india bank until someone misses and drinks it', () => {
+    const next = playDoubleFace(face('india', [c('9', 'hearts')]), 'red');
+    expect(next).toMatchObject({ streak: 1, lastMessage: expect.stringContaining('banque') });
+    const lost = playDoubleFace(face('india', [c('9', 'clubs')], 3), 'red');
+    expect(first(lost)).toMatchObject({ drunk: 6, culSecs: 0 });
+    expect(lost.streak).toBe(0);
+  });
+
+  it('makes two equal cards in a row a cul sec in india and nico, not in souka', () => {
+    for (const level of ['india', 'nico'] as const) {
+      const lost = playDoubleFace(face(level, [c('5', 'clubs')], 3), 'red');
+      expect(first(lost)).toMatchObject({ drunk: 0, culSecs: 1 });
+      expect(lost.streak).toBe(0);
+      const won = playDoubleFace(face(level, [c('5', 'hearts')], 3), 'red');
+      expect(won.lastMessage).toContain('distribue un cul sec');
+      expect(won.streak).toBe(level === 'india' ? 4 : 0);
+    }
+    expect(first(playDoubleFace(face('souka', [c('5', 'clubs')]), 'red'))?.culSecs).toBe(0);
   });
 });
 

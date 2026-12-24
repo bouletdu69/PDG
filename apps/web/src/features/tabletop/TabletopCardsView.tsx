@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
-  clearPile,
   clearSecretHandToDiscard,
   CARD_MAX_PLAYERS,
   HORSE_MAX_PLAYERS,
@@ -9,7 +8,6 @@ import {
   discardFromSecretHand,
   discardSlotCard,
   drawToFreeTable,
-  drawToPile,
   drawToSecretHand,
   finishCardTabletop,
   flipBoardSlot,
@@ -39,7 +37,7 @@ import {
   usePlayerNames,
 } from '../players/playerNames.js';
 import { AutobusBoard, DealerBoard, PileCallsBoard } from './CardGuessBoards.js';
-import { DesertBoard, HorsesBoard, ThreePilesBoard } from './CardTableBoards.js';
+import { DesertBoard, DoubleFaceBoard, HorsesBoard, ThreePilesBoard } from './CardTableBoards.js';
 import { CardPlayersPanel, CardScores, CardTurnTitle } from './CardPlayers.js';
 import { FlowerBoard } from './FlowerBoard.js';
 import { PlayingCardView } from './PlayingCardView.js';
@@ -309,50 +307,7 @@ export function TabletopCardsView({
         if (slug === 'plu-ou-moin') {
           return <PileCallsBoard state={state} update={setState} />;
         }
-        const pile = state.piles[0] ?? [];
-        const topCard = pile[pile.length - 1] ?? null;
-        const prevCard = pile.length >= 2 ? pile[pile.length - 2] ?? null : null;
-        return (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-center gap-4 py-2">
-              {prevCard ? (
-                <div className="flex flex-col items-center gap-1 opacity-75">
-                  <PlayingCardView card={prevCard} size="sm" />
-                  <span className="font-mono text-[11px] font-bold text-ink-light uppercase">
-                    Précédente
-                  </span>
-                </div>
-              ) : null}
-              <div className="flex flex-col items-center gap-1">
-                <PlayingCardView
-                  card={topCard}
-                  highlighted={Boolean(prevCard && topCard && prevCard.rank === topCard.rank)}
-                  alert={Boolean(preset.highlightDoubleFace && topCard?.rank === 'A')}
-                  size="lg"
-                />
-                <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
-                  Pile : {pile.length} · Série : {state.streak}
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setState((prev) => drawToPile(prev, 0))}
-              className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
-            >
-              <CardsIcon size={18} />
-              <span>Piocher sur la pile</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setState((prev) => clearPile(prev, 0))}
-              className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[13px] font-extrabold text-ink-light uppercase"
-            >
-              <TrashIcon size={16} />
-              <span>Vider la pile &amp; repartir</span>
-            </button>
-          </div>
-        );
+        return <DoubleFaceBoard state={state} update={setState} />;
       }
 
       case 'three_piles':

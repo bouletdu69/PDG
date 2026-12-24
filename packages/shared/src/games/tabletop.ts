@@ -27,7 +27,6 @@ export const TABLETOP_GAME_SLUGS = [
   'pyramide-de-l-ivresse',
   'plus-ou-moins-version-cartes',
   // Jeu de tarot 78 cartes (1)
-  'le-rato',
 ] as const;
 
 export type TabletopGameSlug = (typeof TABLETOP_GAME_SLUGS)[number];
@@ -62,10 +61,9 @@ export interface CardTabletopPreset {
   readonly allowSecretHand?: boolean;
   readonly defaultHandSize?: number;
   readonly showRankTracker?: boolean;
-  readonly highlightDoubleFace?: boolean;
 }
 
-/** Jeu de cartes avec son propre moteur (green-line.ts, rato.ts, drunk-pyramid.ts). */
+/** Jeu de cartes avec son propre moteur (green-line.ts, drunk-pyramid.ts). */
 export interface OwnEnginePreset {
   readonly kind: 'own_engine';
   readonly deckType: TabletopDeckType;
@@ -103,12 +101,7 @@ export function getTabletopPreset(
     case 'plu-ou-moin':
       return { kind: 'cards', deckType: 'standard52', layout: 'pile' };
     case 'double-face':
-      return {
-        kind: 'cards',
-        deckType: 'standard52',
-        layout: 'pile',
-        highlightDoubleFace: true,
-      };
+      return { kind: 'cards', deckType: 'standard52', layout: 'pile' };
     case 'plus-ou-moins-version-cartes':
       return { kind: 'cards', deckType: 'standard52', layout: 'three_piles' };
     case 'le-dealeur':
@@ -126,8 +119,6 @@ export function getTabletopPreset(
         allowSecretHand: true,
         defaultHandSize: 4,
       };
-    case 'le-rato':
-      return { kind: 'own_engine', deckType: 'tarot78' };
   }
 }
 
@@ -135,9 +126,6 @@ export function getTabletopCtaLabel(slug: TabletopGameSlug): string {
   const preset = getTabletopPreset(slug);
   if (preset.kind === 'dice') {
     return 'Jouer avec les dés';
-  }
-  if (preset.deckType === 'tarot78') {
-    return 'Jouer avec le tarot';
   }
   return 'Jouer avec les cartes';
 }
@@ -288,7 +276,7 @@ export function evaluate421(
   if ((freqs[0] ?? 0) === 2) {
     const pair = Array.from(counts.entries()).find(([, c]) => c === 2)?.[0] ?? 1;
     return {
-      label: `Paire de ${pair} (${sorted.join('-')})`,
+      label: `Paire de ${pair} + ${sorted.find((value) => value !== pair) ?? pair}`,
       sipsLabel: isSouka ? '3 gorgées' : '4 gorgées',
       rank: 2,
     };
@@ -805,7 +793,7 @@ function buildInitialLayout(
       piles = [first ? [first] : []];
       lastMessage =
         slug === 'double-face'
-          ? 'Annonce rouge ou noir avant de piocher.'
+          ? 'Rouge ou noir ? Annonce avant de retourner la carte.'
           : 'Annonce plus/moins ou rouge/noir avant de piocher.';
       break;
     }
@@ -855,6 +843,7 @@ const CARD_PLAYER_SLUGS = new Set<TabletopGameSlug>([
   'l-autobus',
   'traversee-du-desert',
   'plus-ou-moins-version-cartes',
+  'double-face',
 ]);
 const EMPTY_CARD_SCORE: CardPlayerScore = { drunk: 0, given: 0 };
 const DEFAULT_CARD_PLAYERS: CardPlayersState = {
@@ -910,6 +899,9 @@ function scoreCardTurn(
               drunk: score.drunk + (gain.drunk ?? 0),
               given: score.given + (gain.given ?? 0),
               culSecs: (score.culSecs ?? 0) + (gain.culSecs ?? 0),
+              ...(score.shots || gain.shots
+                ? { shots: (score.shots ?? 0) + (gain.shots ?? 0) }
+                : {}),
             }
           : score,
       ),
@@ -1568,14 +1560,27 @@ export type PileCall = 'red' | 'black' | 'higher' | 'lower';
 
 export const PILE_CALL_LIMIT = 8;
 
-/** Sens engagé d'une pile : libre avec 1 carte, puis imposé par la 2e. */
-export function getPileDirection(pile: readonly TabletopCard[]): 'higher' | 'lower' | null {
-  const [first, second] = pile;
-  if (!first || !second) return null;
-  return second.numericValue > first.numericValue ? 'higher' : 'lower';
+export interface PileEnds {
+  readonly center: TabletopCard | null;
+  /** Dernière carte posée au-dessus du centre, ou `null` si personne n'a encore dit « plus ». */
+  readonly top: TabletopCard | null;
+  /** Dernière carte posée en dessous, ou `null` si personne n'a encore dit « moins ». */
+  readonly bottom: TabletopCard | null;
 }
 
-/** Plus ou moins version cartes : une annonce sur l'une des 3 piles. */
+/** Le haut ne fait que monter et le bas que descendre : les extrêmes sont les cartes visibles. */
+export function getPileEnds(pile: readonly TabletopCard[]): PileEnds {
+  const [center = null, ...rest] = pile;
+  let top: TabletopCard | null = null;
+  let bottom: TabletopCard | null = null;
+  for (const card of center ? rest : []) {
+    if (card.numericValue > (top ?? center)!.numericValue) top = card;
+    if (card.numericValue < (bottom ?? center)!.numericValue) bottom = card;
+  }
+  return { center, top, bottom };
+}
+
+/** Plus ou moins : « plus » joue au-dessus de la carte centrale, « moins » en dessous. */
 export function playThreePilesCall(
   state: CardTabletopState,
   pileIndex: number,
@@ -1583,10 +1588,11 @@ export function playThreePilesCall(
   rng: Rng = createDefaultRng(),
 ): CardTabletopState {
   const pile = state.piles[pileIndex];
-  const top = pile?.[pile.length - 1];
-  if (state.phase === 'finished' || state.layout !== 'three_piles' || !pile || !top) return state;
-  const direction = getPileDirection(pile);
-  if (direction && direction !== call) return state;
+  const ends = getPileEnds(pile ?? []);
+  const reference = (call === 'higher' ? ends.top : ends.bottom) ?? ends.center;
+  if (state.phase === 'finished' || state.layout !== 'three_piles' || !pile || !reference) {
+    return state;
+  }
 
   const res = drawWithReshuffle(state.drawPile, state.discardPile, 1, rng);
   const card = res.drawn[0];
@@ -1596,7 +1602,7 @@ export function playThreePilesCall(
   const replacePile = (value: readonly TabletopCard[]) =>
     state.piles.map((entry, index) => (index === pileIndex ? value : entry));
 
-  if (isPileCallCorrect(call, card, top)) {
+  if (isPileCallCorrect(call, card, reference)) {
     const streak = state.streak + 1;
     const missing = getPileStreakGoal(state.difficulty) - streak;
     return {
@@ -1615,7 +1621,7 @@ export function playThreePilesCall(
 
   const player = getCurrentCardPlayer(state);
   const refill = drawWithReshuffle(res.drawPile, [...nextPile, ...res.discardPile], 1, rng);
-  const isTie = card.numericValue === top.numericValue && state.difficulty !== 'souka';
+  const isTie = card.numericValue === reference.numericValue && state.difficulty !== 'souka';
   return {
     ...state,
     drawPile: refill.drawPile,
@@ -1627,6 +1633,59 @@ export function playThreePilesCall(
     lastMessage: isTie
       ? `${label} : même valeur, cul sec pour ${player} ! La pile saute.`
       : `${label} : raté ! ${player} boit ${formatSips(nextPile.length)}, la pile saute.`,
+  };
+}
+
+const DOUBLE_FACE_SOUKA: Readonly<Record<string, number>> = { V: 3, D: 4, R: 5 };
+
+/** Double face : rouge ou noir, une carte chacun. En india, la banque monte de 2 par bonne réponse. */
+export function playDoubleFace(
+  state: CardTabletopState,
+  call: 'red' | 'black',
+  rng: Rng = createDefaultRng(),
+): CardTabletopState {
+  if (state.phase === 'finished' || state.slug !== 'double-face') return state;
+  const res = drawWithReshuffle(state.drawPile, state.discardPile, 1, rng);
+  const card = res.drawn[0];
+  if (!card) return { ...state, lastMessage: 'Plus de cartes : appuie sur Mélanger.' };
+  const previous = state.piles[0]?.[state.piles[0].length - 1];
+  const player = getCurrentCardPlayer(state);
+  const isCorrect = isPileCallCorrect(call, card, card);
+  const isIndia = state.difficulty === 'india';
+  const isCulSec = state.difficulty !== 'souka' && previous?.rank === card.rank;
+  const isShot = !isIndia && !isCulSec && card.rank === 'A';
+  const bank = isIndia && isCorrect ? state.streak + 1 : 0;
+  const sips = isIndia
+    ? Math.max(1, state.streak) * 2
+    : state.difficulty === 'nico'
+      ? card.numericValue
+      : (DOUBLE_FACE_SOUKA[card.rank] ?? 2);
+
+  let gain: Partial<CardPlayerScore> = {};
+  let effect: string;
+  if (isCulSec) {
+    // En India, une erreur vide la banque : le cul sec remplace le cumul.
+    if (!isCorrect) gain = { culSecs: 1 };
+    effect = `même valeur, ${player} ${isCorrect ? 'distribue un' : 'boit'} cul sec !`;
+  } else if (isIndia && isCorrect) {
+    effect = `la banque passe à ${formatSips(bank * 2)}.`;
+  } else if (isShot) {
+    if (!isCorrect) gain = { shots: 1 };
+    effect = `${player} ${isCorrect ? 'distribue' : 'boit'} 1 shot.`;
+  } else {
+    gain = isCorrect ? { given: sips } : { drunk: sips };
+    effect = `${player} ${isCorrect ? 'distribue' : 'boit'} ${formatSips(sips)}.`;
+  }
+  const scored = { ...state, ...scoreCardTurn(state, gain) };
+  return {
+    ...scored,
+    players: advanceCardTurn(scored),
+    drawPile: res.drawPile,
+    discardPile: [...(state.piles[0] ?? []), ...res.discardPile],
+    piles: [[card]],
+    streak: bank,
+    actionCount: state.actionCount + 1,
+    lastMessage: `${formatTabletopCardLabel(card)} : ${isCorrect ? 'bien vu' : 'raté'}, ${effect}`,
   };
 }
 

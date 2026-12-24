@@ -103,7 +103,7 @@ function isPrivateOrLoopbackIp(raw: string): boolean {
   return false;
 }
 
-function resolveClientIp(socket: Socket): string {
+export function resolveClientIp(socket: Socket): string {
   const remote = socket.handshake.address || 'unknown';
   if (!isPrivateOrLoopbackIp(remote)) {
     return normalizeIp(remote);
