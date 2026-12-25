@@ -257,6 +257,14 @@ export function PlayIcon(props: IconProps) {
   );
 }
 
+export function PauseIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M8 5v14M16 5v14" strokeWidth={4} />
+    </SvgBase>
+  );
+}
+
 export function MinusIcon(props: IconProps) {
   return (
     <SvgBase {...props}>
@@ -347,5 +355,34 @@ export function ScaleIcon(props: IconProps) {
       <path d="M17 7l-3 7h6l-3-7Z" />
       <path d="M8 21h8" />
     </SvgBase>
+  );
+}
+
+export function HelpCircleIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.4 9.5a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.1-2.6 3.7" />
+      <path d="M12 17.2h.01" />
+    </SvgBase>
+  );
+}
+
+export function MessageSquareIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />
+      <path d="M8 9h8M8 13h5" />
+    </SvgBase>
+  );
+}
+
+/** Panneau sens interdit. */
+export function NoEntryIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <circle cx="12" cy="12" r="10.5" fill="#C62433" stroke="#FFFFFF" strokeWidth="2" />
+      <rect x="6" y="10" width="12" height="4" rx="1" fill="#FFFFFF" />
+    </svg>
   );
 }

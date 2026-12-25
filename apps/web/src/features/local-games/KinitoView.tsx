@@ -6,12 +6,10 @@ import {
   believeKinito,
   challengeKinito,
   compareKinitoScores,
-  concedeKinito,
   createKinitoState,
   finishKinitoGame,
   formatKinitoScoreLabel,
   formatPenaltyLabel,
-  getAnonymousPlayerLabel,
   getE03Text,
   getLegalKinitoAnnouncements,
   isKinitoScore,
@@ -24,7 +22,10 @@ import {
 import { HoldToReveal } from '../../components/HoldToReveal.js';
 import { AlertIcon, CupIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
+import { useDiceRoll } from './diceRoll.js';
+import { DiceTray } from './DiceTray.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
+import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface KinitoViewProps {
@@ -42,16 +43,18 @@ export function KinitoView({
   onRestart,
   onRequestExit,
 }: KinitoViewProps) {
+  const playerLabel = usePlayerLabel();
   const [state, setState] = usePersistedLocalGameState<KinitoState>(
     'kinito',
     initialState,
-    () => createKinitoState({ playerCount: 3, difficulty: initialDifficulty }),
+    () => createKinitoState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
+  const isRolling = useDiceRoll(state.currentRoll);
   const [selectedBluffScore, setSelectedBluffScore] = useState<number | null>(null);
   const [hasPeekedCurrentRoll, setHasPeekedCurrentRoll] = useState(false);
 
-  const announcerLabel = getAnonymousPlayerLabel(state.announcerIndex);
-  const receiverLabel = getAnonymousPlayerLabel(state.receiverIndex);
+  const announcerLabel = playerLabel(state.announcerIndex);
+  const receiverLabel = playerLabel(state.receiverIndex);
 
   const legalAnnouncements = useMemo(
     () => getLegalKinitoAnnouncements(state.previousAnnouncement),
@@ -67,8 +70,7 @@ export function KinitoView({
   const canBeLegalSelection =
     effectiveAnnounceScore !== null &&
     (state.previousAnnouncement === null ||
-      compareKinitoScores(effectiveAnnounceScore, state.previousAnnouncement) > 0 ||
-      (isKinitoScore(state.previousAnnouncement) && isKinitoScore(effectiveAnnounceScore)));
+      compareKinitoScores(effectiveAnnounceScore, state.previousAnnouncement) >= 0);
 
   const handleRoll = () => {
     setSelectedBluffScore(null);
@@ -99,10 +101,6 @@ export function KinitoView({
 
   const handleChallenge = () => {
     setState((prev) => challengeKinito(prev));
-  };
-
-  const handleConcede = () => {
-    setState((prev) => concedeKinito(prev));
   };
 
   const handleNextRound = () => {
@@ -156,7 +154,7 @@ export function KinitoView({
                 className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-2 text-[14px]"
               >
                 <span className="font-display font-extrabold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
+                  {playerLabel(idx)}
                 </span>
                 <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                   {entry.sips} gorg. · {entry.culSec} cul sec
@@ -248,7 +246,7 @@ export function KinitoView({
             }}
           >
             {(revealed) => (
-              <div className="cel-outline-md flex min-h-[160px] flex-col items-center justify-center gap-2.5 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
+              <DiceTray rolling={isRolling} className="cel-outline-md flex min-h-[160px] flex-col items-center justify-center gap-2.5 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
                 {revealed && state.currentRoll ? (
                   <>
                     <div className="flex items-center gap-4">
@@ -266,11 +264,9 @@ export function KinitoView({
                     </p>
                     {state.previousAnnouncement !== null ? (
                       <p className="text-[14px] font-semibold text-ink-light">
-                        {compareKinitoScores(state.currentRoll.score, state.previousAnnouncement) > 0 ||
-                        (isKinitoScore(state.previousAnnouncement) &&
-                          isKinitoScore(state.currentRoll.score))
+                        {compareKinitoScores(state.currentRoll.score, state.previousAnnouncement) >= 0
                           ? 'Score suffisant pour annoncer honnêtement.'
-                          : 'Trop bas : annonce plus haut pour bluffer.'}
+                          : 'Trop bas : annonce au moins aussi haut pour bluffer.'}
                       </p>
                     ) : null}
                   </>
@@ -286,7 +282,7 @@ export function KinitoView({
                     </p>
                   </>
                 )}
-              </div>
+              </DiceTray>
             )}
           </HoldToReveal>
 
@@ -373,23 +369,13 @@ export function KinitoView({
           </div>
 
           <div className="flex flex-col gap-2.5">
-            {isKinitoScore(state.announcedScore) ? (
-              <button
-                type="button"
-                onClick={handleConcede}
-                className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-diff-india px-4 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
-              >
-                Accepter le Kinito · Cul sec
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleBelieve}
-                className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-diff-souka px-4 font-display text-[15px] font-black tracking-[0.02em] text-white uppercase"
-              >
-                Je crois · Lancer plus haut
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleBelieve}
+              className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-diff-souka px-4 font-display text-[15px] font-black tracking-[0.02em] text-white uppercase"
+            >
+              Je crois · Faire mieux ou égal
+            </button>
 
             <button
               type="button"
@@ -439,7 +425,7 @@ export function KinitoView({
 
             <div className="w-full rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-4 py-3">
               <p className="font-display text-[17px] font-black text-primary-amber uppercase">
-                {getAnonymousPlayerLabel(state.lastResolution.loserIndex)} boit
+                {playerLabel(state.lastResolution.loserIndex)} boit
               </p>
               <p className="font-mono text-[14px] font-bold text-ink-light tabular-nums">
                 {formatPenaltyLabel(state.lastResolution.penalty)}
@@ -477,7 +463,7 @@ export function KinitoView({
               className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-2.5 py-1.5 text-[13px]"
             >
               <span className="font-display font-bold text-ink-light">
-                {getAnonymousPlayerLabel(idx)}
+                {playerLabel(idx)}
               </span>
               <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                 {entry.sips}g{entry.culSec > 0 ? ` · ${entry.culSec}CS` : ''}

@@ -35,15 +35,10 @@ export const E03_TEXTS: readonly E03TextEntry[] = [
   { id: 'jeu-des-duels', field: 'soukaNote', text: 'Souka : paires croissantes, +face en gorgées.' },
   { id: 'jeu-des-duels', field: 'indiaNote', text: 'India : paires de force égale, +2×face en gorgées.' },
   { id: 'jeu-des-duels', field: 'nicoNote', text: 'Nico : comme India, 3 jets nuls d’affilée = cul sec.' },
-  // Chiffou-doigts & v2
+  // Chiffou-doigts
   { id: 'chiffou-doigts', field: 'intro', text: 'Annonce « chiffou X » pendant que chacun garde ou retire son doigt.' },
   { id: 'chiffou-doigts', field: 'twoFingers', text: '2 joueurs restants : chacun met 2 doigts en jeu !' },
-  { id: 'chiffou-doigts', field: 'soukaNote', text: 'Souka : le dernier perdant boit 5 gorgées.' },
-  { id: 'chiffou-doigts', field: 'indiaNote', text: 'India : lance 1 dé 6 faces, le perdant boit 5 × résultat.' },
-  { id: 'chiffou-doigts', field: 'nicoNote', text: 'Nico : lance 1 dé 12 faces, le perdant boit 5 × résultat.' },
-  { id: 'chifoudoigt-v2', field: 'intro', text: 'Lance le dé avant chaque palier pour fixer les gorgées distribuées.' },
-  { id: 'chifoudoigt-v2', field: 'indiaNote', text: 'India : 1d6 relancé à chaque élimination.' },
-  { id: 'chifoudoigt-v2', field: 'nicoNote', text: 'Nico : 2d6 cumulés relancés à chaque élimination.' },
+  { id: 'chiffou-doigts', field: 'diceNote', text: 'Lance avant chaque tour : le prochain qui sort distribue le total.' },
   // Wizz Wazz Wouzz
   { id: 'wizz-wazz-wouzz', field: 'intro', text: 'Aide orale hors-ligne : enchaîne Wizz, Wazz et Wouzz.' },
   { id: 'wizz-wazz-wouzz', field: 'firstTurnRule', text: '1er tour : Wazz et Wouzz sont interdits.' },

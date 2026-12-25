@@ -1,5 +1,5 @@
 import { CATALOG_GAMES } from './games.js';
-import type { CatalogCounts, GameEntry, RecipeEntry } from './types.js';
+import type { CatalogCounts, GameEntry } from './types.js';
 
 export type {
   CatalogCounts,
@@ -13,6 +13,7 @@ export type {
 } from './types.js';
 
 export { CATALOG_GAMES } from './games.js';
+export { CATALOG_RECIPES } from './recipes.js';
 
 export {
   filterCatalogGames,
@@ -27,12 +28,6 @@ export {
   normalizeSearchText,
   type CatalogFilterResult,
 } from './search.js';
-
-/**
- * Ardoise Le Bar volontairement vide en attendant les vraies recettes maison (`OQ-1`).
- * Aucune recette fictive n'est copiée ici.
- */
-export const CATALOG_RECIPES: readonly RecipeEntry[] = [];
 
 export function getCatalogCounts(games: readonly GameEntry[] = CATALOG_GAMES): CatalogCounts {
   const totalCount = games.length;

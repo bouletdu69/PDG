@@ -8,7 +8,7 @@
   `bmad:context` date d'avant le code : ses règles restent valables, mais pas
   « aucun code applicatif n'existe » ni ses TODO.
 - Le catalogue fait foi pour le nombre de jeux (`packages/shared/src/catalog/games.ts`).
-  Le README et le PRD parlent encore de 30 jeux. Dans l'UI, ne jamais écrire ce
+  Le PRD parle encore de 30 jeux. Dans l'UI, ne jamais écrire ce
   nombre en dur : utiliser `getCatalogCounts()`.
 
 ## Pièges

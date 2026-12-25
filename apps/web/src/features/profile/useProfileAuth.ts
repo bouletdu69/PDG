@@ -746,6 +746,7 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
   }, [clearAccountState]);
 
   const clearOAuthError = useCallback(() => {
+    oauthErrorNotifiedRef.current = false;
     setOAuthError(null);
   }, []);
 

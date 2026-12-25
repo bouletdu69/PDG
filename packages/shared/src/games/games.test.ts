@@ -23,7 +23,6 @@ import {
   finishKinitoGame,
   finishPrechoGame,
   finishWizzGame,
-  getChiffouDiceSpec,
   getE03Text,
   getFinitoCurrentPlayerIndex,
   getKinitoRank,
@@ -36,12 +35,9 @@ import {
   isPairScore,
   isValidKinitoScore,
   isWizzFirstTurn,
-  markChiffouExactGuess,
-  nextChiffouRound,
   nextDuelsRound,
   nextFinitoRound,
   nextKinitoRound,
-  normalizeChiffouDifficulty,
   normalizeKinitoScore,
   playWazz,
   playWizz,
@@ -49,8 +45,7 @@ import {
   recordWizzAnimal,
   recordWizzFault,
   resetWizzRound,
-  rollChiffouPenaltyDie,
-  rollChiffouTierDie,
+  rollChiffouDice,
   rollDie,
   rollDieSides,
   rollDuelsTurn,
@@ -59,7 +54,6 @@ import {
   rollPrechoTurn,
   rollTwoDice,
   setChiffouDifficulty,
-  setChiffouPlayerCount,
   setDuelsDifficulty,
   setDuelsPlayerCount,
   setFinitoDifficulty,
@@ -185,7 +179,8 @@ describe('Kinito engine (E03-REQ-02)', () => {
     let state = createKinitoState({ playerCount: 3 });
     state = rollKinitoCup(state, createSequenceRng([dieSample(5), dieSample(4)])); // 54
     state = announceKinito(state, 54);
-    expect(getLegalKinitoAnnouncements(54)).not.toContain(54);
+    expect(getLegalKinitoAnnouncements(54)).toContain(54);
+    expect(getLegalKinitoAnnouncements(54)).not.toContain(53);
     expect(getLegalKinitoAnnouncements(54)).toContain(61);
 
     // Joueur 1 croit et relance 32
@@ -220,19 +215,11 @@ describe('Kinito engine (E03-REQ-02)', () => {
 });
 
 describe('Précho engine (E03-REQ-03)', () => {
-  it('uses 0 / 1 / 2 dice for souka / india / nico', () => {
-    expect(getPrechoDiceCount('souka')).toBe(0);
+  it('uses 1 / 2 dice for india / nico, and never plays without a die', () => {
     expect(getPrechoDiceCount('india')).toBe(1);
     expect(getPrechoDiceCount('nico')).toBe(2);
 
-    const souka = rollPrechoTurn(
-      createPrechoState({ difficulty: 'souka', playerCount: 2 }),
-      createSequenceRng([capsuleSample('up'), capsuleSample('up')]),
-    );
-    expect(souka.lastResult?.dice).toEqual([]);
-    expect(souka.lastResult?.kind).toBe('give');
-    expect(souka.lastResult?.sips).toBe(1);
-    expect(souka.totalSipsGiven).toBe(1);
+    expect(createPrechoState({ difficulty: 'souka' }).difficulty).toBe('india');
 
     const india = rollPrechoTurn(
       createPrechoState({ difficulty: 'india', playerCount: 2 }),
@@ -264,13 +251,14 @@ describe('Précho engine (E03-REQ-03)', () => {
     expect(state.lastResult?.sips).toBe(0);
     expect(state.prechoPlayerIndex).toBe(0);
 
-    // Joueur 1 fait 1/1 pendant que Joueur 0 est Précho -> inchangé
+    // Joueur 1 fait 1/1 pendant que Joueur 0 est Précho -> le Précho boit le dé et le reste
     state = rollPrechoTurn(
       state,
       createSequenceRng([capsuleSample('down'), capsuleSample('up'), dieSample(3)]),
     );
-    expect(state.lastResult?.kind).toBe('precho_unchanged');
-    expect(state.lastResult?.sips).toBe(0);
+    expect(state.lastResult?.kind).toBe('precho_drinks');
+    expect(state.lastResult?.sips).toBe(3);
+    expect(state.totalSipsDrunk).toBe(3);
     expect(state.prechoPlayerIndex).toBe(0);
 
     // Joueur 0 refait 1/1 -> sort du rôle Précho
@@ -550,99 +538,28 @@ describe('Jeu des duels engine (E03-REQ-05)', () => {
   });
 });
 
-describe('Chiffou-doigts & Chifoudoigt v2 engine (E03-REQ-06)', () => {
-  it('normalizes out-of-scope difficulties and returns exact dice specs', () => {
-    expect(normalizeChiffouDifficulty('chifoudoigt-v2', 'souka')).toBe('india');
-    expect(normalizeChiffouDifficulty('chifoudoigt-v2', 'unique')).toBe('india');
-    expect(normalizeChiffouDifficulty('chiffou-doigts', 'unique')).toBe('india');
+describe('Chiffou-doigts engine (E03-REQ-06)', () => {
+  it('has no die in souka, 1 in india and 2 in nico', () => {
+    const souka = createChiffouState('souka');
+    expect(rollChiffouDice(souka)).toBe(souka);
+    expect(createChiffouState('unique').difficulty).toBe('souka');
 
-    expect(getChiffouDiceSpec('chiffou-doigts', 'souka')).toEqual({
-      diceCount: 0,
-      dieSides: null,
-      baseMultiplier: 5,
-    });
-    expect(getChiffouDiceSpec('chiffou-doigts', 'india')).toEqual({
-      diceCount: 1,
-      dieSides: 6,
-      baseMultiplier: 5,
-    });
-    expect(getChiffouDiceSpec('chiffou-doigts', 'nico')).toEqual({
-      diceCount: 1,
-      dieSides: 12,
-      baseMultiplier: 5,
-    });
-    expect(getChiffouDiceSpec('chifoudoigt-v2', 'india')).toEqual({
-      diceCount: 1,
-      dieSides: 6,
-      baseMultiplier: 1,
-    });
-    expect(getChiffouDiceSpec('chifoudoigt-v2', 'nico')).toEqual({
-      diceCount: 2,
-      dieSides: 6,
-      baseMultiplier: 1,
-    });
+    const india = rollChiffouDice(createChiffouState('india'), () => dieSidesSample(6, 4));
+    expect(india.roll).toEqual({ dice: [4], total: 4 });
+
+    const nico = rollChiffouDice(
+      setChiffouDifficulty(india, 'nico'),
+      createSequenceRng([dieSidesSample(6, 4), dieSidesSample(6, 5)]),
+    );
+    expect(nico.roll).toEqual({ dice: [4, 5], total: 9 });
+    expect(nico.rollCount).toBe(2);
   });
 
-  it('activates the "2 doigts" reminder at 2 remaining players and computes exact 5 / 5×d6 / 5×d12 penalties', () => {
-    // Classic souka (5 fixed sips)
-    let souka = createChiffouState({ variantSlug: 'chiffou-doigts', difficulty: 'souka', playerCount: 3 });
-    expect(souka.twoFingersRuleActive).toBe(false);
-    souka = markChiffouExactGuess(souka, 0);
-    expect(souka.twoFingersRuleActive).toBe(true);
-    expect(souka.maxPossibleFingers).toBe(4);
-    souka = markChiffouExactGuess(souka, 1);
-    expect(souka.phase).toBe('round_over');
-    expect(souka.loserIndex).toBe(2);
-    expect(souka.finalRoll?.sips).toBe(5);
-    expect(souka.playerStats[2]?.sipsDrunk).toBe(5);
-
-    // Classic india (5 × d6) — difficulté verrouillée hors phase playing
-    let india = createChiffouState({ variantSlug: 'chiffou-doigts', difficulty: 'india', playerCount: 3 });
-    india = markChiffouExactGuess(india, 0);
-    india = markChiffouExactGuess(india, 2);
-    expect(india.phase).toBe('awaiting_penalty_roll');
-    expect(india.loserIndex).toBe(1);
-    expect(setChiffouDifficulty(india, 'souka')).toBe(india);
-    india = rollChiffouPenaltyDie(india, () => dieSidesSample(6, 4));
-    expect(india.phase).toBe('round_over');
-    expect(india.finalRoll).toEqual({ dice: [4], total: 4, sips: 20 });
-    expect(india.playerStats[1]?.sipsDrunk).toBe(20);
-    expect(setChiffouDifficulty(india, 'nico')).toBe(india);
-
-    // Classic nico (5 × d12)
-    let nico = createChiffouState({ variantSlug: 'chiffou-doigts', difficulty: 'nico', playerCount: 3 });
-    nico = markChiffouExactGuess(nico, 1);
-    nico = markChiffouExactGuess(nico, 2);
-    nico = rollChiffouPenaltyDie(nico, () => dieSidesSample(12, 11));
-    expect(nico.finalRoll).toEqual({ dice: [11], total: 11, sips: 55 });
-    expect(nico.playerStats[0]?.sipsDrunk).toBe(55);
-    nico = nextChiffouRound(nico);
-    expect(nico.roundNumber).toBe(2);
-    expect(nico.activePlayerIndices).toEqual([0, 1, 2]);
-  });
-
-  it('chifoudoigt-v2: rolls 1d6 / 2d6 per elimination tier and credits winner sipsGiven', () => {
-    let v2 = createChiffouState({ variantSlug: 'chifoudoigt-v2', difficulty: 'nico', playerCount: 4 });
-    v2 = setChiffouPlayerCount(v2, 3);
-    expect(v2.playerCount).toBe(3);
-
-    // Tier 1 (3 players): roll 2d6 = 4 + 5 = 9
-    v2 = rollChiffouTierDie(v2, createSequenceRng([dieSidesSample(6, 4), dieSidesSample(6, 5)]));
-    expect(v2.tierRoll).toEqual({ dice: [4, 5], total: 9, sips: 9 });
-    v2 = markChiffouExactGuess(v2, 0);
-    expect(v2.playerStats[0]?.sipsGiven).toBe(9);
-    expect(v2.tierRoll).toBeNull();
-    expect(v2.twoFingersRuleActive).toBe(true);
-
-    // Tier 2 (2 players): switch to india (1d6 = 3)
-    v2 = setChiffouDifficulty(v2, 'india');
-    v2 = rollChiffouTierDie(v2, () => dieSidesSample(6, 3));
-    expect(v2.tierRoll).toEqual({ dice: [3], total: 3, sips: 3 });
-    v2 = markChiffouExactGuess(v2, 1);
-    expect(v2.phase).toBe('round_over');
-    expect(v2.loserIndex).toBe(2);
-    expect(v2.playerStats[1]?.sipsGiven).toBe(3);
-    expect(finishChiffouGame(v2).phase).toBe('finished');
+  it('clears the roll when the difficulty changes and stops once finished', () => {
+    const rolled = rollChiffouDice(createChiffouState('india'));
+    expect(setChiffouDifficulty(rolled, 'souka').roll).toBeNull();
+    const finished = finishChiffouGame(rolled);
+    expect(rollChiffouDice(finished)).toBe(finished);
   });
 });
 
@@ -734,7 +651,7 @@ describe('Wizz Wazz Wouzz engine (E03-REQ-06)', () => {
 });
 
 describe('E03_TEXTS registry', () => {
-  it('exposes non-empty client-safe texts for all 7 local game slugs', () => {
+  it('exposes non-empty client-safe texts for all 6 local game slugs', () => {
     expect(E03_TEXTS.length).toBeGreaterThan(20);
     for (const id of [
       'host',
@@ -743,7 +660,6 @@ describe('E03_TEXTS registry', () => {
       'finito',
       'jeu-des-duels',
       'chiffou-doigts',
-      'chifoudoigt-v2',
       'wizz-wazz-wouzz',
     ]) {
       expect(E03_TEXTS.some((entry) => entry.id === id)).toBe(true);

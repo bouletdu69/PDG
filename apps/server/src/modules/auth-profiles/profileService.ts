@@ -1,4 +1,9 @@
 import {
+  FEEDBACK_LIST_LIMIT,
+  type CreateFeedbackInput,
+  type FeedbackItem,
+} from '@cdi/shared/feedback';
+import {
   DEFAULT_AVATAR_ID,
   DEFAULT_GUEST_PSEUDO,
   PROFILE_PSEUDO_MAX,
@@ -17,7 +22,15 @@ import {
 } from '@cdi/shared/session';
 import { and, desc, eq } from 'drizzle-orm';
 import type { AuthDb } from './db.js';
-import { accounts, favorites, gameSessions, profiles, sessions, users } from './schema.js';
+import {
+  accounts,
+  favorites,
+  feedbackItems,
+  gameSessions,
+  profiles,
+  sessions,
+  users,
+} from './schema.js';
 
 export interface ProfileService {
   getOrCreateProfile(userId: string): Promise<ProfileData | null>;
@@ -31,6 +44,9 @@ export interface ProfileService {
     userId: string,
     input: GameSessionInput,
   ): Promise<SessionRecordResponse>;
+  listFeedbackItems(viewerUserId: string, limit?: number): Promise<FeedbackItem[]>;
+  createFeedbackItem(userId: string, input: CreateFeedbackInput): Promise<FeedbackItem>;
+  deleteFeedbackItem(userId: string, feedbackId: string): Promise<boolean>;
 }
 
 function toArchivedGameSession(row: typeof gameSessions.$inferSelect): ArchivedGameSession {
@@ -142,6 +158,7 @@ export function createProfileService(db: AuthDb): ProfileService {
       // Explicit cascade cleanup across every E02 table owned by auth-profiles.
       await tx.delete(favorites).where(eq(favorites.userId, userId));
       await tx.delete(gameSessions).where(eq(gameSessions.userId, userId));
+      await tx.delete(feedbackItems).where(eq(feedbackItems.userId, userId));
       await tx.delete(profiles).where(eq(profiles.userId, userId));
       await tx.delete(sessions).where(eq(sessions.userId, userId));
       await tx.delete(accounts).where(eq(accounts.userId, userId));
@@ -247,6 +264,86 @@ export function createProfileService(db: AuthDb): ProfileService {
     };
   }
 
+  async function listFeedbackItems(
+    viewerUserId: string,
+    limit: number = FEEDBACK_LIST_LIMIT,
+  ): Promise<FeedbackItem[]> {
+    const boundedLimit = Number.isFinite(limit)
+      ? Math.max(1, Math.min(FEEDBACK_LIST_LIMIT, Math.trunc(limit)))
+      : FEEDBACK_LIST_LIMIT;
+
+    const rows = await db
+      .select({
+        id: feedbackItems.id,
+        userId: feedbackItems.userId,
+        kind: feedbackItems.kind,
+        title: feedbackItems.title,
+        details: feedbackItems.details,
+        status: feedbackItems.status,
+        createdAt: feedbackItems.createdAt,
+        authorPseudo: profiles.pseudo,
+        authorAvatarId: profiles.avatarId,
+      })
+      .from(feedbackItems)
+      .leftJoin(profiles, eq(profiles.userId, feedbackItems.userId))
+      .orderBy(desc(feedbackItems.createdAt))
+      .limit(boundedLimit);
+
+    return rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      details: row.details,
+      status: row.status,
+      authorPseudo: row.authorPseudo ?? DEFAULT_GUEST_PSEUDO,
+      authorAvatarId: row.authorAvatarId ?? DEFAULT_AVATAR_ID,
+      isOwn: row.userId === viewerUserId,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  async function createFeedbackItem(
+    userId: string,
+    input: CreateFeedbackInput,
+  ): Promise<FeedbackItem> {
+    const authorProfile = await getOrCreateProfile(userId);
+    const [inserted] = await db
+      .insert(feedbackItems)
+      .values({
+        userId,
+        kind: input.kind,
+        title: input.title,
+        details: input.details,
+        status: 'open',
+      })
+      .returning();
+
+    if (!inserted) {
+      throw new Error("Impossible d'enregistrer le retour.");
+    }
+
+    return {
+      id: inserted.id,
+      kind: inserted.kind,
+      title: inserted.title,
+      details: inserted.details,
+      status: inserted.status,
+      authorPseudo: authorProfile?.pseudo ?? DEFAULT_GUEST_PSEUDO,
+      authorAvatarId: authorProfile?.avatarId ?? DEFAULT_AVATAR_ID,
+      isOwn: true,
+      createdAt: inserted.createdAt.toISOString(),
+    };
+  }
+
+  async function deleteFeedbackItem(userId: string, feedbackId: string): Promise<boolean> {
+    const deleted = await db
+      .delete(feedbackItems)
+      .where(and(eq(feedbackItems.id, feedbackId), eq(feedbackItems.userId, userId)))
+      .returning({ id: feedbackItems.id });
+
+    return deleted.length > 0;
+  }
+
   return {
     getOrCreateProfile,
     updateProfile,
@@ -256,5 +353,8 @@ export function createProfileService(db: AuthDb): ProfileService {
     removeFavorite,
     listFinishedSessions,
     archiveFinishedSession,
+    listFeedbackItems,
+    createFeedbackItem,
+    deleteFeedbackItem,
   };
 }

@@ -1,4 +1,7 @@
 import type { DieValue } from '@cdi/shared/games';
+import { useIsDiceRolling, useTumblingFace } from './diceRoll.js';
+
+const DIE_VALUES: readonly DieValue[] = [1, 2, 3, 4, 5, 6];
 
 interface DiceFaceProps {
   value: DieValue;
@@ -6,6 +9,8 @@ interface DiceFaceProps {
   hidden?: boolean;
   accent?: boolean;
   label?: string;
+  /** Dé gardé : il ne bouge pas pendant le lancer. */
+  still?: boolean;
 }
 
 const PIP_POSITIONS: Readonly<Record<DieValue, ReadonlyArray<readonly [number, number]>>> = {
@@ -48,7 +53,11 @@ export function DiceFace({
   hidden = false,
   accent = false,
   label,
+  still = false,
 }: DiceFaceProps) {
+  const isRolling = useIsDiceRolling() && !still;
+  const face = useTumblingFace(value, DIE_VALUES, isRolling);
+
   if (hidden) {
     return (
       <svg
@@ -57,7 +66,7 @@ export function DiceFace({
         viewBox="0 0 64 64"
         role="img"
         aria-label={label ?? 'Dé masqué'}
-        className="shrink-0 drop-shadow-[0_4px_0_#0e0b14]"
+        className={`dice-face shrink-0 ${isRolling ? 'dice-shake' : ''} drop-shadow-[0_4px_0_#0e0b14]`}
       >
         <rect
           x="3"
@@ -92,10 +101,11 @@ export function DiceFace({
     );
   }
 
-  const pips = PIP_POSITIONS[value];
-  const bgColor = accent ? '#FFB800' : '#F6EDE0';
-  const innerShade = accent ? '#E09D00' : '#E8DAC4';
-  const pipColor = accent ? '#161002' : '#171320';
+  const pips = PIP_POSITIONS[face];
+  const isAccent = accent && !isRolling;
+  const bgColor = isAccent ? '#FFB800' : '#F6EDE0';
+  const innerShade = isAccent ? '#E09D00' : '#E8DAC4';
+  const pipColor = isAccent ? '#161002' : '#171320';
 
   return (
     <svg
@@ -103,8 +113,8 @@ export function DiceFace({
       height={size}
       viewBox="0 0 64 64"
       role="img"
-      aria-label={label ?? `Dé face ${value}`}
-      className="shrink-0 drop-shadow-[0_4px_0_#0e0b14]"
+      aria-label={isRolling ? 'Dé en train de rouler' : (label ?? `Dé face ${value}`)}
+      className={`dice-face shrink-0 ${isRolling ? 'dice-tumble' : ''} drop-shadow-[0_4px_0_#0e0b14]`}
     >
       <rect
         x="3"

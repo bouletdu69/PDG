@@ -257,9 +257,8 @@ function isValidDifficultyForSlug(slug: SupportedLocalGameSlug, value: unknown):
   switch (slug) {
     case 'kinito':
       return value === 'unique';
-    case 'chifoudoigt-v2':
-      return value === 'india' || value === 'nico';
     case 'precho':
+      return value === 'india' || value === 'nico';
     case 'finito':
     case 'jeu-des-duels':
     case 'chiffou-doigts':
@@ -273,8 +272,7 @@ const ALLOWED_PHASES: Readonly<Record<SupportedLocalGameSlug, ReadonlySet<string
   precho: new Set(['playing', 'finished']),
   finito: new Set(['rolling', 'kinito_distribution', 'duel', 'round_over', 'finished']),
   'jeu-des-duels': new Set(['rolling', 'choosing_target', 'challenging', 'round_over', 'finished']),
-  'chiffou-doigts': new Set(['playing', 'awaiting_penalty_roll', 'round_over', 'finished']),
-  'chifoudoigt-v2': new Set(['playing', 'round_over', 'finished']),
+  'chiffou-doigts': new Set(['playing', 'finished']),
   'wizz-wazz-wouzz': new Set(['playing', 'finished']),
 };
 
@@ -500,48 +498,13 @@ export function isValidLocalGameStateShape(
         isValidStatsArray(value.playerStats, playerCount, ['sips', 'culSec'])
       );
     }
-    case 'chiffou-doigts':
-    case 'chifoudoigt-v2': {
-      if (playerCount < 3 || playerCount > 16) return false;
-      if (value.variantSlug !== slug) return false;
-      if (
-        slug === 'chiffou-doigts' &&
-        value.difficulty === 'souka' &&
-        value.phase === 'awaiting_penalty_roll'
-      ) {
-        return false;
-      }
-      const maxDieSides: 6 | 12 =
-        slug === 'chiffou-doigts' && value.difficulty === 'nico' ? 12 : 6;
-      if (
-        !Array.isArray(value.activePlayerIndices) ||
-        !value.activePlayerIndices.every((idx) => isIndexInRange(idx, playerCount)) ||
-        !Array.isArray(value.eliminatedPlayerIndices) ||
-        !value.eliminatedPlayerIndices.every((idx) => isIndexInRange(idx, playerCount))
-      ) {
-        return false;
-      }
-      if (
-        value.loserIndex !== null &&
-        value.loserIndex !== undefined &&
-        !isIndexInRange(value.loserIndex, playerCount)
-      ) {
-        return false;
-      }
-      if (
-        !isValidRollObject(value.tierRoll, maxDieSides) ||
-        !isValidRollObject(value.finalRoll, maxDieSides)
-      ) {
-        return false;
-      }
+    case 'chiffou-doigts': {
+      if (!isNonNegativeFinite(value.rollCount)) return false;
+      if (value.roll === null) return true;
       return (
-        isNonNegativeFinite(value.roundNumber) &&
-        isValidStatsArray(value.playerStats, playerCount, [
-          'exits',
-          'losses',
-          'sipsDrunk',
-          'sipsGiven',
-        ])
+        isPlainStateRecord(value.roll) &&
+        isValidDiceList(value.roll.dice, 6) &&
+        isNonNegativeFinite(value.roll.total)
       );
     }
     case 'wizz-wazz-wouzz': {

@@ -31,8 +31,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        skipWaiting: false,
-        clientsClaim: false,
+        // La nouvelle version prend la main sans attendre ; usePwaUpdate choisit quand recharger.
+        skipWaiting: true,
+        clientsClaim: true,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/socket\.io(?:\/|$)/],
         globPatterns: ['**/*.{js,css,html,woff2,webp}'],

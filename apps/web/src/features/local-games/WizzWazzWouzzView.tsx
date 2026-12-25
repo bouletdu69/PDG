@@ -4,26 +4,16 @@ import {
   clearWizzAnimals,
   createWizzState,
   finishWizzGame,
-  getAnonymousPlayerLabel,
   getE03Text,
-  getWizzPenalty,
-  isWizzFirstTurn,
-  playWazz,
-  playWizz,
-  playWouzz,
   recordWizzAnimal,
-  recordWizzFault,
   resetWizzRound,
   setWizzDifficulty,
-  setWizzPlayerCount,
   type LocalGameFinishSummary,
   type WizzDifficulty,
-  type WizzFaultKind,
   type WizzState,
 } from '@cdi/shared/games';
 import { AlertIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
-import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface WizzWazzWouzzViewProps {
   initialDifficulty: DifficultyLevel;
@@ -66,10 +56,6 @@ export function WizzWazzWouzzView({
     () => createWizzState({ playerCount: 4, difficulty: initialDifficulty }),
   );
   const [animalInput, setAnimalInput] = useState('');
-  const [choosingWouzzTarget, setChoosingWouzzTarget] = useState(false);
-
-  const firstTurn = isWizzFirstTurn(state);
-  const currentLabel = getAnonymousPlayerLabel(state.currentPlayerIndex);
 
   const handleAnimalSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -78,14 +64,8 @@ export function WizzWazzWouzzView({
     setAnimalInput('');
   };
 
-  const handleFault = (kind: WizzFaultKind) => {
-    setChoosingWouzzTarget(false);
-    setState((prev) => recordWizzFault(prev, kind));
-  };
-
   const handleFinish = () => {
     if (state.phase === 'finished') return;
-    setChoosingWouzzTarget(false);
     setState((prev) => finishWizzGame(prev));
     onFinishSummary?.({
       difficulty: state.difficulty,
@@ -98,13 +78,11 @@ export function WizzWazzWouzzView({
   const handleRestart = () => {
     if (state.phase !== 'finished') return;
     setAnimalInput('');
-    setChoosingWouzzTarget(false);
     onRestart?.();
     setState(createWizzState({ playerCount: state.playerCount, difficulty: state.difficulty }));
   };
 
   if (state.phase === 'finished') {
-    const totalFaults = state.playerStats.reduce((sum, entry) => sum + entry.faults, 0);
     return (
       <div className="flex flex-col gap-3.5">
         <div className="cel-outline-md flex flex-col items-center gap-2 rounded-[14px] bg-surface-felt p-5 text-center text-ink-light">
@@ -113,27 +91,8 @@ export function WizzWazzWouzzView({
             {getE03Text('host', 'finishedTitle')}
           </h2>
           <p className="font-mono text-[13px] font-bold text-ink-light tabular-nums">
-            {state.roundNumber} manche{state.roundNumber > 1 ? 's' : ''} · {totalFaults} faute
-            {totalFaults > 1 ? 's' : ''} · {state.citedAnimals.length} animaux
+            {state.roundNumber} manche{state.roundNumber > 1 ? 's' : ''} · {state.citedAnimals.length} animaux
           </p>
-        </div>
-
-        <div className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-slate p-3.5">
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {state.playerStats.map((entry, idx) => (
-              <li
-                key={idx}
-                className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-2 text-[14px]"
-              >
-                <span className="font-display font-extrabold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
-                </span>
-                <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
-                  {entry.sips}g{entry.culSec > 0 ? ` · ${entry.culSec}CS` : ''} ({entry.faults}f)
-                </span>
-              </li>
-            ))}
-          </ul>
         </div>
 
         <button
@@ -182,176 +141,7 @@ export function WizzWazzWouzzView({
         })}
       </div>
 
-      <PlayerCountStepper
-        value={state.playerCount}
-        min={3}
-        max={20}
-        onChange={(count) => setState((prev) => setWizzPlayerCount(prev, count))}
-      />
-
-      {/* Active turn & direction banner */}
-      <div className="cel-outline-sm flex items-center justify-between gap-2 rounded-[14px] bg-surface-slate px-3.5 py-2.5">
-        <div>
-          <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber uppercase tabular-nums">
-            Manche {state.roundNumber} · Tour {state.turnCount + 1}
-          </p>
-          <p className="font-display text-[16px] font-black text-ink-light">
-            {currentLabel}
-            {state.awaitingAnimalForIndex !== null ? ' · Animal !' : ''}
-          </p>
-        </div>
-
-        <span className="inline-flex items-center gap-1.5 rounded-[10px] border-2 border-ink-outline bg-surface-night px-2.5 py-1.5 font-mono text-[12px] font-bold text-primary-amber uppercase">
-          <svg
-            width={16}
-            height={16}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className={state.direction === 'ccw' ? '-scale-x-100' : ''}
-          >
-            <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
-            <path d="M21 3v5h-5" />
-          </svg>
-          {state.direction === 'cw' ? 'Horaire' : 'Anti-horaire'}
-        </span>
-      </div>
-
-      {/* Offline oral guide card */}
-      <div className="cel-outline-md flex flex-col gap-2 rounded-[14px] bg-surface-felt p-4 text-ink-light">
-        <p className="font-display text-[14px] font-black text-primary-amber uppercase">
-          Guide oral hors-ligne
-        </p>
-        <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[14px] font-medium leading-[1.4]">
-          <li>{getE03Text('wizz-wazz-wouzz', 'wizzRule')}</li>
-          <li>{getE03Text('wizz-wazz-wouzz', 'wazzRule')}</li>
-          <li>{getE03Text('wizz-wazz-wouzz', 'wouzzRule')}</li>
-        </ul>
-        <p className="rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-1.5 font-mono text-[12px] font-bold text-ink-light">
-          {LEVEL_PENALTY_NOTES[state.difficulty]}
-        </p>
-        {firstTurn ? (
-          <p className="inline-flex items-center gap-1.5 rounded-[10px] border-2 border-ink-outline bg-diff-india px-3 py-1.5 font-mono text-[12px] font-bold text-ink-on-amber uppercase">
-            <AlertIcon size={14} className="shrink-0" />
-            {getE03Text('wizz-wazz-wouzz', 'firstTurnRule')}
-          </p>
-        ) : null}
-        {state.lastPenaltyEvent ? (
-          <p
-            aria-live="polite"
-            className="rounded-[10px] border-2 border-ink-outline bg-diff-nico px-3 py-2 font-display text-[14px] font-black text-white uppercase"
-          >
-            {getAnonymousPlayerLabel(state.lastPenaltyEvent.playerIndex)} —{' '}
-            {state.lastPenaltyEvent.penalty.label}
-          </p>
-        ) : null}
-      </div>
-
-      {/* Main oral action buttons */}
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setChoosingWouzzTarget(false);
-            setState((prev) => playWizz(prev));
-          }}
-          className="cel-outline-md cel-press inline-flex min-h-[54px] cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-2 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
-        >
-          Wizz
-        </button>
-
-        <button
-          type="button"
-          disabled={firstTurn}
-          onClick={() => {
-            setChoosingWouzzTarget(false);
-            setState((prev) => playWazz(prev));
-          }}
-          className="cel-outline-md cel-press inline-flex min-h-[54px] cursor-pointer items-center justify-center rounded-[14px] bg-diff-souka px-2 font-display text-[16px] font-black tracking-[0.02em] text-white uppercase disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          Wazz
-        </button>
-
-        <button
-          type="button"
-          disabled={firstTurn}
-          onClick={() => setChoosingWouzzTarget((prev) => !prev)}
-          className="cel-outline-md cel-press inline-flex min-h-[54px] cursor-pointer items-center justify-center rounded-[14px] bg-diff-india px-2 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          Wouzz
-        </button>
-      </div>
-
-      {choosingWouzzTarget && !firstTurn ? (
-        <div className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-slate p-3.5">
-          <p className="font-display text-[14px] font-extrabold text-primary-amber uppercase">
-            Qui doit citer un animal ?
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {Array.from({ length: state.playerCount }, (_, idx) => idx)
-              .filter((idx) => idx !== state.currentPlayerIndex)
-              .map((idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setChoosingWouzzTarget(false);
-                    setState((prev) => playWouzz(prev, idx));
-                  }}
-                  className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] bg-surface-slate-hi px-3 font-display text-[14px] font-black text-ink-light uppercase"
-                >
-                  {getAnonymousPlayerLabel(idx)}
-                </button>
-              ))}
-          </div>
-        </div>
-      ) : null}
-
-      {/* Fault recording buttons (exact penalties per difficulty) */}
-      <div className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-slate p-3.5">
-        <p className="font-mono text-[12px] font-bold text-ink-muted uppercase">
-          Signaler une faute ({currentLabel})
-        </p>
-        {state.difficulty === 'india' ? (
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => handleFault('animal')}
-              className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] bg-diff-nico px-2 font-mono text-[12px] font-bold text-white uppercase tabular-nums"
-            >
-              Animal · 5g
-            </button>
-            <button
-              type="button"
-              onClick={() => handleFault('wazz_or_slow')}
-              className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] bg-diff-nico px-2 font-mono text-[12px] font-bold text-white uppercase tabular-nums"
-            >
-              Wazz/lent · 8g
-            </button>
-            <button
-              type="button"
-              onClick={() => handleFault('wizz')}
-              className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] bg-diff-nico px-2 font-mono text-[12px] font-bold text-white uppercase tabular-nums"
-            >
-              Wizz · 10g
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => handleFault('generic')}
-            className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-diff-nico px-3 font-display text-[14px] font-black text-white uppercase"
-          >
-            Faute · {getWizzPenalty(state.difficulty, 'generic').label}
-          </button>
-        )}
-      </div>
-
-      {/* Optional animal tracker (non-blocking duplicate detection) */}
+      {/* Cited animals: the only thing the phone tracks, the rest is oral */}
       <div className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-slate p-3.5">
         <div className="flex items-center justify-between gap-2">
           <p className="font-mono text-[12px] font-bold text-ink-muted uppercase tabular-nums">
@@ -373,7 +163,7 @@ export function WizzWazzWouzzView({
             type="text"
             value={animalInput}
             onChange={(event) => setAnimalInput(event.target.value)}
-            placeholder="Animal (optionnel)"
+            placeholder="Quel animal ?"
             aria-label="Noter un animal cité"
             className="h-12 flex-1 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 text-[15px] font-medium text-ink-light placeholder:text-ink-muted/70"
           />
@@ -410,13 +200,29 @@ export function WizzWazzWouzzView({
         ) : null}
       </div>
 
+      {/* Offline oral guide card */}
+      <div className="cel-outline-md flex flex-col gap-2 rounded-[14px] bg-surface-felt p-4 text-ink-light">
+        <p className="font-display text-[14px] font-black text-primary-amber uppercase">
+          Guide oral hors-ligne
+        </p>
+        <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[14px] font-medium leading-[1.4]">
+          <li>{getE03Text('wizz-wazz-wouzz', 'wizzRule')}</li>
+          <li>{getE03Text('wizz-wazz-wouzz', 'wazzRule')}</li>
+          <li>{getE03Text('wizz-wazz-wouzz', 'wouzzRule')}</li>
+        </ul>
+        <p className="rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-1.5 font-mono text-[12px] font-bold text-ink-light">
+          {LEVEL_PENALTY_NOTES[state.difficulty]}
+        </p>
+        <p className="inline-flex items-center gap-1.5 rounded-[10px] border-2 border-ink-outline bg-diff-india px-3 py-1.5 font-mono text-[12px] font-bold text-ink-on-amber uppercase">
+          <AlertIcon size={14} className="shrink-0" />
+          {getE03Text('wizz-wazz-wouzz', 'firstTurnRule')}
+        </p>
+      </div>
+
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => {
-            setChoosingWouzzTarget(false);
-            setState((prev) => resetWizzRound(prev));
-          }}
+          onClick={() => setState((prev) => resetWizzRound(prev))}
           className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[13px] font-extrabold text-ink-light uppercase"
         >
           <RefreshIcon size={16} />

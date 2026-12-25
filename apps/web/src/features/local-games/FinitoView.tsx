@@ -4,7 +4,6 @@ import {
   distributeFinitoKinito,
   finishFinitoGame,
   formatKinitoScoreLabel,
-  getAnonymousPlayerLabel,
   getE03Text,
   getFinitoCurrentPlayerIndex,
   nextFinitoRound,
@@ -17,7 +16,10 @@ import {
 } from '@cdi/shared/games';
 import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
+import { useDiceRoll } from './diceRoll.js';
+import { DiceTray } from './DiceTray.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
+import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface FinitoViewProps {
@@ -49,15 +51,17 @@ export function FinitoView({
   onRestart,
   onRequestExit,
 }: FinitoViewProps) {
+  const playerLabel = usePlayerLabel();
   const [state, setState] = usePersistedLocalGameState<FinitoState>(
     'finito',
     initialState,
-    () => createFinitoState({ playerCount: 3, difficulty: initialDifficulty }),
+    () => createFinitoState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
 
+  const isRolling = useDiceRoll(state.lastRoll);
   const currentPlayerIndex = getFinitoCurrentPlayerIndex(state);
   const currentPlayerLabel =
-    currentPlayerIndex !== null ? getAnonymousPlayerLabel(currentPlayerIndex) : null;
+    currentPlayerIndex !== null ? playerLabel(currentPlayerIndex) : null;
   const canAdjustPlayers =
     state.phase === 'rolling' && Object.keys(state.roundRolls).length === 0;
   const isDuelContext =
@@ -107,7 +111,7 @@ export function FinitoView({
                 className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-2 text-[14px]"
               >
                 <span className="font-display font-extrabold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
+                  {playerLabel(idx)}
                 </span>
                 <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                   {entry.sips} gorg. · {entry.culSec} CS
@@ -172,11 +176,11 @@ export function FinitoView({
           <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber uppercase tabular-nums">
             Manche {state.roundNumber} {isDuelContext ? '· DUEL D’ÉGALITÉ' : ''}
           </p>
-          <p className="font-display text-[16px] font-black text-ink-light">
+          <p data-roll-result className="font-display text-[16px] font-black text-ink-light">
             {state.phase === 'round_over' && state.loserIndex !== null
-              ? `${getAnonymousPlayerLabel(state.loserIndex)} perd la manche`
+              ? `${playerLabel(state.loserIndex)} perd la manche`
               : state.phase === 'kinito_distribution' && state.pendingKinitoFromIndex !== null
-                ? `${getAnonymousPlayerLabel(state.pendingKinitoFromIndex)} distribue un Kinito`
+                ? `${playerLabel(state.pendingKinitoFromIndex)} distribue un Kinito`
                 : currentPlayerLabel
                   ? `Tour de ${currentPlayerLabel}`
                   : 'En cours'}
@@ -189,7 +193,7 @@ export function FinitoView({
       </div>
 
       {/* Felt tray */}
-      <div className="cel-outline-md flex min-h-[176px] flex-col items-center justify-center gap-3 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
+      <DiceTray rolling={isRolling} className="cel-outline-md flex min-h-[176px] flex-col items-center justify-center gap-3 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
         {state.lastRoll ? (
           <>
             <div className="flex items-center gap-4">
@@ -204,7 +208,7 @@ export function FinitoView({
             </div>
 
             <p className="font-mono text-[16px] font-bold text-primary-amber tabular-nums">
-              {getAnonymousPlayerLabel(state.lastRoll.playerIndex)} :{' '}
+              {playerLabel(state.lastRoll.playerIndex)} :{' '}
               {formatKinitoScoreLabel(state.lastRoll.roll.score)}
             </p>
 
@@ -221,7 +225,7 @@ export function FinitoView({
             {state.phase === 'round_over' && state.loserIndex !== null ? (
               <div className="w-full rounded-[12px] border-[2.5px] border-ink-outline bg-diff-nico px-4 py-2.5 text-white">
                 <p className="font-display text-[17px] font-black uppercase">
-                  {getAnonymousPlayerLabel(state.loserIndex)} — Cul sec !
+                  {playerLabel(state.loserIndex)} — Cul sec !
                 </p>
               </div>
             ) : null}
@@ -231,11 +235,11 @@ export function FinitoView({
             {getE03Text('finito', 'intro')} Prêt ?
           </p>
         )}
-      </div>
+      </DiceTray>
 
       {/* Phase controls */}
       {state.phase === 'kinito_distribution' && state.pendingKinitoFromIndex !== null ? (
-        <div className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5">
+        <div data-roll-result className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5">
           <p className="font-display text-[15px] font-black text-primary-amber uppercase">
             Kinito ({state.pendingKinitoScore}) ! Choisis la cible
           </p>
@@ -251,7 +255,7 @@ export function FinitoView({
                     : 'bg-diff-nico text-white'
                 }`}
               >
-                {getAnonymousPlayerLabel(idx)}
+                {playerLabel(idx)}
               </button>
             ))}
           </div>
@@ -275,6 +279,7 @@ export function FinitoView({
 
       {state.phase === 'round_over' ? (
         <button
+          data-roll-result
           type="button"
           onClick={() => setState((prev) => nextFinitoRound(prev))}
           className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
@@ -292,7 +297,7 @@ export function FinitoView({
       </button>
 
       {/* Active round scores */}
-      <div className="cel-outline-sm flex flex-col gap-1.5 rounded-[14px] bg-surface-slate p-3">
+      <div data-roll-result className="cel-outline-sm flex flex-col gap-1.5 rounded-[14px] bg-surface-slate p-3">
         <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-ink-muted uppercase">
           {isDuelContext
             ? state.phase === 'round_over'
@@ -315,7 +320,7 @@ export function FinitoView({
                 }`}
               >
                 <span className="font-display font-bold text-ink-light">
-                  {getAnonymousPlayerLabel(playerIndex)}
+                  {playerLabel(playerIndex)}
                 </span>
                 <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                   {roll ? roll.score : '—'}

@@ -1,0 +1,305 @@
+import { useEffect, useState } from 'react';
+import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
+import {
+  CARD_MAX_PLAYERS,
+  HORSE_MAX_PLAYERS,
+  createCardTabletopState,
+  finishCardTabletop,
+  getTabletopPreset,
+  hasCardPlayers,
+  playDuelRound,
+  reshuffleFullDeck,
+  setCardTabletopDifficulty,
+  setCardPlayerCount,
+  setHorsePlayerCount,
+  type CardTabletopState,
+  type LocalGameFinishSummary,
+  type TabletopGameSlug,
+} from '@cdi/shared/games';
+import {
+  CardsIcon,
+  RefreshIcon,
+  TrophyIcon,
+} from '../../components/Icons.js';
+import {
+  getDefaultPlayerCount,
+  getPlayerLabel,
+  personalizeMessage,
+  usePlayerNames,
+} from '../players/playerNames.js';
+import { AutobusBoard, DealerBoard, PileCallsBoard } from './CardGuessBoards.js';
+import { DesertBoard, DoubleFaceBoard, HorsesBoard, ThreePilesBoard } from './CardTableBoards.js';
+import { CardPlayersPanel, CardScores, CardTurnTitle } from './CardPlayers.js';
+import { FlowerBoard } from './FlowerBoard.js';
+import { PlayingCardView } from './PlayingCardView.js';
+import {
+  isValidCardTabletopState,
+  readTabletopGameState,
+  saveTabletopGameState,
+} from './tabletopPersistence.js';
+import { TabletopRulesDrawer } from './TabletopRulesDrawer.js';
+
+export interface TabletopCardsViewProps {
+  game: GameEntry;
+  slug: TabletopGameSlug;
+  initialDifficulty: DifficultyLevel;
+  initialState?: CardTabletopState;
+  onFinishSummary?: (summary: Omit<LocalGameFinishSummary, 'gameSlug' | 'duration_s'>) => void;
+  onRestart?: () => void;
+  onRequestExit: () => void;
+}
+
+/** Les jeux qui suivent les joueurs partent d'emblée des noms saisis. */
+function createNamedCardState(
+  slug: TabletopGameSlug,
+  difficulty: DifficultyLevel,
+  maxPlayers: number,
+) {
+  const fresh = createCardTabletopState(slug, difficulty);
+  if (hasCardPlayers(slug)) {
+    return setCardPlayerCount(
+      fresh,
+      Math.min(CARD_MAX_PLAYERS, maxPlayers, getDefaultPlayerCount(2)),
+    );
+  }
+  return slug === 'jeu-des-chevaux'
+    ? setHorsePlayerCount(fresh, Math.min(HORSE_MAX_PLAYERS, getDefaultPlayerCount(4)))
+    : fresh;
+}
+
+export function TabletopCardsView({
+  game,
+  slug,
+  initialDifficulty,
+  initialState,
+  onFinishSummary,
+  onRestart,
+  onRequestExit,
+}: TabletopCardsViewProps) {
+  const [state, setState] = useState<CardTabletopState>(() => {
+    if (initialState) return initialState;
+    const restored = readTabletopGameState<CardTabletopState>(
+      slug,
+      (val): val is CardTabletopState => isValidCardTabletopState(slug, val),
+    );
+    return restored ?? createNamedCardState(slug, initialDifficulty, game.maxPlayers);
+  });
+
+  useEffect(() => {
+    if (initialState !== undefined && state === initialState) return;
+    saveTabletopGameState(slug, state);
+  }, [slug, state, initialState]);
+
+  const allNames = usePlayerNames();
+  // Un duel n'oppose que 2 joueurs : au-delà, on ne sait pas qui tient les cartes.
+  const names = state.layout === 'duel' && allNames.length !== 2 ? [] : allNames;
+
+  const preset = getTabletopPreset(slug, state.difficulty);
+  if (preset.kind !== 'cards') {
+    return null;
+  }
+  const hasPlayers = hasCardPlayers(slug);
+  // La fleur affiche elle-même son tour et ses scores.
+  const showPlayers = hasPlayers && state.layout !== 'flower';
+
+  const handleRestart = () => {
+    const fresh = createNamedCardState(slug, state.difficulty, game.maxPlayers);
+    setState(
+      state.players ? setCardPlayerCount(fresh, state.players.scores.length) : fresh,
+    );
+    onRestart?.();
+  };
+
+  const handleFinish = () => {
+    if (state.phase === 'finished') return;
+    setState((prev) => finishCardTabletop(prev));
+    onFinishSummary?.({
+      difficulty: state.difficulty,
+      status: 'terminee',
+      outcome: `${state.actionCount} action${state.actionCount > 1 ? 's' : ''}`,
+      playerCount: state.players?.scores.length ?? game.minPlayers,
+    });
+  };
+
+  if (state.phase === 'finished') {
+    return (
+      <div className="flex flex-col gap-3.5">
+        <div className="cel-outline-md flex flex-col items-center gap-3 rounded-[18px] bg-surface-slate p-5 text-center">
+          <span className="grid h-14 w-14 place-items-center rounded-full border-[3px] border-ink-outline bg-primary-amber text-ink-on-amber">
+            <TrophyIcon size={28} />
+          </span>
+          <h2 className="font-display text-[22px] font-black text-ink-light uppercase">
+            Partie terminée
+          </h2>
+          <p className="text-[15px] font-semibold text-ink-muted tabular-nums">
+            {state.actionCount} action{state.actionCount > 1 ? 's' : ''} jouée
+            {state.actionCount > 1 ? 's' : ''}.
+          </p>
+          {hasPlayers ? <CardScores state={state} /> : null}
+          <div className="mt-1 flex w-full flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
+            >
+              <RefreshIcon size={18} />
+              <span>Rejouer</span>
+            </button>
+            <button
+              type="button"
+              onClick={onRequestExit}
+              className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-surface-slate-hi px-4 font-display text-[14px] font-extrabold text-ink-light uppercase"
+            >
+              Retour à la fiche
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const renderBoard = () => {
+    switch (state.layout) {
+      case 'flower':
+        return <FlowerBoard state={state} update={setState} />;
+
+      case 'autobus':
+        return <AutobusBoard state={state} update={setState} />;
+
+      case 'pyramid':
+        return <DesertBoard state={state} update={setState} />;
+
+      case 'horses':
+        return <HorsesBoard state={state} update={setState} />;
+
+      case 'duel': {
+        const duel = state.duel;
+        if (!duel) return null;
+        const aVal = duel.cardA?.numericValue ?? 0;
+        const bVal = duel.cardB?.numericValue ?? 0;
+        const isTie = duel.revealed && aVal === bVal;
+        return (
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-around gap-3 py-2">
+              <div className="flex flex-col items-center gap-1.5">
+                <span className="font-mono text-[12px] font-bold text-ink-light uppercase">
+                  {getPlayerLabel(names, 0)}
+                </span>
+                <PlayingCardView
+                  card={duel.cardA}
+                  faceDown={!duel.revealed}
+                  highlighted={duel.revealed && aVal > bVal}
+                  alert={isTie}
+                  size="lg"
+                />
+              </div>
+              <span className="font-display text-[20px] font-black text-primary-amber">VS</span>
+              <div className="flex flex-col items-center gap-1.5">
+                <span className="font-mono text-[12px] font-bold text-ink-light uppercase">
+                  {getPlayerLabel(names, 1)}
+                </span>
+                <PlayingCardView
+                  card={duel.cardB}
+                  faceDown={!duel.revealed}
+                  highlighted={duel.revealed && bVal > aVal}
+                  alert={isTie}
+                  size="lg"
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setState((prev) => playDuelRound(prev))}
+              className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
+            >
+              <CardsIcon size={18} />
+              <span>Jouer</span>
+            </button>
+          </div>
+        );
+      }
+
+      case 'pile': {
+        if (slug === 'plu-ou-moin') {
+          return <PileCallsBoard state={state} update={setState} />;
+        }
+        return <DoubleFaceBoard state={state} update={setState} />;
+      }
+
+      case 'three_piles':
+        return <ThreePilesBoard state={state} update={setState} />;
+
+      case 'secret_draw':
+        return <DealerBoard state={state} update={setState} />;
+
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <TabletopRulesDrawer
+        game={game}
+        selectedDifficulty={state.difficulty}
+        onDifficultyChange={(next) =>
+          setState((prev) => setCardTabletopDifficulty(prev, next))
+        }
+      />
+
+      {/* Compact deck status HUD */}
+      {state.layout === 'flower' ? null : (
+        <div className="cel-outline-sm flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-surface-slate px-3 py-2">
+          <div className="flex items-center gap-3 font-mono text-[12px] font-bold tabular-nums">
+            <span className="text-primary-amber">Pioche : {state.drawPile.length}</span>
+            <span className="text-ink-muted">Défausse : {state.discardPile.length}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setState((prev) => reshuffleFullDeck(prev))}
+            className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-surface-slate-hi px-3 font-display text-[12px] font-extrabold text-ink-light uppercase"
+          >
+            <RefreshIcon size={14} />
+            <span>Mélanger</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main felt card board */}
+      <div className="cel-outline-md rounded-[18px] bg-surface-felt p-3.5">
+        {showPlayers ? <CardTurnTitle state={state} /> : null}
+        {renderBoard()}
+      </div>
+
+      {/* Status message */}
+      {state.lastMessage && state.layout !== 'flower' ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="cel-outline-sm rounded-[12px] bg-surface-paper px-3.5 py-2.5 text-center text-[14px] font-bold leading-[1.38] text-ink-paper"
+        >
+          {personalizeMessage(state.lastMessage, names)}
+        </p>
+      ) : null}
+
+      {showPlayers ? <CardPlayersPanel game={game} state={state} update={setState} /> : null}
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={handleRestart}
+          className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate-hi px-3 font-display text-[13px] font-extrabold text-ink-light uppercase"
+        >
+          <RefreshIcon size={16} />
+          <span>{hasPlayers ? 'Tout recommencer' : 'Nouvelle donne'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleFinish}
+          className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[12px] bg-surface-slate px-3 font-display text-[13px] font-extrabold text-ink-light uppercase"
+        >
+          <TrophyIcon size={16} />
+          <span>Terminer</span>
+        </button>
+      </div>
+    </div>
+  );
+}

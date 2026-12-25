@@ -133,6 +133,27 @@ export const gameSessions = pgTable(
   ],
 );
 
+export const feedbackItems = pgTable(
+  'feedback_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['idea', 'bug'] }).notNull(),
+    title: text('title').notNull(),
+    details: text('details').notNull(),
+    status: text('status', { enum: ['open', 'planned', 'done'] })
+      .notNull()
+      .default('open'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('feedback_items_created_idx').on(table.createdAt),
+    index('feedback_items_user_id_idx').on(table.userId),
+  ],
+);
+
 export const authSchema = {
   users,
   sessions,
@@ -141,4 +162,5 @@ export const authSchema = {
   profiles,
   favorites,
   gameSessions,
+  feedbackItems,
 };

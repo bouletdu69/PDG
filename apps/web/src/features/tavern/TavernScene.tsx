@@ -87,7 +87,7 @@ export function TavernScene({ dimmed, onSelectZone }: TavernSceneProps) {
       {imageReady ? (
         <img
           src="/images/taverne-scene.webp"
-          alt="Intérieur illustré de La Taverne avec Le Bar, la Table de jeu et le Coin canapé"
+          alt="Intérieur illustré de La Taverne : une bande d'amis au Bar, autour de la Table de jeu et sur le Canapé"
           width={756}
           height={1344}
           decoding="async"
@@ -162,26 +162,29 @@ export function TavernScene({ dimmed, onSelectZone }: TavernSceneProps) {
         />
 
         {/* Bartender beer-foam micro bubbles */}
-        <span className="fx-foam absolute" style={{ left: '73%', top: '36%', animationDelay: '0s' }} />
-        <span className="fx-foam absolute" style={{ left: '75.5%', top: '37%', animationDelay: '1.5s' }} />
+        <span className="fx-foam absolute" style={{ left: '68.5%', top: '35.5%', animationDelay: '0s' }} />
+        <span className="fx-foam absolute" style={{ left: '70%', top: '36%', animationDelay: '1.5s' }} />
 
-        {/* Friends clinking mugs sparkle */}
+        {/* Cigarette smoke curling up from the ghost */}
         <svg
-          className="fx-clink absolute h-6 w-6"
-          style={{ left: '56%', top: '47%' }}
-          viewBox="0 0 28 28"
+          className="absolute overflow-visible"
+          style={{ left: '27.6%', top: '52.1%', width: '5.8%', height: '5.6%' }}
+          viewBox="0 0 44 75"
           fill="none"
+          stroke="#f1e9e2"
+          strokeLinecap="round"
         >
+          <path className="fx-smoke" d="M20 74 C12 60 30 52 22 38 C15 25 28 18 23 4" strokeWidth="4" />
           <path
-            d="M14 2 L16 11 L25 14 L16 17 L14 26 L12 17 L3 14 L12 11 Z"
-            fill="#ffe169"
-            stroke="#0e0b14"
-            strokeWidth="1.8"
+            className="fx-smoke"
+            d="M20 74 C28 62 14 52 23 40 C31 28 18 20 26 8"
+            strokeWidth="3"
+            style={{ animationDelay: '-2s' }}
           />
         </svg>
 
-        {/* Sleeping cat subtle z breath */}
-        <span className="fx-zzz absolute" style={{ left: '37%', top: '82%' }}>
+        {/* Friend asleep on the sofa */}
+        <span className="fx-zzz absolute" style={{ left: '15%', top: '67%', animationDelay: '1.2s' }}>
           z
         </span>
       </div>

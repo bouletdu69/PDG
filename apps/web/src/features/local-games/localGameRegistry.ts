@@ -6,7 +6,7 @@ export interface LocalGameRegistryEntry {
 }
 
 /**
- * Registre complet des 7 entrées (6 jeux locaux) jouables en 1 tel (`E03`).
+ * Registre complet des 6 jeux locaux jouables en 1 tel (`E03`).
  */
 export const LOCAL_GAME_REGISTRY: Readonly<Record<SupportedLocalGameSlug, LocalGameRegistryEntry>> = {
   kinito: { slug: 'kinito', label: 'Kinito' },
@@ -14,7 +14,6 @@ export const LOCAL_GAME_REGISTRY: Readonly<Record<SupportedLocalGameSlug, LocalG
   finito: { slug: 'finito', label: 'Finito' },
   'jeu-des-duels': { slug: 'jeu-des-duels', label: 'Jeu des duels' },
   'chiffou-doigts': { slug: 'chiffou-doigts', label: 'Chiffou-doigts' },
-  'chifoudoigt-v2': { slug: 'chifoudoigt-v2', label: 'Chifoudoigt v2' },
   'wizz-wazz-wouzz': { slug: 'wizz-wazz-wouzz', label: 'Wizz Wazz Wouzz' },
 };
 

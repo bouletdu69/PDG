@@ -1,4 +1,7 @@
 import type { CapsuleFace } from '@cdi/shared/games';
+import { useIsDiceRolling, useTumblingFace } from './diceRoll.js';
+
+const CAPSULE_FACES: readonly CapsuleFace[] = ['up', 'down'];
 
 interface CapsuleBadgeProps {
   face: CapsuleFace;
@@ -11,10 +14,11 @@ interface CapsuleBadgeProps {
  * `up` = endroit (dôme ambre lisse) · `down` = envers (intérieur ardoise cranté).
  */
 export function CapsuleBadge({ face, index, size = 76 }: CapsuleBadgeProps) {
-  const isUp = face === 'up';
-  const ariaLabel = isUp
-    ? `Capsule ${index + 1} : à l'endroit`
-    : `Capsule ${index + 1} : à l'envers`;
+  const isRolling = useIsDiceRolling();
+  const isUp = useTumblingFace(face, CAPSULE_FACES, isRolling) === 'up';
+  const ariaLabel = isRolling
+    ? `Capsule ${index + 1} en l'air`
+    : `Capsule ${index + 1} : ${isUp ? "à l'endroit" : "à l'envers"}`;
 
   return (
     <div className="flex flex-col items-center gap-1.5">
@@ -24,7 +28,7 @@ export function CapsuleBadge({ face, index, size = 76 }: CapsuleBadgeProps) {
         viewBox="0 0 80 80"
         role="img"
         aria-label={ariaLabel}
-        className="shrink-0 drop-shadow-[0_4px_0_#0e0b14]"
+        className={`dice-face shrink-0 ${isRolling ? 'dice-tumble' : ''} drop-shadow-[0_4px_0_#0e0b14]`}
       >
         <circle
           cx="40"

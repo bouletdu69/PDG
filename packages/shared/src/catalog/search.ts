@@ -18,9 +18,9 @@ export function normalizeSearchText(raw: string): string {
 }
 
 export function getDefaultVariantLevel(game: GameEntry): DifficultyLevel {
-  const hasIndia = game.variants.some((variant) => variant.level === 'india');
-  if (hasIndia) {
-    return 'india';
+  const hasSouka = game.variants.some((variant) => variant.level === 'souka');
+  if (hasSouka) {
+    return 'souka';
   }
   const first = game.variants[0];
   return first ? first.level : 'unique';

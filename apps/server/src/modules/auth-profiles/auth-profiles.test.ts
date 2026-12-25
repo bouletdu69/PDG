@@ -35,6 +35,19 @@ function createMockProfileService(overrides: Partial<ProfileService> = {}): Prof
             },
           }
         : { archived: false, reason: 'SESSION_IGNORED' },
+    listFeedbackItems: async () => [],
+    createFeedbackItem: async (_userId, input) => ({
+      id: '00000000-0000-4000-8000-000000000010',
+      kind: input.kind,
+      title: input.title,
+      details: input.details,
+      status: 'open',
+      authorPseudo: 'Sam',
+      authorAvatarId: 'chat-nocturne',
+      isOwn: true,
+      createdAt: '2026-12-22T12:00:00.000Z',
+    }),
+    deleteFeedbackItem: async () => false,
     ...overrides,
   };
 }
@@ -677,5 +690,181 @@ describe('favorites, sessions & internal service (E02-REQ-07, E02-REQ-08, E02-RE
     });
     expect(saved.archived).toBe(true);
     expect(archiveSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes /api/feedback with 503 degradation, auth guard, validation, author-only delete and rate limit', async () => {
+    const downApp: FastifyInstance = await buildApp({
+      webDistDir: tmpDir,
+      telemetryDir: path.join(tmpDir, 'telemetry-fb-down'),
+      logger: false,
+      authProfiles: createMockController({
+        ensureReady: async () => false,
+        isDbReachable: async () => false,
+      }),
+    });
+    await downApp.ready();
+    try {
+      const getDown = await downApp.inject({ method: 'GET', url: '/api/feedback' });
+      expect(getDown.statusCode).toBe(503);
+      expect(getDown.json()).toMatchObject({ error: { code: 'DB_UNAVAILABLE' } });
+
+      const postDown = await downApp.inject({
+        method: 'POST',
+        url: '/api/feedback',
+        payload: { kind: 'idea', title: 'Test', details: 'Détails suffisants' },
+      });
+      expect(postDown.statusCode).toBe(503);
+
+      const delDown = await downApp.inject({
+        method: 'DELETE',
+        url: '/api/feedback/550e8400-e29b-41d4-a716-446655440000',
+      });
+      expect(delDown.statusCode).toBe(503);
+    } finally {
+      await downApp.close();
+    }
+
+    const stored = new Map<string, { userId: string; kind: 'idea' | 'bug'; title: string; details: string }>();
+    let currentUserId: string | null = null;
+    const itemId = '550e8400-e29b-41d4-a716-446655440000';
+
+    const app: FastifyInstance = await buildApp({
+      webDistDir: tmpDir,
+      telemetryDir: path.join(tmpDir, 'telemetry-fb'),
+      logger: false,
+      authProfiles: createMockController({
+        rateLimitMax: 20,
+        getSessionUser: async () => (currentUserId ? { id: currentUserId } : null),
+        profileService: createMockProfileService({
+          listFeedbackItems: async (viewerId) =>
+            [...stored.entries()].map(([id, row]) => ({
+              id,
+              kind: row.kind,
+              title: row.title,
+              details: row.details,
+              status: 'open' as const,
+              authorPseudo: row.userId === 'u-1' ? 'Sam' : 'Léa',
+              authorAvatarId: 'chat-nocturne',
+              isOwn: row.userId === viewerId,
+              createdAt: '2026-12-22T12:00:00.000Z',
+            })),
+          createFeedbackItem: async (userId, input) => {
+            stored.set(itemId, { userId, ...input });
+            return {
+              id: itemId,
+              kind: input.kind,
+              title: input.title,
+              details: input.details,
+              status: 'open',
+              authorPseudo: 'Sam',
+              authorAvatarId: 'chat-nocturne',
+              isOwn: true,
+              createdAt: '2026-12-22T12:00:00.000Z',
+            };
+          },
+          deleteFeedbackItem: async (userId, id) => {
+            const existing = stored.get(id);
+            if (!existing || existing.userId !== userId) return false;
+            stored.delete(id);
+            return true;
+          },
+        }),
+      }),
+    });
+    await app.ready();
+
+    try {
+      expect((await app.inject({ method: 'GET', url: '/api/feedback' })).statusCode).toBe(401);
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/api/feedback',
+            payload: { kind: 'idea', title: 'Test', details: 'Détails suffisants' },
+          })
+        ).statusCode,
+      ).toBe(401);
+
+      currentUserId = 'u-1';
+      const invalid = await app.inject({
+        method: 'POST',
+        url: '/api/feedback',
+        payload: { kind: 'idea', title: 'a', details: 'x' },
+      });
+      expect(invalid.statusCode).toBe(400);
+      expect(invalid.json()).toMatchObject({ error: { code: 'INVALID_FEEDBACK' } });
+
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/feedback',
+        payload: { kind: 'bug', title: '  Score coupé  ', details: '  Sur écran 375px  ' },
+      });
+      expect(created.statusCode).toBe(201);
+      const createdJson = created.json();
+      expect(createdJson.item).toMatchObject({
+        id: itemId,
+        kind: 'bug',
+        title: 'Score coupé',
+        details: 'Sur écran 375px',
+        status: 'open',
+        isOwn: true,
+      });
+      expect('userId' in createdJson.item).toBe(false);
+      expect('email' in createdJson.item).toBe(false);
+
+      currentUserId = 'u-2';
+      const listOther = await app.inject({ method: 'GET', url: '/api/feedback' });
+      expect(listOther.statusCode).toBe(200);
+      expect(listOther.json().items[0]).toMatchObject({ id: itemId, isOwn: false });
+      expect('userId' in listOther.json().items[0]).toBe(false);
+
+      const delInvalidId = await app.inject({ method: 'DELETE', url: '/api/feedback/bad-id' });
+      expect(delInvalidId.statusCode).toBe(400);
+
+      const delOther = await app.inject({ method: 'DELETE', url: `/api/feedback/${itemId}` });
+      expect(delOther.statusCode).toBe(404);
+
+      currentUserId = 'u-1';
+      const delOwn = await app.inject({ method: 'DELETE', url: `/api/feedback/${itemId}` });
+      expect(delOwn.statusCode).toBe(200);
+      expect(delOwn.json()).toEqual({ deleted: true });
+
+      // Per-user quota caps at 10 valid POSTs / 10 min (401/400 do not consume u-1 quota; 1 valid POST already sent)
+      currentUserId = 'u-2';
+      const u2Ok = await app.inject({
+        method: 'POST',
+        url: '/api/feedback',
+        payload: { kind: 'idea', title: 'Idée Léa', details: 'Détails suffisants' },
+      });
+      expect(u2Ok.statusCode).toBe(201);
+
+      currentUserId = 'u-1';
+      for (let i = 0; i < 9; i += 1) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/api/feedback',
+          payload: { kind: 'idea', title: `Idée ${i}`, details: 'Détails suffisants' },
+        });
+        expect(res.statusCode).toBe(201);
+      }
+      const rateLimited = await app.inject({
+        method: 'POST',
+        url: '/api/feedback',
+        payload: { kind: 'idea', title: 'Trop vite', details: 'Détails suffisants' },
+      });
+      expect(rateLimited.statusCode).toBe(429);
+      expect(rateLimited.json()).toMatchObject({ error: { code: 'FEEDBACK_RATE_LIMIT' } });
+
+      // Another user on the same Wi-Fi IP is still allowed
+      currentUserId = 'u-2';
+      const u2StillOk = await app.inject({
+        method: 'POST',
+        url: '/api/feedback',
+        payload: { kind: 'idea', title: 'Idée Léa 2', details: 'Détails suffisants' },
+      });
+      expect(u2StillOk.statusCode).toBe(201);
+    } finally {
+      await app.close();
+    }
   });
 });

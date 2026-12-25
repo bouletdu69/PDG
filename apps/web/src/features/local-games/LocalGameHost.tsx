@@ -234,6 +234,7 @@ export function LocalGameHost({
 
   return (
     <GameShell
+      sharedPhone
       title={game.name}
       subtitle={getE03Text('host', 'subtitle')}
       exitConfirmTitle={getE03Text('host', 'exitTitle')}
@@ -268,9 +269,8 @@ export function LocalGameHost({
           onRestart={handleRestartMatch}
           onRequestExit={handleExit}
         />
-      ) : slug === 'chiffou-doigts' || slug === 'chifoudoigt-v2' ? (
+      ) : slug === 'chiffou-doigts' ? (
         <ChiffouDoigtsView
-          variantSlug={slug}
           initialDifficulty={initialDifficulty}
           onFinishSummary={handleFinishSummary}
           onRestart={handleRestartMatch}

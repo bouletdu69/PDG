@@ -3,7 +3,6 @@ import {
   challengeDuelsTarget,
   createDuelsState,
   finishDuelsGame,
-  getAnonymousPlayerLabel,
   getE03Text,
   getValidDuelsTargets,
   nextDuelsRound,
@@ -17,7 +16,10 @@ import {
 } from '@cdi/shared/games';
 import { AlertIcon, DiceIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from './DiceFace.js';
+import { useDiceRoll } from './diceRoll.js';
+import { DiceTray } from './DiceTray.js';
 import { usePersistedLocalGameState } from './localGamePersistence.js';
+import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
 import { PlayerCountStepper } from './PlayerCountStepper.js';
 
 interface DuelsViewProps {
@@ -55,13 +57,16 @@ export function DuelsView({
   onRestart,
   onRequestExit,
 }: DuelsViewProps) {
+  const playerLabel = usePlayerLabel();
   const [state, setState] = usePersistedLocalGameState<DuelsState>(
     'jeu-des-duels',
     initialState,
-    () => createDuelsState({ playerCount: 3, difficulty: initialDifficulty }),
+    () => createDuelsState({ playerCount: getDefaultPlayerCount(3), difficulty: initialDifficulty }),
   );
 
-  const activeLabel = getAnonymousPlayerLabel(state.activePlayerIndex);
+  const isRolling = useDiceRoll(state.lastRoll);
+
+  const activeLabel = playerLabel(state.activePlayerIndex);
   const canAdjustPlayers = state.phase === 'rolling' && state.potSips === 0;
   const validTargets = getValidDuelsTargets(state);
   const onlyOtherIsDrinking =
@@ -109,7 +114,7 @@ export function DuelsView({
                 className="flex items-center justify-between rounded-[10px] border-2 border-ink-outline bg-surface-night px-3 py-2 text-[14px]"
               >
                 <span className="font-display font-extrabold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
+                  {playerLabel(idx)}
                 </span>
                 <span className="font-mono text-[12px] font-bold text-primary-amber tabular-nums">
                   {entry.sips} gorg. · {entry.culSec} CS
@@ -179,9 +184,9 @@ export function DuelsView({
           <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-primary-amber uppercase tabular-nums">
             Manche {state.roundNumber} · Duel {state.duelChainCount}
           </p>
-          <p className="font-display text-[16px] font-black text-ink-light">
+          <p data-roll-result className="font-display text-[16px] font-black text-ink-light">
             {state.phase === 'round_over' && state.loserIndex !== null
-              ? `${getAnonymousPlayerLabel(state.loserIndex)} perd le duel`
+              ? `${playerLabel(state.loserIndex)} perd le duel`
               : state.phase === 'choosing_target'
                 ? `${activeLabel} choisit sa cible`
                 : state.phase === 'challenging'
@@ -192,14 +197,14 @@ export function DuelsView({
 
         <div className="rounded-[10px] border-2 border-ink-outline bg-surface-night px-2.5 py-1 text-right">
           <p className="font-mono text-[12px] font-bold text-ink-muted uppercase">Cumul</p>
-          <p className="font-mono text-[16px] font-bold text-primary-amber tabular-nums">
+          <p data-roll-result className="font-mono text-[16px] font-bold text-primary-amber tabular-nums">
             {state.potSips}g
           </p>
         </div>
       </div>
 
       {/* Felt tray */}
-      <div className="cel-outline-md flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
+      <DiceTray rolling={isRolling} className="cel-outline-md flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-[14px] bg-surface-felt p-4 text-center text-ink-light">
         {state.lastRoll ? (
           <>
             <div className="flex items-center gap-4">
@@ -236,7 +241,7 @@ export function DuelsView({
         {state.lastOutcome?.kind === 'triple_null_cul_sec' ? (
           <div className="w-full rounded-[12px] border-[2.5px] border-ink-outline bg-diff-nico px-4 py-2.5 text-white">
             <p className="font-display text-[16px] font-black uppercase">
-              {state.loserIndex !== null ? `${getAnonymousPlayerLabel(state.loserIndex)} — ` : ''}
+              {state.loserIndex !== null ? `${playerLabel(state.loserIndex)} — ` : ''}
               {getE03Text('jeu-des-duels', 'tripleNull')}
               {state.lastOutcome.sips > 0
                 ? ` (+${state.lastOutcome.sips} gorgée${state.lastOutcome.sips > 1 ? 's' : ''})`
@@ -246,14 +251,14 @@ export function DuelsView({
         ) : state.lastOutcome?.kind === 'duel_lost' && state.loserIndex !== null ? (
           <div className="w-full rounded-[12px] border-[2.5px] border-ink-outline bg-diff-nico px-4 py-2.5 text-white">
             <p className="font-display text-[16px] font-black uppercase">
-              {getAnonymousPlayerLabel(state.loserIndex)} boit {state.lastOutcome.sips} gorgée
+              {playerLabel(state.loserIndex)} boit {state.lastOutcome.sips} gorgée
               {state.lastOutcome.sips > 1 ? 's' : ''}
             </p>
           </div>
         ) : null}
 
         <p className="text-[14px] font-medium text-ink-light/90">{LEVEL_NOTES[state.difficulty]}</p>
-      </div>
+      </DiceTray>
 
       {/* Phase controls */}
       {state.phase === 'rolling' || state.phase === 'challenging' ? (
@@ -272,7 +277,7 @@ export function DuelsView({
       ) : null}
 
       {state.phase === 'choosing_target' ? (
-        <div className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5">
+        <div data-roll-result className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5">
           <p className="font-display text-[15px] font-black text-primary-amber uppercase">
             Choisis un joueur à défier
           </p>
@@ -289,7 +294,7 @@ export function DuelsView({
                   onClick={() => setState((prev) => challengeDuelsTarget(prev, idx))}
                   className="cel-outline-sm cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] bg-diff-india px-3 font-display text-[14px] font-black text-ink-on-amber uppercase"
                 >
-                  Défier {getAnonymousPlayerLabel(idx)}
+                  Défier {playerLabel(idx)}
                 </button>
               ))}
             </div>
@@ -315,6 +320,7 @@ export function DuelsView({
 
       {state.phase === 'round_over' ? (
         <button
+          data-roll-result
           type="button"
           onClick={() => setState((prev) => nextDuelsRound(prev))}
           className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
@@ -332,7 +338,7 @@ export function DuelsView({
       </button>
 
       {/* Scoreboard & drinking status toggle */}
-      <div className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-slate p-3">
+      <div data-roll-result className="cel-outline-sm flex flex-col gap-2 rounded-[14px] bg-surface-slate p-3">
         <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-ink-muted uppercase">
           Table (tape un siège pour basculer « boit »)
         </p>
@@ -355,7 +361,7 @@ export function DuelsView({
                 }`}
               >
                 <span className="truncate font-display text-[13px] font-bold text-ink-light">
-                  {getAnonymousPlayerLabel(idx)}
+                  {playerLabel(idx)}
                   {isDrinking ? ' · boit' : ''}
                 </span>
                 <span className="shrink-0 font-mono text-[12px] font-bold text-primary-amber tabular-nums">

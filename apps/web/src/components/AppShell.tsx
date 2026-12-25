@@ -7,13 +7,19 @@ import {
   type DifficultyLevel,
   type GameEntry,
 } from '@cdi/shared/catalog';
-import type { SupportedLocalGameSlug } from '@cdi/shared/games';
+import {
+  RATO_GAME_SLUG,
+  isRatoRoomCode,
+  type SupportedLocalGameSlug,
+  type TabletopGameSlug,
+} from '@cdi/shared/games';
 import type { Le99Difficulty } from '@cdi/shared/le99-client';
 import { BarDrawer } from '../features/bar/BarDrawer.js';
 import { CatalogDrawer } from '../features/catalog/CatalogDrawer.js';
 import { GameDetailView } from '../features/catalog/GameDetailView.js';
 import { findGameById, parseJoinCodeSubmission } from '../features/catalog/catalogViewState.js';
 import { Le99RoomHost } from '../features/le99/Le99RoomHost.js';
+import { RatoRoomHost } from '../features/rato/RatoRoomHost.js';
 import { LocalGameCta } from '../features/local-games/LocalGameCta.js';
 import { LocalGameHost } from '../features/local-games/LocalGameHost.js';
 import {
@@ -21,6 +27,23 @@ import {
   readActiveLocalGame,
 } from '../features/local-games/localGamePersistence.js';
 import { isSupportedLocalGameSlug } from '../features/local-games/localGameRegistry.js';
+import { TabletopGameCta } from '../features/tabletop/TabletopGameCta.js';
+import { TabletopGameHost } from '../features/tabletop/TabletopGameHost.js';
+import {
+  clearTabletopGameState,
+  readActiveTabletopGame,
+} from '../features/tabletop/tabletopPersistence.js';
+import { isTabletopGameSlug } from '@cdi/shared/games';
+import { WelcomeGuideDrawer, type WelcomeGuideStep } from '../features/onboarding/WelcomeGuideDrawer.js';
+import {
+  hasOAuthErrorInUrl,
+  hasSeenWelcomeGuide,
+  markWelcomeGuideSeen,
+  shouldAutoOpenWelcomeGuide,
+} from '../features/onboarding/welcomeGuideState.js';
+import { usePlayerNames } from '../features/players/playerNames.js';
+import { PlayersStart } from '../features/players/PlayersStart.js';
+import { markPlayersAsked, shouldAskPlayers } from '../features/players/playersPrompt.js';
 import { TavernScene } from '../features/tavern/TavernScene.js';
 import { useIsGameActive } from '../features/pwa/activeGameRegistry.js';
 import {
@@ -38,6 +61,7 @@ import type { PwaUpdateController } from '../features/pwa/usePwaUpdate.js';
 import { AvatarArtwork } from '../features/profile/AvatarArtwork.js';
 import { ProfileDrawer } from '../features/profile/ProfileDrawer.js';
 import { useProfileAuth } from '../features/profile/useProfileAuth.js';
+import { safeStorage } from '../lib/storage.js';
 import type { AppRoute } from '../lib/routeParser.js';
 import type { TavernZoneId } from '../lib/sceneProjection.js';
 import {
@@ -49,12 +73,14 @@ import {
   BeerIcon,
   CloseIcon,
   GridIcon,
+  HelpCircleIcon,
   HomeIcon,
   QrCodeIcon,
   UserIcon,
+  UsersIcon,
 } from './Icons.js';
 
-export type ActiveDrawer = null | 'bar' | 'games' | 'profile';
+export type ActiveDrawer = null | 'bar' | 'games' | 'profile' | 'guide' | 'players';
 
 interface AppShellProps {
   route: AppRoute;
@@ -71,12 +97,11 @@ export function AppShell({
   onNavigateRoom,
   onNavigatePath,
 }: AppShellProps) {
-  const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(null);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all');
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [restoreFocusGameId, setRestoreFocusGameId] = useState<string | null>(null);
-  const [activeLocalGame, setActiveLocalGame] = useState<{
+  const [initialLocalGame] = useState<{
     game: GameEntry;
     slug: SupportedLocalGameSlug;
     initialDifficulty: DifficultyLevel;
@@ -95,8 +120,52 @@ export function AppShell({
       isRestored: true,
     };
   });
+  const [activeLocalGame, setActiveLocalGame] = useState(initialLocalGame);
+  const [initialTabletopGame] = useState<{
+    game: GameEntry;
+    slug: TabletopGameSlug;
+    initialDifficulty: DifficultyLevel;
+    startedAtMs: number;
+    isRestored: boolean;
+  } | null>(() => {
+    if (initialLocalGame !== null) return null;
+    const saved = readActiveTabletopGame();
+    if (!saved) return null;
+    const game = CATALOG_GAMES.find((entry) => entry.slug === saved.slug);
+    if (!game) return null;
+    return {
+      game,
+      slug: saved.slug,
+      initialDifficulty: saved.difficulty,
+      startedAtMs: saved.startedAtMs,
+      isRestored: true,
+    };
+  });
+  const [activeTabletopGame, setActiveTabletopGame] = useState(initialTabletopGame);
+  const [activeDrawer, setActiveDrawer] = useState<ActiveDrawer>(() => {
+    const launch = {
+      isRoomRoute: route.kind === 'room',
+      isLe99SurfaceOpen: route.kind === 'room',
+      isGameActive: false,
+      hasActiveLocalGame: initialLocalGame !== null || initialTabletopGame !== null,
+      hasOAuthError: hasOAuthErrorInUrl(),
+    };
+    if (shouldAutoOpenWelcomeGuide({ ...launch, hasSeen: hasSeenWelcomeGuide(safeStorage) })) {
+      return 'guide';
+    }
+    // Mêmes conditions que le guide : jamais par-dessus un salon, une partie ou une erreur.
+    return shouldAutoOpenWelcomeGuide({ ...launch, hasSeen: false }) && shouldAskPlayers()
+      ? 'players'
+      : null;
+  });
+  const guideStepRef = useRef<WelcomeGuideStep>(0);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [le99CreateDifficulty, setLe99CreateDifficulty] = useState<Le99Difficulty | null>(null);
+  const [isCreatingRato, setIsCreatingRato] = useState(false);
+  const cancelRoomCreation = () => {
+    setLe99CreateDifficulty(null);
+    setIsCreatingRato(false);
+  };
   const [qgJoinOpen, setQgJoinOpen] = useState(false);
   const [qgJoinCode, setQgJoinCode] = useState('');
   const [qgJoinError, setQgJoinError] = useState<string | null>(null);
@@ -107,13 +176,15 @@ export function AppShell({
 
   const drawerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const qgJoinInputRef = useRef<HTMLInputElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
-  const wasDrawerOpenRef = useRef(false);
+  const prevDrawerRef = useRef<ActiveDrawer>(null);
   const authEndedInDrawerRef = useRef(false);
   const favoriteErrorGenRef = useRef(0);
 
-  const { totalCount } = getCatalogCounts(CATALOG_GAMES);
+  const { totalCount, playableCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
+  const playerCount = usePlayerNames().length;
   const isGameActive = useIsGameActive();
   const syncQueueRef = useRef<
     ((
@@ -143,6 +214,19 @@ export function AppShell({
   const { profile, oauthError, clearOAuthError } = profileAuth;
   const closeDrawer = useCallback(
     (dismissContext?: 'profile_drawer' | 'oauth_error' | 'guest_continue') => {
+      if (activeDrawer === 'guide') {
+        markWelcomeGuideSeen(safeStorage);
+        if (guideStepRef.current === 2 && !profile && !authEndedInDrawerRef.current) {
+          recordAuthDrawerDismissed(
+            dismissContext ?? (oauthError ? 'oauth_error' : 'profile_drawer'),
+          );
+          void flushTelemetryBuffer();
+        }
+        clearOAuthError();
+      }
+      if (activeDrawer === 'players') {
+        markPlayersAsked();
+      }
       if (activeDrawer === 'profile') {
         if (!profile && !authEndedInDrawerRef.current) {
           recordAuthDrawerDismissed(
@@ -152,14 +236,18 @@ export function AppShell({
         }
         clearOAuthError();
       }
+      guideStepRef.current = 0;
       authEndedInDrawerRef.current = false;
-      setActiveDrawer(null);
+      // À la première visite, la question suit le guide d'accueil.
+      setActiveDrawer(
+        activeDrawer === 'guide' && route.kind === 'home' && shouldAskPlayers() ? 'players' : null,
+      );
       setSelectedGameId(null);
       setRestoreFocusGameId(null);
       favoriteErrorGenRef.current += 1;
       setFavoriteError(null);
     },
-    [activeDrawer, profile, oauthError, clearOAuthError],
+    [activeDrawer, profile, oauthError, clearOAuthError, route.kind],
   );
 
   // Track mobile virtual keyboard height and offset so drawer stays inside visualViewport.
@@ -183,19 +271,21 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    const isOpen = activeDrawer !== null;
-    if (isOpen && !wasDrawerOpenRef.current) {
+    const prevDrawer = prevDrawerRef.current;
+    if (activeDrawer !== null && prevDrawer === null) {
       const active = document.activeElement;
       lastFocusedRef.current = active instanceof HTMLElement ? active : null;
       closeBtnRef.current?.focus();
-    } else if (!isOpen && wasDrawerOpenRef.current) {
+    } else if (activeDrawer !== null && prevDrawer !== null && activeDrawer !== prevDrawer) {
+      closeBtnRef.current?.focus();
+    } else if (activeDrawer === null && prevDrawer !== null) {
       const prev = lastFocusedRef.current;
       lastFocusedRef.current = null;
       if (prev && prev.isConnected) {
         prev.focus();
       }
     }
-    wasDrawerOpenRef.current = isOpen;
+    prevDrawerRef.current = activeDrawer;
   }, [activeDrawer]);
 
   useEffect(() => {
@@ -231,6 +321,8 @@ export function AppShell({
   }, [activeDrawer, isGameActive, closeDrawer]);
 
   const openCatalog = (filter: CatalogFilter) => {
+    setQgJoinOpen(false);
+    setQgJoinError(null);
     setSelectedGameId(null);
     setRestoreFocusGameId(null);
     setCatalogFilter(filter);
@@ -239,6 +331,8 @@ export function AppShell({
 
   const handleOpenZone = (zone: TavernZoneId) => {
     if (zone === 'bar') {
+      setQgJoinOpen(false);
+      setQgJoinError(null);
       setSelectedGameId(null);
       setActiveDrawer('bar');
       return;
@@ -259,10 +353,17 @@ export function AppShell({
 
   const handleNavigateRoomFromDetail = (roomCode: string) => {
     closeDrawer();
+    cancelRoomCreation();
     onNavigateRoom(roomCode);
   };
 
   const drawerMeta = (() => {
+    if (activeDrawer === 'guide') {
+      return { title: 'Bienvenue', subtitle: 'Découvrir La Taverne' };
+    }
+    if (activeDrawer === 'players') {
+      return { title: 'Qui joue ce soir ?', subtitle: 'Les noms servent dans tous les jeux' };
+    }
     if (activeDrawer === 'bar') {
       return { title: 'Le Bar', subtitle: 'Ardoise maison' };
     }
@@ -292,7 +393,17 @@ export function AppShell({
   })();
 
   const isRoomRoute = route.kind === 'room';
-  const isLe99SurfaceOpen = isRoomRoute || le99CreateDifficulty !== null;
+  const isLe99SurfaceOpen = isRoomRoute || le99CreateDifficulty !== null || isCreatingRato;
+  const isRatoSurface = route.kind === 'room' ? isRatoRoomCode(route.roomCode) : isCreatingRato;
+  // Pas `isGameActive` : la salle d'attente du 99 le met aussi à vrai, et elle doit rester utilisable.
+  const isRoomCovered =
+    activeDrawer !== null || activeLocalGame !== null || activeTabletopGame !== null;
+
+  useEffect(() => {
+    if (qgJoinOpen && !activeDrawer && !isGameActive && !isLe99SurfaceOpen) {
+      qgJoinInputRef.current?.focus();
+    }
+  }, [qgJoinOpen, activeDrawer, isGameActive, isLe99SurfaceOpen]);
   const showRoomOffline = shouldShowRoomOfflineScreen({
     isRoomRoute: isLe99SurfaceOpen,
     isOnline,
@@ -319,7 +430,7 @@ export function AppShell({
         isGameActive={isGameActive}
         isUpdating={pwaUpdate.isUpdating}
         onRefresh={() => {
-          void pwaUpdate.applyUpdate();
+          pwaUpdate.applyUpdate();
         }}
       />
     </>
@@ -338,7 +449,7 @@ export function AppShell({
         isGameActive={isGameActive}
         isUpdating={pwaUpdate.isUpdating}
         onRefresh={() => {
-          void pwaUpdate.applyUpdate();
+          pwaUpdate.applyUpdate();
         }}
       />
     </div>
@@ -346,16 +457,16 @@ export function AppShell({
   const maxDrawerHeightStyle = viewportMetrics
     ? viewportMetrics.bottomOffset > 0
       ? `${Math.max(120, viewportMetrics.vvHeight - 24)}px`
-      : `min(84dvh, calc(${Math.max(120, viewportMetrics.vvHeight)}px - max(14px, env(safe-area-inset-bottom)) - 14px))`
-    : '84dvh';
+      : `min(88%, calc(${Math.max(120, viewportMetrics.vvHeight)}px - max(14px, env(safe-area-inset-bottom)) - 14px))`
+    : '88%';
   const drawerBottomStyle =
     viewportMetrics && viewportMetrics.bottomOffset > 0
       ? `${viewportMetrics.bottomOffset + 12}px`
       : 'max(14px, env(safe-area-inset-bottom))';
 
   return (
-    <div className="flex min-h-[100dvh] w-full justify-center bg-surface-night">
-      <div className="relative h-[100dvh] w-full max-w-[480px] overflow-hidden bg-surface-night">
+    <div className="fixed inset-0 flex w-full justify-center overflow-hidden bg-surface-night">
+      <div className="relative h-full w-full max-w-[480px] overflow-hidden bg-surface-night">
         {/* Background tavern 2.5D scene */}
         <div
           inert={isGameActive}
@@ -375,45 +486,63 @@ export function AppShell({
           className="pointer-events-none absolute right-3.5 left-3.5 z-20 flex items-center justify-between gap-2"
           style={{ top: 'max(12px, env(safe-area-inset-top))' }}
         >
-          <div className="cel-outline-sm pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-[14px] bg-surface-slate py-1.5 pr-3 pl-2">
+          <div className="cel-outline-sm pointer-events-auto inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate py-1.5 pr-2.5 pl-2">
             <span className="rounded-[8px] border-2 border-ink-outline bg-diff-nico px-1.5 py-0.5 font-mono text-[12px] font-bold tracking-[0.3px] text-white tabular-nums">
               18+
             </span>
-            <span className="font-display text-[15px] font-black tracking-[0.02em] text-ink-light uppercase">
+            <span className="font-display text-[14px] font-black tracking-[0.02em] text-ink-light uppercase">
               La Taverne
             </span>
           </div>
 
           {!isGameActive ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedGameId(null);
-                setActiveDrawer('profile');
-              }}
-              aria-label={
-                profileAuth.profile
-                  ? `Ouvrir le profil de ${profileAuth.profile.pseudo}`
-                  : 'Ouvrir le tiroir Invité et Profil'
-              }
-              className={`cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] max-w-[168px] cursor-pointer items-center gap-1.5 rounded-[14px] px-2.5 font-display text-[14px] font-black tracking-[0.03em] uppercase ${
-                profileAuth.profile
-                  ? 'bg-surface-slate text-ink-light'
-                  : 'bg-primary-amber text-ink-on-amber'
-              }`}
-            >
-              {profileAuth.profile ? (
-                <>
-                  <AvatarArtwork avatarId={profileAuth.profile.avatarId} size={26} />
-                  <span className="truncate">{profileAuth.profile.pseudo}</span>
-                </>
-              ) : (
-                <>
-                  <UserIcon size={17} />
-                  <span>INVITÉ</span>
-                </>
-              )}
-            </button>
+            <div className="pointer-events-auto flex min-w-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setQgJoinOpen(false);
+                  setQgJoinError(null);
+                  setSelectedGameId(null);
+                  guideStepRef.current = 0;
+                  setActiveDrawer('guide');
+                }}
+                aria-label="Ouvrir le guide de bienvenue"
+                className="cel-outline-sm cel-press grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[14px] bg-surface-slate text-ink-light"
+              >
+                <HelpCircleIcon size={19} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setQgJoinOpen(false);
+                  setQgJoinError(null);
+                  setSelectedGameId(null);
+                  setActiveDrawer('profile');
+                }}
+                aria-label={
+                  profileAuth.profile
+                    ? `Ouvrir le profil de ${profileAuth.profile.pseudo}`
+                    : 'Ouvrir le tiroir Invité et Profil'
+                }
+                className={`cel-outline-sm cel-press inline-flex min-h-[44px] max-w-[118px] cursor-pointer items-center gap-1.5 rounded-[14px] px-2.5 font-display text-[14px] font-black tracking-[0.03em] uppercase ${
+                  profileAuth.profile
+                    ? 'bg-surface-slate text-ink-light'
+                    : 'bg-primary-amber text-ink-on-amber'
+                }`}
+              >
+                {profileAuth.profile ? (
+                  <>
+                    <AvatarArtwork avatarId={profileAuth.profile.avatarId} size={26} className="shrink-0" />
+                    <span className="truncate">{profileAuth.profile.pseudo}</span>
+                  </>
+                ) : (
+                  <>
+                    <UserIcon size={17} />
+                    <span>INVITÉ</span>
+                  </>
+                )}
+              </button>
+            </div>
           ) : null}
         </header>
 
@@ -429,83 +558,73 @@ export function AppShell({
           </div>
         ) : null}
 
-        {/* Quick "Rejoindre avec un code" access from QG (E04-REQ-01) */}
-        {!isLe99SurfaceOpen && !activeDrawer && !isGameActive ? (
+        {/* Inline "Rejoindre avec un code" panel opened by the bottom dock Code QR button */}
+        {!isLe99SurfaceOpen && !activeDrawer && !isGameActive && qgJoinOpen ? (
           <div
-            className="pointer-events-none absolute right-3.5 left-3.5 z-[19] flex flex-col items-end gap-2"
-            style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 58px)' }}
+            className="pointer-events-none absolute right-3.5 left-3.5 z-[19] flex flex-col gap-2"
+            style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 72px)' }}
           >
-            {qgJoinOpen ? (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const parsed = parseJoinCodeSubmission(qgJoinCode);
-                  if (!parsed.ok) {
-                    setQgJoinError(parsed.message);
-                    return;
-                  }
-                  setQgJoinError(null);
-                  setQgJoinOpen(false);
-                  setQgJoinCode('');
-                  onNavigateRoom(parsed.code);
-                }}
-                className="cel-outline-md pointer-events-auto flex w-full flex-col gap-2 rounded-[14px] bg-surface-slate p-3"
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    inputMode="text"
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    value={qgJoinCode}
-                    onChange={(event) => {
-                      setQgJoinCode(
-                        event.target.value
-                          .toUpperCase()
-                          .replace(/[^A-Z0-9]/g, '')
-                          .slice(0, 6),
-                      );
-                      if (qgJoinError) setQgJoinError(null);
-                    }}
-                    placeholder="Code (ex. K9PX)"
-                    aria-label="Code du salon QR"
-                    className="h-12 flex-1 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 font-mono text-[15px] font-bold tracking-[0.14em] text-primary-amber uppercase placeholder:tracking-normal placeholder:text-ink-muted/70"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!isOnline}
-                    className="cel-outline-sm cel-press inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-3.5 font-display text-[14px] font-black text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    Entrer
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Fermer"
-                    onClick={() => {
-                      setQgJoinOpen(false);
-                      setQgJoinError(null);
-                    }}
-                    className="cel-outline-sm cel-press grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-[12px] bg-surface-slate-hi text-ink-light"
-                  >
-                    <CloseIcon size={17} />
-                  </button>
-                </div>
-                {qgJoinError ? (
-                  <p role="alert" className="text-[13px] font-semibold text-primary-amber">
-                    {qgJoinError}
-                  </p>
-                ) : null}
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setQgJoinOpen(true)}
-                className="cel-outline-sm cel-press pointer-events-auto inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-surface-slate px-3.5 font-display text-[12px] font-black tracking-[0.03em] text-ink-light uppercase"
-              >
-                <QrCodeIcon size={15} className="text-primary-amber" />
-                <span>Rejoindre avec un code</span>
-              </button>
-            )}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const parsed = parseJoinCodeSubmission(qgJoinCode);
+                if (!parsed.ok) {
+                  setQgJoinError(parsed.message);
+                  return;
+                }
+                setQgJoinError(null);
+                setQgJoinOpen(false);
+                setQgJoinCode('');
+                onNavigateRoom(parsed.code);
+              }}
+              className="cel-outline-md pointer-events-auto flex w-full flex-col gap-2 rounded-[14px] bg-surface-slate p-3"
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  ref={qgJoinInputRef}
+                  type="text"
+                  inputMode="text"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  value={qgJoinCode}
+                  onChange={(event) => {
+                    setQgJoinCode(
+                      event.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, '')
+                        .slice(0, 6),
+                    );
+                    if (qgJoinError) setQgJoinError(null);
+                  }}
+                  placeholder="Code (ex. K9PX)"
+                  aria-label="Code du salon QR"
+                  className="h-12 flex-1 rounded-[12px] border-[2.5px] border-ink-outline bg-surface-night px-3 font-mono text-[15px] font-bold tracking-[0.14em] text-primary-amber uppercase placeholder:tracking-normal placeholder:text-ink-muted/70"
+                />
+                <button
+                  type="submit"
+                  disabled={!isOnline}
+                  className="cel-outline-sm cel-press inline-flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] bg-primary-amber px-3.5 font-display text-[14px] font-black text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Entrer
+                </button>
+                <button
+                  type="button"
+                  aria-label="Fermer"
+                  onClick={() => {
+                    setQgJoinOpen(false);
+                    setQgJoinError(null);
+                  }}
+                  className="cel-outline-sm cel-press grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-[12px] bg-surface-slate-hi text-ink-light"
+                >
+                  <CloseIcon size={17} />
+                </button>
+              </div>
+              {qgJoinError ? (
+                <p role="alert" className="text-[14px] font-semibold text-primary-amber">
+                  {qgJoinError}
+                </p>
+              ) : null}
+            </form>
           </div>
         ) : null}
 
@@ -517,8 +636,8 @@ export function AppShell({
               aria-hidden="true"
             />
             <main
-              inert={Boolean(activeDrawer) || isGameActive}
-              aria-hidden={activeDrawer || isGameActive ? true : undefined}
+              inert={isRoomCovered}
+              aria-hidden={isRoomCovered ? true : undefined}
               className="pointer-events-auto absolute inset-x-3.5 z-20 flex flex-col gap-2 overflow-y-auto py-2"
               style={{
                 top: 'calc(max(12px, env(safe-area-inset-top)) + 56px)',
@@ -531,7 +650,21 @@ export function AppShell({
                   roomCode={route.kind === 'room' ? route.roomCode : 'NOUVEAU'}
                   onRetry={recheckOnline}
                   onReturnHome={() => {
-                    setLe99CreateDifficulty(null);
+                    cancelRoomCreation();
+                    onNavigateHome();
+                  }}
+                />
+              ) : isRatoSurface ? (
+                <RatoRoomHost
+                  key="rato-host"
+                  roomCode={route.kind === 'room' ? route.roomCode : null}
+                  authenticatedPseudo={profileAuth.profile?.pseudo ?? null}
+                  onRoomCreated={(newCode) => {
+                    cancelRoomCreation();
+                    onNavigateRoom(newCode);
+                  }}
+                  onExitHome={() => {
+                    cancelRoomCreation();
                     onNavigateHome();
                   }}
                 />
@@ -548,14 +681,14 @@ export function AppShell({
                   initialDifficulty={le99CreateDifficulty ?? 'india'}
                   authenticatedPseudo={profileAuth.profile?.pseudo ?? null}
                   onRoomCreated={(newCode) => {
-                    setLe99CreateDifficulty(null);
+                    cancelRoomCreation();
                     onNavigateRoom(newCode);
                   }}
                   onRequestCreateNew={() => {
                     setLe99CreateDifficulty('india');
                   }}
                   onExitHome={() => {
-                    setLe99CreateDifficulty(null);
+                    cancelRoomCreation();
                     onNavigateHome();
                   }}
                 />
@@ -564,32 +697,64 @@ export function AppShell({
           </>
         ) : null}
 
+        {!isLe99SurfaceOpen && !isGameActive && !qgJoinOpen ? (
+          <button
+            type="button"
+            inert={Boolean(activeDrawer)}
+            aria-hidden={activeDrawer ? true : undefined}
+            onClick={() => setActiveDrawer('players')}
+            className="cel-outline-sm cel-press absolute right-3.5 z-[19] inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase tabular-nums"
+            style={{ bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 64px)' }}
+          >
+            <UsersIcon size={18} className="text-primary-amber" />
+            <span>{playerCount > 0 ? `Joueurs (${playerCount})` : 'Joueurs'}</span>
+          </button>
+        ) : null}
+
         {/* Fixed Bottom Mechanical Dock (1 tap INV-3, hidden during active game) */}
         {!isGameActive ? (
           <nav
             inert={Boolean(activeDrawer)}
             aria-hidden={activeDrawer ? true : undefined}
             aria-label="Navigation principale"
-            className="absolute right-3.5 left-3.5 z-20 grid grid-cols-[1fr_1.5fr_1fr] gap-2"
+            className="absolute right-3.5 left-3.5 z-20 grid grid-cols-[1.1fr_1.45fr_0.95fr] gap-2"
             style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}
           >
-            <button
-              type="button"
-              onClick={() => {
-                closeDrawer();
-                setLe99CreateDifficulty(null);
-                if (isRoomRoute) onNavigateHome();
-              }}
-              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
-            >
-              <HomeIcon size={17} />
-              <span>QG</span>
-            </button>
+            {isLe99SurfaceOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  closeDrawer();
+                  cancelRoomCreation();
+                  if (isRoomRoute) onNavigateHome();
+                }}
+                className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+              >
+                <HomeIcon size={17} />
+                <span>Taverne</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-expanded={qgJoinOpen}
+                aria-label="Rejoindre un salon avec un code"
+                onClick={() => {
+                  setQgJoinError(null);
+                  setQgJoinOpen((prev) => !prev);
+                }}
+                className={`cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase ${
+                  qgJoinOpen ? 'bg-surface-slate-hi' : 'bg-surface-slate'
+                }`}
+              >
+                <QrCodeIcon size={17} className="text-primary-amber" />
+                <span>Code QR</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => openCatalog('all')}
-              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-primary-amber px-3 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase tabular-nums"
+              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-primary-amber px-3 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase tabular-nums"
             >
               <GridIcon size={18} />
               <span>{totalCount} Jeux</span>
@@ -598,10 +763,12 @@ export function AppShell({
             <button
               type="button"
               onClick={() => {
+                setQgJoinOpen(false);
+                setQgJoinError(null);
                 setSelectedGameId(null);
                 setActiveDrawer('bar');
               }}
-              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
+              className="cel-outline-md cel-press inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-surface-slate px-2 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-light uppercase"
             >
               <BeerIcon size={17} />
               <span>Bar</span>
@@ -703,7 +870,44 @@ export function AppShell({
                               />
                             ),
                           }
-                        : selectedGame.slug === 'le-99'
+                        : isTabletopGameSlug(selectedGame.slug)
+                          ? {
+                              renderCta: ({ game, selectedLevel }) => (
+                                <TabletopGameCta
+                                  slug={selectedGame.slug as TabletopGameSlug}
+                                  onLaunch={() => {
+                                    if (!isTabletopGameSlug(game.slug)) return;
+                                    clearTabletopGameState(game.slug);
+                                    setActiveTabletopGame({
+                                      game,
+                                      slug: game.slug,
+                                      initialDifficulty: selectedLevel,
+                                      startedAtMs: Date.now(),
+                                      isRestored: false,
+                                    });
+                                  }}
+                                />
+                              ),
+                            }
+                          : selectedGame.slug === RATO_GAME_SLUG
+                          ? {
+                              renderCta: () => (
+                                <button
+                                  type="button"
+                                  disabled={!isOnline}
+                                  onClick={() => {
+                                    closeDrawer();
+                                    setLe99CreateDifficulty(null);
+                                    setIsCreatingRato(true);
+                                  }}
+                                  className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  <QrCodeIcon size={18} />
+                                  <span>Créer un salon QR</span>
+                                </button>
+                              ),
+                            }
+                          : selectedGame.slug === 'le-99'
                           ? {
                               renderCta: ({ selectedLevel }) => (
                                 <button
@@ -717,6 +921,7 @@ export function AppShell({
                                         ? selectedLevel
                                         : 'india';
                                     closeDrawer();
+                                    setIsCreatingRato(false);
                                     setLe99CreateDifficulty(diff);
                                   }}
                                   className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-60"
@@ -754,6 +959,36 @@ export function AppShell({
                       }}
                     />
                   )
+                ) : activeDrawer === 'guide' ? (
+                  <WelcomeGuideDrawer
+                    totalCount={totalCount}
+                    playableCount={playableCount}
+                    profile={profileAuth.profile}
+                    authLoading={profileAuth.authLoading}
+                    isOnline={isOnline}
+                    dbUnavailable={profileAuth.dbUnavailable}
+                    googleEnabled={profileAuth.googleEnabled}
+                    oauthError={profileAuth.oauthError}
+                    onStepChange={(nextStep) => {
+                      guideStepRef.current = nextStep;
+                    }}
+                    onStartGoogleAuth={() => {
+                      markWelcomeGuideSeen(safeStorage);
+                      authEndedInDrawerRef.current = false;
+                      void profileAuth.startGoogleAuth();
+                    }}
+                    onContinueAsGuest={() => {
+                      closeDrawer('guest_continue');
+                    }}
+                    onFinish={() => {
+                      closeDrawer();
+                    }}
+                    onSkip={() => {
+                      closeDrawer();
+                    }}
+                  />
+                ) : activeDrawer === 'players' ? (
+                  <PlayersStart onDone={() => closeDrawer()} />
                 ) : activeDrawer === 'bar' ? (
                   <BarDrawer
                     recipes={CATALOG_RECIPES}
@@ -791,6 +1026,12 @@ export function AppShell({
                     onContinueAsGuest={() => {
                       closeDrawer('guest_continue');
                     }}
+                    onOpenGuide={() => {
+                      clearOAuthError();
+                      setSelectedGameId(null);
+                      guideStepRef.current = 0;
+                      setActiveDrawer('guide');
+                    }}
                   />
                 )}
               </div>
@@ -808,6 +1049,19 @@ export function AppShell({
             isAuthenticated={Boolean(profileAuth.profile)}
             onArchiveSession={profileAuth.recordGameSession}
             onExit={() => setActiveLocalGame(null)}
+          />
+        ) : null}
+
+        {activeTabletopGame ? (
+          <TabletopGameHost
+            game={activeTabletopGame.game}
+            slug={activeTabletopGame.slug}
+            initialDifficulty={activeTabletopGame.initialDifficulty}
+            startedAtMs={activeTabletopGame.startedAtMs}
+            isRestored={activeTabletopGame.isRestored}
+            isAuthenticated={Boolean(profileAuth.profile)}
+            onArchiveSession={profileAuth.recordGameSession}
+            onExit={() => setActiveTabletopGame(null)}
           />
         ) : null}
       </div>

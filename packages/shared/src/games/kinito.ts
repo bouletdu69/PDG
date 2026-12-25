@@ -114,16 +114,14 @@ export function setKinitoPlayerCount(state: KinitoState, nextCount: number): Kin
 
 /**
  * Scores valides pouvant être annoncés sans faute de jeu.
- * Après avoir cru une annonce précédente, il faut faire strictement plus haut (ou Kinito).
+ * Après avoir cru une annonce précédente, il faut faire mieux ou égal.
  */
 export function getLegalKinitoAnnouncements(previousAnnouncement: number | null): readonly number[] {
   if (previousAnnouncement === null || !isValidKinitoScore(previousAnnouncement)) {
     return ALL_KINITO_SCORES_ORDERED;
   }
   return ALL_KINITO_SCORES_ORDERED.filter(
-    (score) =>
-      compareKinitoScores(score, previousAnnouncement) > 0 ||
-      (isKinitoScore(previousAnnouncement) && isKinitoScore(score)),
+    (score) => compareKinitoScores(score, previousAnnouncement) >= 0,
   );
 }
 
@@ -170,30 +168,6 @@ export function announceKinito(state: KinitoState, announcedScore: number): Kini
     };
   }
 
-  if (
-    state.previousAnnouncement !== null &&
-    compareKinitoScores(announcedScore, state.previousAnnouncement) === 0 &&
-    !isKinitoScore(announcedScore)
-  ) {
-    const penalty: KinitoSipPenalty = { kind: 'cul_sec', reason: 'faute' };
-    return {
-      ...state,
-      phase: 'revealed',
-      announcedScore,
-      lastResolution: {
-        kind: 'faute',
-        actualRoll: state.currentRoll,
-        announcedScore,
-        previousAnnouncement: state.previousAnnouncement,
-        announcerIndex: state.announcerIndex,
-        receiverIndex: state.receiverIndex,
-        loserIndex: state.announcerIndex,
-        penalty,
-      },
-      playerStats: applyPenalty(state.playerStats, state.announcerIndex, penalty),
-    };
-  }
-
   return {
     ...state,
     phase: 'announced',
@@ -202,7 +176,7 @@ export function announceKinito(state: KinitoState, announcedScore: number): Kini
 }
 
 /**
- * Le joueur suivant croit l'annonce et récupère le gobelet pour faire strictement plus haut.
+ * Le joueur suivant croit l'annonce et récupère le gobelet pour faire mieux ou égal.
  */
 export function believeKinito(state: KinitoState, rng: Rng = createDefaultRng()): KinitoState {
   if (state.phase !== 'announced' || state.announcedScore === null) {

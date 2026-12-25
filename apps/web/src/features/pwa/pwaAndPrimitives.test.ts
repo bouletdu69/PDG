@@ -21,7 +21,7 @@ import {
 } from './networkState.js';
 import {
   canApplyPwaUpdate,
-  shouldReloadOnNeedReload,
+  shouldAutoReload,
   shouldShowUpdateBanner,
 } from './pwaUpdateState.js';
 
@@ -108,11 +108,20 @@ describe('pwaUpdateState (E01-REQ-14.1)', () => {
     expect(
       canApplyPwaUpdate({ needRefresh: true, isGameActive: false, isUpdating: false }),
     ).toBe(true);
+  });
 
-    expect(shouldReloadOnNeedReload({ isGameActive: true, userRequestedReload: true })).toBe(false);
-    expect(shouldReloadOnNeedReload({ isGameActive: true, userRequestedReload: false })).toBe(false);
-    expect(shouldReloadOnNeedReload({ isGameActive: false, userRequestedReload: false })).toBe(false);
-    expect(shouldReloadOnNeedReload({ isGameActive: false, userRequestedReload: true })).toBe(true);
+  it('reloads by itself only on an untouched page, outside games and rooms', () => {
+    const opening = {
+      needRefresh: true,
+      isGameActive: false,
+      isRoomRoute: false,
+      hasInteracted: false,
+    };
+    expect(shouldAutoReload(opening)).toBe(true);
+    expect(shouldAutoReload({ ...opening, needRefresh: false })).toBe(false);
+    expect(shouldAutoReload({ ...opening, isGameActive: true })).toBe(false);
+    expect(shouldAutoReload({ ...opening, isRoomRoute: true })).toBe(false);
+    expect(shouldAutoReload({ ...opening, hasInteracted: true })).toBe(false);
   });
 });
 

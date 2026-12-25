@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { FakeAdPopup } from '../features/ads/FakeAdPopup.js';
+import { useFakeAdTrigger } from '../features/ads/useFakeAdTrigger.js';
+import { PlayersEditor } from '../features/players/PlayersEditor.js';
+import { PlayersStart } from '../features/players/PlayersStart.js';
+import { markPlayersAsked, shouldAskPlayers } from '../features/players/playersPrompt.js';
 import { acquireActiveGameLock } from '../features/pwa/activeGameRegistry.js';
 import {
   cancelGameShellExit,
@@ -14,7 +19,7 @@ import {
   requestGameShellExit,
   type GameShellState,
 } from './gameShellState.js';
-import { ArrowLeftIcon } from './Icons.js';
+import { ArrowLeftIcon, UsersIcon } from './Icons.js';
 
 export interface GameShellRenderContext {
   exitImmediately: () => void;
@@ -24,6 +29,8 @@ export interface GameShellProps {
   title: string;
   subtitle?: string;
   headerRight?: ReactNode;
+  /** Partie sur un seul téléphone : noms des joueurs et fausses pubs. */
+  sharedPhone?: boolean;
   exitConfirmTitle?: string;
   exitConfirmDescription?: string;
   onExit: () => void;
@@ -53,6 +60,7 @@ export function GameShell({
   title,
   subtitle,
   headerRight,
+  sharedPhone = false,
   exitConfirmTitle = GAME_SHELL_EXIT_TITLE,
   exitConfirmDescription = GAME_SHELL_EXIT_DESC,
   onExit,
@@ -68,7 +76,17 @@ export function GameShell({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const wasConfirmOpenRef = useRef(false);
 
+  const [overlay, setOverlay] = useState<'ad' | 'players' | null>(null);
+  // Demandé avant de monter le jeu, qui se crée ainsi avec le bon nombre de joueurs.
+  const [isAskingPlayers, setIsAskingPlayers] = useState(() => sharedPhone && shouldAskPlayers());
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
+
   const isConfirmingExit = shellState.phase === 'confirm_exit';
+  const isModalOpen = isConfirmingExit || overlay !== null;
+  const closeOverlay = useCallback(() => setOverlay(null), []);
+  const showAd = useCallback(() => setOverlay('ad'), []);
+  useFakeAdTrigger(sharedPhone && !isModalOpen && !isAskingPlayers, showAd);
 
   // Freeze SW reloads and hide AppShell dock/profile while GameShell is mounted.
   useEffect(() => {
@@ -89,6 +107,10 @@ export function GameShell({
       if (exitingRef.current) return;
       window.history.pushState(mergeGuardState(window.history.state), '', targetUrl);
       pushedByMountRef.current = true;
+      if (overlayRef.current) {
+        setOverlay(null);
+        return;
+      }
       setShellState((prev) => requestGameShellExit(prev));
     };
 
@@ -127,33 +149,37 @@ export function GameShell({
     };
   }, []);
 
-  // Manage focus save/restore for exit confirmation dialog.
+  // Manage focus save/restore for the exit confirmation and the overlays.
   useEffect(() => {
-    if (isConfirmingExit && !wasConfirmOpenRef.current) {
+    if (isModalOpen && !wasConfirmOpenRef.current) {
       const active = document.activeElement;
       lastFocusedRef.current = active instanceof HTMLElement ? active : null;
       cancelBtnRef.current?.focus();
-    } else if (!isConfirmingExit && wasConfirmOpenRef.current) {
+    } else if (!isModalOpen && wasConfirmOpenRef.current) {
       const prev = lastFocusedRef.current;
       lastFocusedRef.current = null;
       if (shellState.phase === 'playing' && prev && prev.isConnected) {
         prev.focus();
       }
     }
-    wasConfirmOpenRef.current = isConfirmingExit;
-  }, [isConfirmingExit, shellState.phase]);
+    wasConfirmOpenRef.current = isModalOpen;
+  }, [isModalOpen, shellState.phase]);
 
   // Handle Escape and trap Tab/Shift+Tab inside the confirmation dialog.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        if (overlayRef.current) {
+          setOverlay(null);
+          return;
+        }
         setShellState((prev) =>
           prev.phase === 'confirm_exit' ? cancelGameShellExit(prev) : requestGameShellExit(prev),
         );
         return;
       }
-      if (event.key === 'Tab' && isConfirmingExit && dialogRef.current) {
+      if (event.key === 'Tab' && isModalOpen && dialogRef.current) {
         const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
           'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         );
@@ -175,7 +201,7 @@ export function GameShell({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isConfirmingExit]);
+  }, [isModalOpen]);
 
   const handleRequestExit = useCallback(() => {
     setShellState((prev) => requestGameShellExit(prev));
@@ -221,15 +247,15 @@ export function GameShell({
   const shellContent = (
     <div className="fixed inset-0 z-50 flex justify-center bg-surface-night text-ink-light">
       <div
-        className="relative flex h-[100dvh] w-full max-w-[480px] flex-col overflow-hidden bg-surface-night"
+        className="relative flex h-full w-full max-w-[480px] flex-col overflow-hidden bg-surface-night"
         style={{
           paddingTop: 'max(12px, env(safe-area-inset-top))',
           paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
         }}
       >
         <header
-          inert={isConfirmingExit}
-          aria-hidden={isConfirmingExit ? true : undefined}
+          inert={isModalOpen}
+          aria-hidden={isModalOpen ? true : undefined}
           className="flex shrink-0 items-center justify-between gap-2 border-b-[3px] border-ink-outline bg-surface-slate px-3.5 py-2.5"
         >
           <button
@@ -253,18 +279,72 @@ export function GameShell({
             ) : null}
           </div>
 
-          <div className="flex min-w-[44px] shrink-0 items-center justify-end">{headerRight}</div>
+          <div className="flex min-w-[44px] shrink-0 items-center justify-end">
+            {headerRight}
+            {sharedPhone && !isAskingPlayers ? (
+              <button
+                type="button"
+                aria-label="Noms des joueurs"
+                onClick={() => setOverlay('players')}
+                className="cel-outline-sm cel-press grid h-11 w-11 cursor-pointer place-items-center rounded-[12px] bg-surface-slate-hi text-primary-amber"
+              >
+                <UsersIcon size={18} />
+              </button>
+            ) : null}
+          </div>
         </header>
 
         <main
-          inert={isConfirmingExit}
-          aria-hidden={isConfirmingExit ? true : undefined}
+          inert={isModalOpen}
+          aria-hidden={isModalOpen ? true : undefined}
           className="flex-1 overflow-y-auto overscroll-contain p-3.5"
         >
-          {typeof children === 'function'
-            ? children({ exitImmediately: handleConfirmExit })
-            : children}
+          {isAskingPlayers ? (
+            <div className="flex flex-col gap-3">
+              <h2 className="font-display text-[24px] font-black leading-[1.15] text-ink-light">
+                Qui joue ce soir ?
+              </h2>
+              <PlayersStart
+                onDone={() => {
+                  markPlayersAsked();
+                  setIsAskingPlayers(false);
+                }}
+              />
+            </div>
+          ) : typeof children === 'function' ? (
+            children({ exitImmediately: handleConfirmExit })
+          ) : (
+            children
+          )}
         </main>
+
+        {overlay === 'ad' ? (
+          <FakeAdPopup dialogRef={dialogRef} closeRef={cancelBtnRef} onClose={closeOverlay} />
+        ) : null}
+
+        {overlay === 'players' ? (
+          <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Noms des joueurs"
+            className="absolute inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-surface-slate p-4"
+            style={{
+              paddingTop: 'max(16px, env(safe-area-inset-top))',
+              paddingBottom: 'max(16px, env(safe-area-inset-bottom))',
+            }}
+          >
+            <PlayersEditor />
+            <button
+              ref={cancelBtnRef}
+              type="button"
+              onClick={closeOverlay}
+              className="cel-outline-md cel-press min-h-[52px] w-full shrink-0 cursor-pointer rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
+            >
+              Retour au jeu
+            </button>
+          </div>
+        ) : null}
 
         {isConfirmingExit ? (
           <div

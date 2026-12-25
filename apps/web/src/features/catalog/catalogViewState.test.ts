@@ -25,11 +25,11 @@ describe('catalogViewState helpers', () => {
     expect(getCatalogEmptyState(CATALOG_GAMES, '   ', 'all')).toEqual({
       kind: 'none',
       displayQuery: '',
-      globalMatchesCount: 30,
+      globalMatchesCount: 25,
     });
   });
 
-  it('resolves india as default variant when present, otherwise first available', () => {
+  it('resolves souka as default variant when present, otherwise first available', () => {
     const precho = findGameById('precho')!;
     const cultureG = findGameById('jeu-de-la-culture-g')!;
     const kinito = findGameById('kinito')!;
