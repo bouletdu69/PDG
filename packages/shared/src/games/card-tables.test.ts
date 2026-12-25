@@ -188,18 +188,20 @@ describe('Jeu des chevaux : mises', () => {
   const clubs = ['7', '8', '9', '10', 'D'].map((rank) => c(rank, 'clubs'));
 
   it('records bets, locks them, then pays out at the finish', () => {
-    let state: CardTabletopState = race('souka', draws('hearts'), clubs);
+    let state: CardTabletopState = race('souka', [], draws('hearts').slice(0, 5));
     expect(getHorseBets(state).bets[1]).toEqual({ suit: 'spades', sips: 10 });
     expect(setHorseBet(state, 0, { suit: 'clubs', sips: 1 })).toBe(state);
     for (let i = 0; i < 5; i += 1) state = drawHorseCard(state);
-    // Le dernier palier de carte n'est pas l'arrivée : trèfle avance encore grâce à lui.
-    expect(state.horses).toMatchObject({ winnerSuit: null, positions: { hearts: 5, clubs: 5 } });
+    // Le dernier palier de carte n'est pas l'arrivée.
+    expect(state.horses).toMatchObject({ winnerSuit: null, positions: { hearts: 5, clubs: 0 } });
     expect(getHorseResults(state)).toEqual([]);
     expect(state.horses?.milestones.every((entry) => entry.revealed)).toBe(true);
-    state = dealNewHorseCards({ ...state, drawPile: [...clubs, c('7', 'hearts')] });
+    state = dealNewHorseCards({ ...state, drawPile: [c('7', 'hearts'), ...clubs] });
     state = drawHorseCard(state);
     expect(state.horses).toMatchObject({ winnerSuit: 'hearts', positions: { hearts: 6 } });
-    expect(state.lastMessage).toBe('Valet de Cœur à l’arrivée · Victoire !');
+    expect(state.lastMessage).toBe(
+      'Carte palier 1 : 7 de Cœur · Valet de Cœur à l’arrivée · Victoire !',
+    );
     expect(drawHorseCard(state)).toBe(state);
     expect(getHorseResults(state)).toEqual([
       { player: 1, sips: 4, won: true },
@@ -209,13 +211,28 @@ describe('Jeu des chevaux : mises', () => {
     expect(getHorseBets(state)).toMatchObject({ locked: false, bets: [{ sips: 4 }, { sips: 10 }] });
   });
 
-  it('chains milestones and makes the other backers drink in india', () => {
-    const state = drawHorseCard(
-      race('india', draws('hearts'), [c('7', 'hearts'), c('8', 'spades'), ...clubs.slice(2)]),
-    );
-    expect(state.horses?.positions).toMatchObject({ hearts: 2, spades: 1 });
-    // Cœur aux paliers 1 et 2 : J2 boit 3. Pique au palier 1 : J1 boit 1.
-    expect(state.lastMessage).toContain('J1 boit 1, J2 boit 3');
+  it('moves one jack per column card, never from the deck, and makes the others drink in india', () => {
+    const column = [
+      c('7', 'hearts'),
+      c('8', 'diamonds'),
+      c('9', 'spades'),
+      c('10', 'clubs'),
+      c('D', 'hearts'),
+    ];
+    let state: CardTabletopState = race('india', draws('hearts'), column);
+    const { drawPile, discardPile } = state;
+    state = drawHorseCard(state);
+    expect(state.horses?.positions).toEqual({ hearts: 1, diamonds: 0, spades: 0, clubs: 0 });
+    expect(state.lastMessage).toBe('Carte palier 1 : 7 de Cœur · Valet de Cœur au palier 1 · J2 boit 1');
+    for (let i = 0; i < 3; i += 1) state = drawHorseCard(state);
+    // Quatre valets au palier 1 et quatre cartes retournées.
+    expect(state.horses?.positions).toEqual({ hearts: 1, diamonds: 1, spades: 1, clubs: 1 });
+    expect(state.horses?.milestones.map((entry) => entry.revealed)).toEqual([
+      true, true, true, true, false,
+    ]);
+    expect(state.lastMessage).toContain('J1 boit 1, J2 boit 1');
+    expect(state.drawPile).toBe(drawPile);
+    expect(state.discardPile).toBe(discardPile);
   });
 
   /** Les 5 premières cartes sont retournées, avec les valets aux paliers voulus. */
@@ -238,7 +255,7 @@ describe('Jeu des chevaux : mises', () => {
 
   it('deals 5 new cards once all are turned, then turns one per draw from step 1', () => {
     const next = [...draws('spades').slice(0, 5), c('8', 'hearts'), c('9', 'hearts')];
-    let state = secondLot('souka', { hearts: 3, diamonds: 5, spades: 3, clubs: 5 }, next);
+    let state = secondLot('india', { hearts: 3, diamonds: 5, spades: 3, clubs: 5 }, next);
     expect(needsNewHorseCards(state)).toBe(true);
     expect(drawHorseCard(state)).toBe(state);
     state = dealNewHorseCards(state);
@@ -246,15 +263,14 @@ describe('Jeu des chevaux : mises', () => {
     expect(state.horses?.lot).toBe(2);
     expect(dealNewHorseCards(state)).toBe(state);
     state = drawHorseCard(state);
-    expect(state.horses?.positions).toMatchObject({ hearts: 4, spades: 4 });
+    expect(state.horses?.positions).toMatchObject({ hearts: 3, spades: 4 });
     state = drawHorseCard(state);
-    expect(state.horses?.positions).toMatchObject({ hearts: 5, spades: 5 });
+    expect(state.horses?.positions).toMatchObject({ hearts: 3, spades: 5 });
     expect(state.horses?.milestones.map((entry) => entry.revealed)).toEqual([
       true, true, false, false, false,
     ]);
-    // Pioche vide : la défausse est remélangée, la course continue.
     state = drawHorseCard(state);
-    expect(state.horses?.winnerSuit).not.toBeNull();
+    expect(state.horses?.winnerSuit).toBe('spades');
     // L'arrivée n'est pas un palier : seules les mises se paient.
     expect(state.lastMessage).not.toContain('boit');
   });
@@ -309,10 +325,9 @@ describe('Jeu des chevaux : mises', () => {
     // Le valet de cœur est encore au départ : ses parieurs choisissent quand même.
     state = drawHorseCard({
       ...state,
-      drawPile: [c('2', 'spades')],
       horses: {
         ...horses,
-        positions: { hearts: 0, diamonds: 1, spades: 1, clubs: 0 },
+        positions: { hearts: 0, diamonds: 1, spades: 2, clubs: 0 },
         milestones: horses.milestones.map((entry, i) => ({
           ...entry,
           card: c('9', 'diamonds'),
@@ -328,7 +343,7 @@ describe('Jeu des chevaux : mises', () => {
   });
 
   it('turns an adjacent card in nico once both milestones on its right are open', () => {
-    const start = race('nico', draws('hearts'), [c('7', 'diamonds'), c('8', 'diamonds'), ...clubs]);
+    const start = race('nico', [], [c('7', 'hearts'), c('8', 'hearts'), ...clubs]);
     expect(start.horses.adjacent).toHaveLength(4);
     let state: CardTabletopState = {
       ...start,
@@ -343,8 +358,7 @@ describe('Jeu des chevaux : mises', () => {
       },
     };
     state = drawHorseCard(state);
-    // En nico aussi, la carte palier fait avancer le valet de son signe.
-    expect(state.horses?.positions).toMatchObject({ hearts: 1, diamonds: 1 });
+    expect(state.horses?.positions).toMatchObject({ hearts: 1, clubs: 0 });
     expect(state.horses?.pendingBacks).toEqual([]);
     state = drawHorseCard(state);
     expect(state.horses?.adjacent?.map((entry) => entry.revealed)).toEqual([true, false, false, false]);

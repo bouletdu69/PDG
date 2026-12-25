@@ -479,7 +479,7 @@ export function HorsesBoard({ state, update }: BoardProps) {
               ? 'Nouvelle course'
               : needsCards
                 ? 'Nouveau tirage'
-                : 'Tirer une carte'}
+                : 'Retourner une carte'}
           </span>
         </button>
       )}

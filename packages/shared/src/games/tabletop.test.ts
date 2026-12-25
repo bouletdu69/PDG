@@ -148,9 +148,9 @@ describe('tabletop card & tarot engine', () => {
     expect(state.drawPile.some((c) => c.rank === 'V')).toBe(false);
     expect(state.horses?.milestones.some((m) => m.card.rank === 'V')).toBe(false);
 
-    state = drawHorseCard(state, createSeqRng([0.2]));
+    state = drawHorseCard(state);
     expect(state.horses?.lastDrawnCard).not.toBeNull();
-    expect(state.drawPile).toHaveLength(42);
+    expect(state.drawPile).toHaveLength(43);
 
     state = revealHorseMilestone(state, 5);
     expect(state.horses?.milestones.find((m) => m.step === 5)?.revealed).toBe(true);

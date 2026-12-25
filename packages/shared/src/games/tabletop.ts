@@ -1128,90 +1128,59 @@ export function needsNewHorseCards(state: CardTabletopState): boolean {
   return Boolean(horses && !horses.winnerSuit && horses.milestones.every((entry) => entry.revealed));
 }
 
-export function drawHorseCard(
-  state: CardTabletopState,
-  rng: Rng = createDefaultRng(),
-): CardTabletopState {
+/**
+ * Retourne la carte cachée suivante de la colonne, du palier 1 au 5 : le valet de son signe avance
+ * d'un palier. La pioche ne sert qu'à remplacer les cartes de la colonne, jamais à avancer.
+ */
+export function drawHorseCard(state: CardTabletopState): CardTabletopState {
   const horses = state.horses;
   if (state.phase === 'finished' || !horses || horses.winnerSuit) return state;
-  if (needsNewHorseCards(state) || (horses.pendingBacks ?? []).length > 0) return state;
-  const res = drawWithReshuffle(state.drawPile, state.discardPile, 1, rng);
-  const card = res.drawn[0];
-  if (!card || !isStandardSuit(card.suit)) {
-    return { ...state, lastMessage: 'Plus aucune carte à tirer.' };
-  }
-  const isFirstLot = (horses.lot ?? 1) === 1;
-  const positions: Record<StandardSuit, number> = { ...horses.positions };
-  let milestones = horses.milestones;
-  let adjacent = horses.adjacent ?? [];
-  let winnerSuit: StandardSuit | null = null;
-  const bets = state.horseBets?.locked ? state.horseBets.bets : [];
-  const drinks = bets.map(() => 0);
-  const opened: StandardSuit[] = [];
-  const parts: string[] = [];
-
-  let mover: StandardSuit | null = card.suit;
-  let hasTurnedNext = false;
-  while (mover) {
-    const suit: StandardSuit = mover;
-    const step: number = positions[suit] + 1;
-    positions[suit] = step;
-    mover = null;
-    if (step >= HORSE_FINISH_STEP) {
-      parts.push(`Valet de ${STANDARD_SUIT_LABELS[suit]} à l’arrivée`);
-      winnerSuit = suit;
-      break;
-    }
-    parts.push(`Valet de ${STANDARD_SUIT_LABELS[suit]} au palier ${step}`);
-    if (state.difficulty !== 'souka') {
-      bets.forEach((bet, index) => {
-        if (bet.suit && bet.suit !== suit) drinks[index] = (drinks[index] ?? 0) + step;
-      });
-    }
-    // Premières cartes : un valet retourne celle qu'il atteint, ce qui peut en faire avancer un autre.
-    // Séries suivantes : une carte par tour, du palier 1 au 5.
-    const milestone: HorsesMilestone | undefined = isFirstLot
-      ? milestones.find((entry) => !entry.revealed && entry.step === step)
-      : hasTurnedNext
-        ? undefined
-        : milestones.find((entry) => !entry.revealed);
-    if (!milestone) break;
-    hasTurnedNext = true;
-    milestones = milestones.map((entry) =>
-      entry.step === milestone.step ? { ...entry, revealed: true } : entry,
-    );
-    parts.push(`Carte palier ${milestone.step} : ${formatTabletopCardLabel(milestone.card)}`);
-    if (state.difficulty === 'nico') {
-      const isOpen = (at: number) => milestones.some((entry) => entry.step === at && entry.revealed);
-      adjacent = adjacent.map((entry) => {
-        if (entry.revealed || !isOpen(entry.step) || !isOpen(entry.step + 1)) return entry;
-        parts.push(`Carte adjacente : ${formatTabletopCardLabel(entry.card)}`);
-        if (isStandardSuit(entry.card.suit)) opened.push(entry.card.suit);
-        return { ...entry, revealed: true };
-      });
-    }
-    if (isStandardSuit(milestone.card.suit)) mover = milestone.card.suit;
-  }
-
-  const drinkers = drinks.flatMap((sips, index) =>
-    sips > 0 ? [`J${index + 1} boit ${sips}`] : [],
+  if ((horses.pendingBacks ?? []).length > 0) return state;
+  const milestone = horses.milestones.find((entry) => !entry.revealed);
+  if (!milestone || !isStandardSuit(milestone.card.suit)) return state;
+  const suit = milestone.card.suit;
+  const step = horses.positions[suit] + 1;
+  const positions = { ...horses.positions, [suit]: step };
+  const winnerSuit = step >= HORSE_FINISH_STEP ? suit : null;
+  const milestones = horses.milestones.map((entry) =>
+    entry.step === milestone.step ? { ...entry, revealed: true } : entry,
   );
-  if (drinkers.length > 0) parts.push(drinkers.join(', '));
+  const bets = state.horseBets?.locked ? state.horseBets.bets : [];
+  const opened: StandardSuit[] = [];
+  const parts = [
+    `Carte palier ${milestone.step} : ${formatTabletopCardLabel(milestone.card)}`,
+    `Valet de ${STANDARD_SUIT_LABELS[suit]} ${winnerSuit ? 'à l’arrivée' : `au palier ${step}`}`,
+  ];
+
+  let adjacent = horses.adjacent ?? [];
+  if (state.difficulty === 'nico' && !winnerSuit) {
+    const isOpen = (at: number) => milestones.some((entry) => entry.step === at && entry.revealed);
+    adjacent = adjacent.map((entry) => {
+      if (entry.revealed || !isOpen(entry.step) || !isOpen(entry.step + 1)) return entry;
+      parts.push(`Carte adjacente : ${formatTabletopCardLabel(entry.card)}`);
+      if (isStandardSuit(entry.card.suit)) opened.push(entry.card.suit);
+      return { ...entry, revealed: true };
+    });
+  }
+  // L'arrivée n'est pas un palier : seules les mises se paient.
+  if (state.difficulty !== 'souka' && !winnerSuit) {
+    const drinkers = bets.flatMap((bet, index) =>
+      bet.suit && bet.suit !== suit ? [`J${index + 1} boit ${step}`] : [],
+    );
+    if (drinkers.length > 0) parts.push(drinkers.join(', '));
+  }
   if (winnerSuit) parts.push('Victoire !');
-  const pendingBacks = winnerSuit ? [] : getHorseBackChoices(bets, positions, opened);
 
   return {
     ...state,
-    drawPile: res.drawPile,
-    discardPile: [card, ...res.discardPile],
     horses: {
       ...horses,
       positions,
       milestones,
-      lastDrawnCard: card,
+      lastDrawnCard: milestone.card,
       winnerSuit,
       adjacent,
-      pendingBacks,
+      pendingBacks: winnerSuit ? [] : getHorseBackChoices(bets, positions, opened),
     },
     actionCount: state.actionCount + 1,
     lastMessage: parts.join(' · '),
@@ -1297,7 +1266,7 @@ export function dealNewHorseCards(
         lot: (horses.lot ?? 1) + 1,
       },
       actionCount: state.actionCount + 1,
-      lastMessage: '5 nouvelles cartes : une se retourne à chaque tour, du palier 1 au 5.',
+      lastMessage: '5 nouvelles cartes sur la colonne.',
     },
     rng,
   );
