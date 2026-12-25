@@ -168,7 +168,6 @@ export {
   drawToPile,
   evaluate421,
   evaluateJeuDuDe,
-  evaluateQuintuplo,
   evaluateSimultaneousDice,
   finishCardTabletop,
   flipBoardSlot,

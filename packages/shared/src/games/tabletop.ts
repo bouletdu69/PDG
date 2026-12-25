@@ -8,8 +8,7 @@ import type { DieValue, Rng } from './types.js';
  */
 
 export const TABLETOP_GAME_SLUGS = [
-  // Jeux de dés (4)
-  'le-quintuplo',
+  // Jeux de dés (3)
   '421',
   'jeu-des-des',
   'le-jeu-du-de',
@@ -72,7 +71,6 @@ export function getTabletopPreset(
   difficulty: DifficultyLevel = 'india',
 ): TabletopPreset {
   switch (slug) {
-    case 'le-quintuplo':
     case '421':
     case 'jeu-des-des':
     case 'le-jeu-du-de':
@@ -138,90 +136,6 @@ function getValueCounts(values: readonly DieValue[]): Map<DieValue, number> {
     counts.set(val, (counts.get(val) ?? 0) + 1);
   }
   return counts;
-}
-
-export function evaluateQuintuplo(
-  values: readonly DieValue[],
-  difficulty: DifficultyLevel = 'india',
-): DiceComboEvaluation {
-  if (values.length === 0) {
-    return { label: 'Aucun dé', sipsLabel: '—', rank: 0 };
-  }
-  const counts = getValueCounts(values);
-  const freqs = Array.from(counts.values()).sort((a, b) => b - a);
-  const sortedUnique = Array.from(counts.keys()).sort((a, b) => a - b);
-  const high = sortedUnique[sortedUnique.length - 1] ?? 1;
-  const isFiveStraight =
-    values.length === 5 &&
-    sortedUnique.length === 5 &&
-    ((sortedUnique[0] === 1 && sortedUnique[4] === 5) ||
-      (sortedUnique[0] === 2 && sortedUnique[4] === 6));
-  const isSouka = difficulty === 'souka';
-  const suffix = difficulty === 'nico' ? ' (cumul)' : '';
-
-  if ((freqs[0] ?? 0) >= 5) {
-    return {
-      label: `Quinte de ${high}`,
-      sipsLabel: `${isSouka ? 10 : 20} gorgées${suffix}`,
-      rank: 8,
-    };
-  }
-  if ((freqs[0] ?? 0) === 4) {
-    const face = Array.from(counts.entries()).find(([, c]) => c === 4)?.[0] ?? high;
-    return {
-      label: `Carré de ${face}`,
-      sipsLabel: `${isSouka ? 8 : 15} gorgées${suffix}`,
-      rank: 7,
-    };
-  }
-  if (isFiveStraight) {
-    return {
-      label: `Suite (${sortedUnique[0]}–${sortedUnique[4]})`,
-      sipsLabel: `${isSouka ? 6 : 10} gorgées${suffix}`,
-      rank: 6,
-    };
-  }
-  if (freqs[0] === 3 && freqs[1] === 2) {
-    const trips = Array.from(counts.entries()).find(([, c]) => c === 3)?.[0] ?? high;
-    const pair = Array.from(counts.entries()).find(([, c]) => c === 2)?.[0] ?? 1;
-    return {
-      label: `Full (${trips} par ${pair})`,
-      sipsLabel: `${isSouka ? 5 : 8} gorgées${suffix}`,
-      rank: 5,
-    };
-  }
-  if (freqs[0] === 3) {
-    const trips = Array.from(counts.entries()).find(([, c]) => c === 3)?.[0] ?? high;
-    return {
-      label: `Brelan de ${trips}`,
-      sipsLabel: `${isSouka ? 4 : 6} gorgées${suffix}`,
-      rank: 4,
-    };
-  }
-  if (freqs[0] === 2 && freqs[1] === 2) {
-    const pairFaces = Array.from(counts.entries())
-      .filter(([, c]) => c === 2)
-      .map(([f]) => f)
-      .sort((a, b) => b - a);
-    return {
-      label: `2 paires (${pairFaces[0]} et ${pairFaces[1]})`,
-      sipsLabel: `${isSouka ? 3 : 4} gorgées${suffix}`,
-      rank: 3,
-    };
-  }
-  if (freqs[0] === 2) {
-    const pair = Array.from(counts.entries()).find(([, c]) => c === 2)?.[0] ?? high;
-    return {
-      label: `Paire de ${pair}`,
-      sipsLabel: `2 gorgées${suffix}`,
-      rank: 2,
-    };
-  }
-  return {
-    label: `Dé haut : ${high}`,
-    sipsLabel: `1 gorgée${suffix}`,
-    rank: 1,
-  };
 }
 
 export function evaluate421(

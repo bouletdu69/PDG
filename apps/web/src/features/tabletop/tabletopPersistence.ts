@@ -148,7 +148,7 @@ export function isValidDiceTableState(
   const last = value.scores.length - 1;
   const isPlayer = (entry: unknown) => isCount(entry, last);
   const isPlayerOrNull = (entry: unknown) => entry === null || isPlayer(entry);
-  const { dice, round421, quintuplo, losses } = value;
+  const { dice, round421, losses } = value;
   if (!isPlayer(value.turn) || !isCount(value.rollCount)) return false;
   if (!Array.isArray(dice) || !dice.every(isValidDieValue)) return false;
   if (value.verdict !== null && typeof value.verdict !== 'string') return false;
@@ -181,20 +181,7 @@ export function isValidDiceTableState(
   ) {
     return false;
   }
-  if (
-    !isPlainRecord(quintuplo) ||
-    !['roll', 'announce', 'respond', 'reveal'].includes(quintuplo.step as string) ||
-    !isPlayerOrNull(quintuplo.target) ||
-    !isCount(quintuplo.pot) ||
-    (quintuplo.step !== 'roll' && dice.length !== 5)
-  ) {
-    return false;
-  }
-  const { claim } = quintuplo;
-  return (
-    claim === null ||
-    (isPlainRecord(claim) && isCount(claim.rank, 8) && claim.rank > 0 && isValidDieValue(claim.face))
-  );
+  return true;
 }
 
 export function isValidCardTabletopState(

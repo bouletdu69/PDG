@@ -172,49 +172,6 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
     ],
   },
   {
-    id: 'le-quintuplo',
-    slug: 'le-quintuplo',
-    name: 'Le quintuplo',
-    zone: 'table_de_jeu',
-    mode: 'jouable_local',
-    playable: true,
-    shortDescription: '5 dés sous gobelet opaque : annonce, bluff et défi façon poker menteur.',
-    material: '5 dés + gobelet opaque',
-    minPlayers: 2,
-    maxPlayers: 12,
-    publicSafe: true,
-    variants: [
-      {
-        level: 'souka',
-        summary: 'Échelle de gorgées douce de 1 (dé haut) à 10 (quinte).',
-        rules: [
-          'Un joueur lance 5 dés sous le gobelet opaque et annonce une combinaison au joueur de son choix.',
-          'Le joueur défié peut soit accepter et relancer pour faire égal ou mieux (puis re-défier quelqu’un), soit crier « Menteur ! » et soulever le gobelet.',
-          'Annonce vraie : le défié boit. Mensonge : l’annonceur boit.',
-          'Barème : dé le plus haut = 1 · 1 paire = 2 · 2 paires = 3 · brelan = 4 · full = 5 · suite de 5 dés = 6 · carré = 8 · quinte = 10 gorgées.',
-          'À combinaison égale, la valeur la plus haute bat la plus faible sans changer le nombre de gorgées.',
-        ],
-      },
-      {
-        level: 'india',
-        summary: 'Échelle doublée jusqu’à 20 gorgées pour une quinte.',
-        rules: [
-          'Mêmes règles de bluff et de relance que Souka.',
-          'Barème : dé le plus haut = 1 · 1 paire = 2 · 2 paires = 4 · brelan = 6 · full = 8 · suite de 5 dés = 10 · carré = 15 · quinte = 20 gorgées.',
-          'À combinaison égale, le nombre de gorgées reste inchangé.',
-        ],
-      },
-      {
-        level: 'nico',
-        summary: 'Même barème élevé que India avec cumul des gorgées.',
-        rules: [
-          'Mêmes règles et même barème que India (1 à 20 gorgées).',
-          'À chaque relance ou surenchère (ex. paire de 4 puis paire de 6), les gorgées s’accumulent dans le pot jusqu’à la révélation.',
-        ],
-      },
-    ],
-  },
-  {
     id: 'le-dealeur',
     slug: 'le-dealeur',
     name: 'Le dealeur',

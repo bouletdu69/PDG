@@ -1,6 +1,6 @@
 # La Taverne — PWA de jeux de soirée (`cdi`)
 
-Monolithe modulaire TypeScript de la PWA mobile gratuite **La Taverne** (Cats Drink Industries) : décor 2.5D cel-shading nocturne, catalogue des **26 jeux maison** (`Souka / India / Nico`), **Le Bar** (12 cocktails), **21 jeux** sur 1 téléphone hors-ligne, comptes optionnels Google OAuth + Invité, et **Le 99** et **Le rato** en multijoueur synchronisé par QR code avec mains cachées (`INV-4`), score masqué (`OQ-3`) et reconnexion automatique (`INV-5`).
+Monolithe modulaire TypeScript de la PWA mobile gratuite **La Taverne** (Cats Drink Industries) : décor 2.5D cel-shading nocturne, catalogue des **25 jeux maison** (`Souka / India / Nico`), **Le Bar** (12 cocktails), **20 jeux** sur 1 téléphone hors-ligne, comptes optionnels Google OAuth + Invité, et **Le 99** et **Le rato** en multijoueur synchronisé par QR code avec mains cachées (`INV-4`), score masqué (`OQ-3`) et reconnexion automatique (`INV-5`).
 
 ## Architecture monorepo
 
@@ -10,7 +10,7 @@ cdi/
 │   ├── web/              # PWA React 19 + Vite 8 + Tailwind v4 + Workbox (E01, E03, UI E02/E04)
 │   └── server/           # Fastify 5 + Better Auth + Socket.IO + Drizzle ORM (cdi-app)
 ├── packages/
-│   └── shared/           # Catalogue 26 jeux + Bar, contrats Zod/client-safe, moteurs purs, audit INV-7
+│   └── shared/           # Catalogue 25 jeux + Bar, contrats Zod/client-safe, moteurs purs, audit INV-7
 ├── docker/
 │   └── Dockerfile        # Build multi-stage Node 26 Alpine (non-root)
 ├── deploy/systemd/       # Modèles d'unités systemd pour pg_dump quotidien (14 j)

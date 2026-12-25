@@ -3,9 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CATALOG_GAMES } from '@cdi/shared/catalog';
 import {
-  announceQuintuplo,
   createCardTabletopState,
-  callQuintuploLiar,
   createDiceTableState,
   createDrunkPyramidState,
   createGreenLineState,
@@ -77,14 +75,14 @@ describe('PlayingCardView', () => {
 
 describe('TabletopGameCta in GameDetailView', () => {
   it('renders dice, cards and tarot CTAs properly', () => {
-    const q = getGame('le-quintuplo');
+    const q = getGame('421');
     const qHtml = renderToStaticMarkup(
       createElement(GameDetailView, {
         game: q,
         totalCount: 30,
         onBack: () => {},
         onNavigateRoom: () => {},
-        renderCta: () => createElement(TabletopGameCta, { slug: 'le-quintuplo', onLaunch: () => {} }),
+        renderCta: () => createElement(TabletopGameCta, { slug: '421', onLaunch: () => {} }),
       }),
     );
     expect(qHtml).toContain('Jouer avec les dés');
@@ -121,15 +119,6 @@ describe('DiceTableView SSR smoke', () => {
     // Le jeu du dé ne montre les gorgées de chacun qu'à la fin.
     expect(html.includes('Gorgées de la partie')).toBe(slug !== 'le-jeu-du-de');
     expect(html).not.toMatch(EMOJI_PATTERN);
-  });
-
-  it('never shows the quintuplo dice before the reveal', () => {
-    const rolled = rollDiceTable(createDiceTableState('le-quintuplo', 'souka', 2), () => 0.99);
-    expect(render(rolled)).not.toContain('Quinte de 6');
-    const claimed = announceQuintuplo(rolled, { rank: 1, face: 6 }, 1);
-    expect(render(claimed)).toContain('Menteur !');
-    expect(render(claimed)).not.toContain('Quinte de 6');
-    expect(render(callQuintuploLiar(claimed))).toContain('Quinte de 6');
   });
 });
 
@@ -249,17 +238,17 @@ describe('tabletopPersistence', () => {
     expect(readActiveTabletopGame(storage)).toBeNull();
 
     // Dice state round-trip
-    const diceState = rollDiceTable(createDiceTableState('le-quintuplo', 'souka', 4));
-    saveTabletopGameState('le-quintuplo', diceState, storage);
+    const diceState = rollDiceTable(createDiceTableState('421', 'souka', 4));
+    saveTabletopGameState('421', diceState, storage);
     expect(
       readTabletopGameState(
-        'le-quintuplo',
-        (v): v is typeof diceState => isValidDiceTableState('le-quintuplo', v),
+        '421',
+        (v): v is typeof diceState => isValidDiceTableState('421', v),
         storage,
       ),
     ).toEqual(diceState);
-    clearTabletopGameState('le-quintuplo', storage);
-    expect(storage.getItem(getTabletopGameStateKey('le-quintuplo'))).toBeNull();
+    clearTabletopGameState('421', storage);
+    expect(storage.getItem(getTabletopGameStateKey('421'))).toBeNull();
 
     // Card state round-trip
     const cardState = createCardTabletopState('la-fleure', 'india', () => 0.2);

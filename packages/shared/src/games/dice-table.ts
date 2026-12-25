@@ -1,10 +1,10 @@
 import type { DifficultyLevel } from '../catalog/types.js';
 import { createDefaultRng, rollDie } from './dice.js';
-import { evaluate421, evaluateQuintuplo, evaluateSimultaneousDice } from './tabletop.js';
+import { evaluate421, evaluateSimultaneousDice } from './tabletop.js';
 import type { DieValue, Rng } from './types.js';
 
 /** Jeux de dés arbitrés : l'appli sait qui joue, tranche et compte pour chaque joueur. */
-export const DICE_TABLE_SLUGS = ['le-quintuplo', '421', 'jeu-des-des', 'le-jeu-du-de'] as const;
+export const DICE_TABLE_SLUGS = ['421', 'jeu-des-des', 'le-jeu-du-de'] as const;
 export type DiceTableSlug = (typeof DICE_TABLE_SLUGS)[number];
 
 export function isDiceTableSlug(slug: string): slug is DiceTableSlug {
@@ -38,18 +38,6 @@ export interface Round421 {
   readonly sips: number | null;
 }
 
-export interface QuintuploClaim {
-  readonly rank: number;
-  readonly face: DieValue;
-}
-
-export interface QuintuploRound {
-  readonly step: 'roll' | 'announce' | 'respond' | 'reveal';
-  readonly claim: QuintuploClaim | null;
-  readonly target: number | null;
-  readonly pot: number;
-}
-
 export interface DiceTableState {
   readonly slug: DiceTableSlug;
   readonly difficulty: DifficultyLevel;
@@ -64,7 +52,6 @@ export interface DiceTableState {
   /** 421 : lancers de la manche ou du duel qui vient de se terminer. */
   readonly lastThrows?: readonly DiceThrow[];
   readonly losses: readonly number[];
-  readonly quintuplo: QuintuploRound;
   /** Jeu du dé : gorgées de base, choisies par la table. */
   readonly baseSips: 2 | 3;
   /** Jeu du dé : heure du dernier départ du chrono, `null` à l'arrêt ou en pause. */
@@ -75,7 +62,6 @@ export interface DiceTableState {
 }
 
 const EMPTY_SCORE: DiceTableScore = { drunk: 0, given: 0, shots: 0, culSecs: 0 };
-const EMPTY_QUINTUPLO: QuintuploRound = { step: 'roll', claim: null, target: null, pot: 0 };
 
 function range(count: number): number[] {
   return Array.from({ length: count }, (_, index) => index);
@@ -106,7 +92,6 @@ export function createDiceTableState(
     verdict: null,
     round421: createRound421(players),
     losses: players.map(() => 0),
-    quintuplo: EMPTY_QUINTUPLO,
     baseSips: 2,
     startedAtMs: null,
     elapsedMs: 0,
@@ -119,10 +104,6 @@ export function isDiceTableBetweenRounds(state: DiceTableState): boolean {
   if (state.awaitingLastHand) return false;
   if (state.slug === '421') {
     return state.round421.stage === 'main' && state.round421.throws.length === 0;
-  }
-  if (state.slug === 'le-quintuplo') {
-    const { step, claim } = state.quintuplo;
-    return step === 'reveal' || (step === 'roll' && claim === null);
   }
   return true;
 }
@@ -140,7 +121,6 @@ export function setDiceTablePlayerCount(state: DiceTableState, count: number): D
     lastThrows: [],
     verdict: null,
     round421: createRound421(players),
-    quintuplo: EMPTY_QUINTUPLO,
   };
 }
 
@@ -450,126 +430,10 @@ export function pickLastHand(
   };
 }
 
-/* ---------- Quintuplo ---------- */
-
-export const QUINTUPLO_COMBOS: ReadonlyArray<{
-  readonly rank: number;
-  readonly label: string;
-  readonly faces: readonly DieValue[];
-}> = [
-  { rank: 1, label: 'Dé haut', faces: [1, 2, 3, 4, 5, 6] },
-  { rank: 2, label: 'Paire', faces: [1, 2, 3, 4, 5, 6] },
-  { rank: 3, label: '2 paires', faces: [2, 3, 4, 5, 6] },
-  { rank: 4, label: 'Brelan', faces: [1, 2, 3, 4, 5, 6] },
-  { rank: 5, label: 'Full', faces: [1, 2, 3, 4, 5, 6] },
-  { rank: 6, label: 'Suite', faces: [5, 6] },
-  { rank: 7, label: 'Carré', faces: [1, 2, 3, 4, 5, 6] },
-  { rank: 8, label: 'Quinte', faces: [1, 2, 3, 4, 5, 6] },
-];
-
-const QUINTUPLO_SIPS: Readonly<Record<'souka' | 'hard', readonly number[]>> = {
-  souka: [0, 1, 2, 3, 4, 5, 6, 8, 10],
-  hard: [0, 1, 2, 4, 6, 8, 10, 15, 20],
-};
-
-export function getQuintuploSips(difficulty: DifficultyLevel, rank: number): number {
-  return QUINTUPLO_SIPS[difficulty === 'souka' ? 'souka' : 'hard'][rank] ?? 0;
-}
-
-export function formatQuintuploClaim(claim: QuintuploClaim): string {
-  switch (claim.rank) {
-    case 1:
-      return `Dé haut : ${claim.face}`;
-    case 3:
-      return `2 paires, la plus haute de ${claim.face}`;
-    case 6:
-      return `Suite jusqu’à ${claim.face}`;
-    default:
-      return `${QUINTUPLO_COMBOS.find((entry) => entry.rank === claim.rank)?.label ?? ''} de ${claim.face}`;
-  }
-}
-
-/** Meilleure combinaison des 5 dés, avec le chiffre qui départage les égalités. */
-export function readQuintuploHand(values: readonly DieValue[]): QuintuploClaim {
-  const { rank } = evaluateQuintuplo(values);
-  const count = (face: DieValue) => values.filter((value) => value === face).length;
-  const needed = rank === 8 ? 5 : rank === 7 ? 4 : rank === 5 || rank === 4 ? 3 : 2;
-  const candidates = rank === 1 || rank === 6 ? values : values.filter((v) => count(v) >= needed);
-  return { rank, face: Math.max(...candidates) as DieValue };
-}
-
-export function isClaimAtLeast(claim: QuintuploClaim, floor: QuintuploClaim | null): boolean {
-  if (!floor) return true;
-  return claim.rank > floor.rank || (claim.rank === floor.rank && claim.face >= floor.face);
-}
-
-export function announceQuintuplo(
-  state: DiceTableState,
-  claim: QuintuploClaim,
-  target: number,
-): DiceTableState {
-  const round = state.quintuplo;
-  const combo = QUINTUPLO_COMBOS.find((entry) => entry.rank === claim.rank);
-  if (
-    state.slug !== 'le-quintuplo' ||
-    round.step !== 'announce' ||
-    target === state.turn ||
-    !state.scores[target] ||
-    !combo?.faces.includes(claim.face) ||
-    !isClaimAtLeast(claim, round.claim)
-  ) {
-    return state;
-  }
-  const sips = getQuintuploSips(state.difficulty, claim.rank);
-  return {
-    ...state,
-    quintuplo: {
-      step: 'respond',
-      claim,
-      target,
-      pot: state.difficulty === 'nico' ? round.pot + sips : sips,
-    },
-    verdict: null,
-  };
-}
-
-/** Le défié croit l'annonce : à lui de relancer et d'annoncer au moins aussi bien. */
-export function acceptQuintuplo(state: DiceTableState): DiceTableState {
-  const round = state.quintuplo;
-  if (state.slug !== 'le-quintuplo' || round.step !== 'respond' || round.target === null) {
-    return state;
-  }
-  return {
-    ...state,
-    turn: round.target,
-    quintuplo: { ...round, step: 'roll', target: null },
-    verdict: null,
-  };
-}
-
-export function callQuintuploLiar(state: DiceTableState): DiceTableState {
-  const { step, claim, target, pot } = state.quintuplo;
-  if (state.slug !== 'le-quintuplo' || step !== 'respond' || !claim || target === null) {
-    return state;
-  }
-  const isTrue = isClaimAtLeast(readQuintuploHand(state.dice), claim);
-  const loser = isTrue ? target : state.turn;
-  const winner = isTrue ? state.turn : target;
-  return {
-    ...state,
-    scores: addScore(addScore(state.scores, loser, { drunk: pot }), winner, { given: pot }),
-    turn: loser,
-    quintuplo: { step: 'reveal', claim, target, pot },
-    verdict: `${isTrue ? 'C’était vrai' : 'Menteur démasqué'} : ${nameOf(loser)} boit ${sipsText(pot)} !`,
-  };
-}
-
 /* ---------- Lancer ---------- */
 
 export function canRollDiceTable(state: DiceTableState): boolean {
-  if (state.phase === 'finished' || state.awaitingLastHand) return false;
-  if (state.slug !== 'le-quintuplo') return true;
-  return state.quintuplo.step === 'roll' || state.quintuplo.step === 'reveal';
+  return state.phase !== 'finished' && !state.awaitingLastHand;
 }
 
 export function rollDiceTable(
@@ -585,15 +449,5 @@ export function rollDiceTable(
       return rollTogether(state, rng);
     case 'le-jeu-du-de':
       return rollSingle(state, rng, nowMs);
-    case 'le-quintuplo': {
-      const previous = state.quintuplo.step === 'reveal' ? EMPTY_QUINTUPLO : state.quintuplo;
-      return {
-        ...state,
-        dice: rollMany(5, rng),
-        rollCount: state.rollCount + 1,
-        quintuplo: { ...previous, step: 'announce' },
-        verdict: null,
-      };
-    }
   }
 }

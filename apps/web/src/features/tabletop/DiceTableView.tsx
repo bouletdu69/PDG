@@ -1,22 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { DifficultyLevel, GameEntry } from '@cdi/shared/catalog';
 import {
-  QUINTUPLO_COMBOS,
-  acceptQuintuplo,
-  announceQuintuplo,
-  callQuintuploLiar,
   canRollDiceTable,
   createDiceTableState,
   evaluate421,
   finishDiceTable,
-  formatQuintuploClaim,
   getDiceTimerMs,
   getJeuDuDeSips,
-  getQuintuploSips,
-  isClaimAtLeast,
   isDiceTableBetweenRounds,
   pickLastHand,
-  readQuintuploHand,
   resetDiceTimer,
   rollDiceTable,
   setDiceTableBaseSips,
@@ -28,9 +20,7 @@ import {
   type DiceTableState,
   type DieValue,
   type LocalGameFinishSummary,
-  type QuintuploClaim,
 } from '@cdi/shared/games';
-import { HoldToReveal } from '../../components/HoldToReveal.js';
 import { DiceIcon, PauseIcon, PlayIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from '../local-games/DiceFace.js';
 import { useDiceRoll } from '../local-games/diceRoll.js';
@@ -239,12 +229,10 @@ function PenaltyPanel({ state, update }: PartProps) {
 function PlayerPicker({
   title,
   players,
-  selected,
   onPick,
 }: {
   title: string;
   players: readonly number[];
-  selected?: number | null;
   onPick: (player: number) => void;
 }) {
   const playerLabel = usePlayerLabel();
@@ -256,9 +244,8 @@ function PlayerPicker({
           <button
             key={player}
             type="button"
-            aria-pressed={selected === undefined ? undefined : selected === player}
             onClick={() => onPick(player)}
-            className={`${CHIP} ${selected === player ? CHIP_ON : CHIP_OFF}`}
+            className={`${CHIP} ${CHIP_OFF}`}
           >
             <span className="truncate">{playerLabel(player)}</span>
           </button>
@@ -268,114 +255,9 @@ function PlayerPicker({
   );
 }
 
-function AnnouncePanel({ state, update }: PartProps) {
-  const [rank, setRank] = useState<number | null>(null);
-  const [face, setFace] = useState<DieValue | null>(null);
-  const [target, setTarget] = useState<number | null>(null);
-  const floor = state.quintuplo.claim;
-  const combo = QUINTUPLO_COMBOS.find((entry) => entry.rank === rank);
-  const claim: QuintuploClaim | null = rank && face ? { rank, face } : null;
-  const others = state.scores.map((_, index) => index).filter((index) => index !== state.turn);
-  const picked = others.length === 1 ? (others[0] ?? null) : target;
-
-  return (
-    <div className={PANEL}>
-      <p className={PANEL_TITLE}>
-        {floor ? `Annonce au moins : ${formatQuintuploClaim(floor)}` : 'Que veux-tu annoncer ?'}
-      </p>
-      <div className="grid grid-cols-4 gap-1.5">
-        {QUINTUPLO_COMBOS.map((entry) => (
-          <button
-            key={entry.rank}
-            type="button"
-            aria-pressed={rank === entry.rank}
-            disabled={!entry.faces.some((value) => isClaimAtLeast({ rank: entry.rank, face: value }, floor))}
-            onClick={() => {
-              setRank(entry.rank);
-              setFace(null);
-            }}
-            className={`${CHIP} flex-col leading-tight ${rank === entry.rank ? CHIP_ON : CHIP_OFF}`}
-          >
-            <span>{entry.label}</span>
-            <span className="font-mono text-[12px] opacity-80">
-              {getQuintuploSips(state.difficulty, entry.rank)} g
-            </span>
-          </button>
-        ))}
-      </div>
-      {combo ? (
-        <>
-          <p className="text-[14px] font-semibold text-ink-muted">
-            {combo.rank === 6 ? 'Suite jusqu’à' : combo.rank === 3 ? 'La plus haute paire' : 'De'}
-          </p>
-          <div className="grid grid-cols-6 gap-1.5">
-            {combo.faces.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={face === value}
-                aria-label={`Annoncer ${value}`}
-                disabled={!isClaimAtLeast({ rank: combo.rank, face: value }, floor)}
-                onClick={() => setFace(value)}
-                className={`${CHIP} ${face === value ? CHIP_ON : CHIP_OFF}`}
-              >
-                {value}
-              </button>
-            ))}
-          </div>
-        </>
-      ) : null}
-      {others.length > 1 ? (
-        <PlayerPicker title="À qui ?" players={others} selected={target} onPick={setTarget} />
-      ) : null}
-      <button
-        type="button"
-        disabled={!claim || picked === null}
-        onClick={() => {
-          if (claim && picked !== null) update((prev) => announceQuintuplo(prev, claim, picked));
-        }}
-        className={PRIMARY_BTN}
-      >
-        Annoncer
-      </button>
-    </div>
-  );
-}
-
-function QuintuploTray({ state }: { state: DiceTableState }) {
-  const { step } = state.quintuplo;
-  if (step === 'reveal') {
-    return (
-      <>
-        <DiceRow values={state.dice} />
-        <p className="text-[15px] font-bold">
-          Sous le gobelet : {formatQuintuploClaim(readQuintuploHand(state.dice))}
-        </p>
-      </>
-    );
-  }
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-center gap-2.5">
-        {Array.from({ length: 5 }, (_, index) => (
-          <DiceFace key={index} value={1} hidden size={48} label={`Dé ${index + 1} caché`} />
-        ))}
-      </div>
-      <p className="text-[15px] font-semibold">
-        {step === 'roll' ? 'Secoue le gobelet, sans montrer les dés.' : 'Les dés restent sous le gobelet.'}
-      </p>
-    </>
-  );
-}
-
 function getTurnTitle(state: DiceTableState, label: (index: number) => string): string {
   if (state.slug === 'jeu-des-des') return 'Tout le monde lance';
   if (state.awaitingLastHand) return 'Dernier à lever la main';
-  const { step, target } = state.quintuplo;
-  if (state.slug === 'le-quintuplo' && step === 'announce') return `À ${label(state.turn)} d’annoncer`;
-  if (state.slug === 'le-quintuplo' && step === 'respond' && target !== null) {
-    return `À ${label(target)} de répondre`;
-  }
   return `À ${label(state.turn)} de lancer`;
 }
 
@@ -403,8 +285,7 @@ export function DiceTableView({
   const names = usePlayerNames();
   const playerLabel = usePlayerLabel();
   const isRolling = useDiceRoll(state.rollCount > 0 ? state.rollCount : null);
-  const { step, claim, target, pot } = state.quintuplo;
-  const guard = useTapGuard(state.rollCount + (step === 'respond' ? 0.5 : 0));
+  const guard = useTapGuard(state.rollCount);
 
   useEffect(() => {
     if (initialState !== undefined && state === initialState) return;
@@ -449,7 +330,6 @@ export function DiceTableView({
     );
   }
 
-  const isQuintuplo = slug === 'le-quintuplo';
   const canEdit = isDiceTableBetweenRounds(state);
   const hasScores = state.scores.some(
     (score) => score.drunk + score.given + score.shots + score.culSecs > 0,
@@ -471,9 +351,7 @@ export function DiceTableView({
       </p>
 
       <DiceTray rolling={isRolling} className={TRAY}>
-        {isQuintuplo ? (
-          <QuintuploTray state={state} />
-        ) : state.dice.length > 0 ? (
+        {state.dice.length > 0 ? (
           <DiceRow
             values={state.dice}
             {...(slug === 'jeu-des-des' ? { names: state.dice.map((_, i) => playerLabel(i)) } : {})}
@@ -498,55 +376,6 @@ export function DiceTableView({
       >
         {state.verdict ? personalizeMessage(state.verdict, names) : ''}
       </p>
-
-      {isQuintuplo && step === 'announce' ? (
-        <>
-          <HoldToReveal
-            hiddenLabel={`${playerLabel(state.turn)} seul : maintenir pour voir`}
-            revealedLabel="Relâche pour cacher"
-          >
-            {(revealed) =>
-              revealed ? (
-                <div className={TRAY}>
-                  <DiceRow values={state.dice} />
-                  <p className="text-[15px] font-bold">
-                    {formatQuintuploClaim(readQuintuploHand(state.dice))}
-                  </p>
-                </div>
-              ) : null
-            }
-          </HoldToReveal>
-          <AnnouncePanel key={state.rollCount} state={state} update={setState} />
-        </>
-      ) : null}
-
-      {isQuintuplo && step === 'respond' && claim && target !== null ? (
-        <div className={PANEL}>
-          <p className="text-center text-[15px] font-bold text-ink-light">
-            {playerLabel(state.turn)} annonce
-          </p>
-          <p className="text-center font-display text-[20px] font-black text-primary-amber">
-            {formatQuintuploClaim(claim)}
-          </p>
-          <p className="text-center text-[14px] font-semibold text-ink-muted">
-            En jeu : {pot} gorgée{pot > 1 ? 's' : ''}
-          </p>
-          <button
-            type="button"
-            onClick={() => guard(() => setState((prev) => callQuintuploLiar(prev)))}
-            className={PRIMARY_BTN}
-          >
-            Menteur !
-          </button>
-          <button
-            type="button"
-            onClick={() => guard(() => setState((prev) => acceptQuintuplo(prev)))}
-            className={SECONDARY_BTN}
-          >
-            Je le crois, je relance
-          </button>
-        </div>
-      ) : null}
 
       {state.awaitingLastHand ? (
         <div data-roll-result className={PANEL}>

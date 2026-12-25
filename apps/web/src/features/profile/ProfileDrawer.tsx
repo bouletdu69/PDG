@@ -24,7 +24,14 @@ import { FeedbackBoxView } from '../feedback/FeedbackBoxView.js';
 import { AvatarArtwork } from './AvatarArtwork.js';
 import { LegalPrivacyView } from './LegalPrivacyView.js';
 
-const GAME_NAME_BY_SLUG = new Map(CATALOG_GAMES.map((game) => [game.slug, game.name]));
+const GAME_NAME_BY_SLUG = new Map([
+  // Jeux retirés du catalogue, encore présents dans l'historique des joueurs.
+  ['le-quintuplo', 'Le quintuplo'],
+  ['chifoudoigt-v2', 'Chifoudoigt v2'],
+  ['dutch', 'Dutch'],
+  ['plus-ou-moins-version-des', 'Plus ou moins version dés'],
+  ...CATALOG_GAMES.map((game) => [game.slug, game.name] as const),
+]);
 
 function formatSessionDate(isoDate: string): string {
   const parsed = new Date(isoDate);

@@ -12,7 +12,6 @@ import {
   drawToPile,
   evaluate421,
   evaluateJeuDuDe,
-  evaluateQuintuplo,
   evaluateSimultaneousDice,
   flipBoardSlot,
   getRemainingRankCounts,
@@ -58,7 +57,7 @@ describe('tabletop registry & catalog alignment', () => {
       .map((game) => game.slug)
       .sort();
 
-    expect(TABLETOP_GAME_SLUGS).toHaveLength(15);
+    expect(TABLETOP_GAME_SLUGS).toHaveLength(14);
     expect([...TABLETOP_GAME_SLUGS].sort()).toEqual(expected);
     expect(isTabletopGameSlug('le-podeck')).toBe(false);
 
@@ -76,24 +75,13 @@ describe('tabletop registry & catalog alignment', () => {
   });
 
   it('returns the right French CTA label by material kind', () => {
-    expect(getTabletopCtaLabel('le-quintuplo')).toBe('Jouer avec les dés');
     expect(getTabletopCtaLabel('421')).toBe('Jouer avec les dés');
     expect(getTabletopCtaLabel('la-fleure')).toBe('Jouer avec les cartes');
   });
 });
 
 describe('tabletop dice engine & evaluators', () => {
-  it('evaluates Quintuplo, 421, Simultaneous and Jeu du dé accurately', () => {
-    expect(evaluateQuintuplo([6, 6, 6, 6, 6], 'souka').label).toBe('Quinte de 6');
-    expect(evaluateQuintuplo([6, 6, 6, 6, 6], 'india').sipsLabel).toBe('20 gorgées');
-    expect(evaluateQuintuplo([4, 4, 4, 4, 2], 'souka').label).toBe('Carré de 4');
-    expect(evaluateQuintuplo([2, 3, 4, 5, 6], 'india').label).toBe('Suite (2–6)');
-    expect(evaluateQuintuplo([5, 5, 5, 2, 2], 'nico').label).toBe('Full (5 par 2)');
-    expect(evaluateQuintuplo([3, 3, 3, 1, 4], 'souka').label).toBe('Brelan de 3');
-    expect(evaluateQuintuplo([6, 6, 2, 2, 1], 'souka').label).toBe('2 paires (6 et 2)');
-    expect(evaluateQuintuplo([4, 4, 1, 2, 3], 'souka').label).toBe('Paire de 4');
-    expect(evaluateQuintuplo([1, 2, 4, 5, 6], 'souka').label).toBe('Dé haut : 6');
-
+  it('evaluates 421, Simultaneous and Jeu du dé accurately', () => {
     expect(evaluate421([1, 4, 2], 'souka')).toMatchObject({ label: '421 !', sipsLabel: '7 gorgées' });
     expect(evaluate421([2, 4, 1], 'india').sipsLabel).toBe('Cul sec !');
     expect(evaluate421([5, 5, 5], 'souka').label).toBe('Brelan de 5');

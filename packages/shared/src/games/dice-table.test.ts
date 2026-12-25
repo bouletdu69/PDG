@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  acceptQuintuplo,
-  announceQuintuplo,
-  callQuintuploLiar,
   createDiceTableState,
   DICE_TIER_MS,
   get421Strength,
   isDiceTableBetweenRounds,
   pickLastHand,
-  readQuintuploHand,
   rollDiceTable,
   setDiceTableDifficulty,
   setDiceTablePlayerCount,
@@ -156,44 +152,16 @@ describe('Jeu du dé arbitré', () => {
   });
 });
 
-describe('Quintuplo arbitré', () => {
-  const rolled = (level: 'souka' | 'nico', ...values: number[]) =>
-    rollDiceTable(createDiceTableState('le-quintuplo', level, 3), dice(...values));
-
-  it('reads the face that breaks ties', () => {
-    expect(readQuintuploHand([5, 5, 2, 2, 6])).toEqual({ rank: 3, face: 5 });
-    expect(readQuintuploHand([2, 2, 2, 6, 6])).toEqual({ rank: 5, face: 2 });
-    expect(readQuintuploHand([1, 2, 3, 4, 5])).toEqual({ rank: 6, face: 5 });
-    expect(readQuintuploHand([3, 3, 1, 5, 6])).toEqual({ rank: 2, face: 3 });
-  });
-
-  it('punishes the liar, or the player who doubted a true claim', () => {
-    const state = rolled('souka', 4, 4, 1, 2, 6);
-    const truth = callQuintuploLiar(announceQuintuplo(state, { rank: 2, face: 4 }, 2));
-    expect(truth.verdict).toBe('C’était vrai : Joueur 3 boit 2 gorgées !');
-    const lie = callQuintuploLiar(announceQuintuplo(state, { rank: 2, face: 5 }, 2));
-    expect(lie.verdict).toBe('Menteur démasqué : Joueur 1 boit 2 gorgées !');
-    expect(lie.turn).toBe(0);
-  });
-
-  it('refuses lower claims after a raise, and stacks the pot in nico', () => {
-    let state = announceQuintuplo(rolled('nico', 4, 4, 1, 2, 6), { rank: 2, face: 4 }, 1);
-    state = rollDiceTable(acceptQuintuplo(state), dice(6, 6, 1, 2, 3));
-    expect(state.turn).toBe(1);
-    expect(announceQuintuplo(state, { rank: 2, face: 3 }, 0)).toBe(state);
-    expect(announceQuintuplo(state, { rank: 2, face: 6 }, 1)).toBe(state);
-    state = callQuintuploLiar(announceQuintuplo(state, { rank: 4, face: 6 }, 0));
-    expect(state.scores[1]?.drunk).toBe(2 + 6);
-  });
-
+describe('421 : nombre de joueurs', () => {
   it('locks the level and the players during a round, and keeps scores between rounds', () => {
-    const state = rolled('souka', 4, 4, 1, 2, 6);
+    const state = throwAll(createDiceTableState('421', 'souka', 2), [4, 2, 1]);
     expect(setDiceTableDifficulty(state, 'nico')).toBe(state);
     expect(setDiceTablePlayerCount(state, 5)).toBe(state);
-    const over = callQuintuploLiar(announceQuintuplo(state, { rank: 8, face: 6 }, 2));
+    const over = throwAll(state, [6, 6, 3]);
     const bigger = setDiceTablePlayerCount(over, 5);
     expect(bigger.scores).toHaveLength(5);
-    expect(bigger.scores[0]?.drunk).toBe(10);
+    expect(bigger.scores.slice(0, 2)).toEqual(over.scores);
+    expect(over.scores.some((score) => score.drunk > 0)).toBe(true);
   });
 
   it('forgets the last throws when the number of players changes', () => {
