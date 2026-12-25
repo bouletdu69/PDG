@@ -11,7 +11,7 @@ import {
   pickLastHand,
   resetDiceTimer,
   rollDiceTable,
-  setDiceTableBaseSips,
+  JEU_DU_DE_SIPS,
   setDiceTableDifficulty,
   setDiceTablePlayerCount,
   toggleDiceTimer,
@@ -160,7 +160,7 @@ function PenaltyPanel({ state, update }: PartProps) {
   }, [isRunning]);
 
   const now = Math.max(nowMs, state.startedAtMs ?? 0);
-  const sips = getJeuDuDeSips(state, state.baseSips, now);
+  const sips = getJeuDuDeSips(state, JEU_DU_DE_SIPS, now);
   const timerMs = getDiceTimerMs(state, now);
   const act = (change: (prev: DiceTableState, at: number) => DiceTableState) => {
     const at = Date.now();
@@ -169,25 +169,9 @@ function PenaltyPanel({ state, update }: PartProps) {
   };
   return (
     <div className={PANEL}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-display text-[14px] font-extrabold text-ink-light">
-          Pénalité : {sips} gorgées
-        </span>
-        <div role="group" aria-label="Gorgées de départ" className="flex gap-1.5">
-          {([2, 3] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={state.baseSips === value}
-              aria-label={`${value} gorgées de départ`}
-              onClick={() => update((prev) => setDiceTableBaseSips(prev, value))}
-              className={`${CHIP} min-w-[48px] ${state.baseSips === value ? CHIP_ON : CHIP_OFF}`}
-            >
-              {value}
-            </button>
-          ))}
-        </div>
-      </div>
+      <span className="font-display text-[14px] font-extrabold text-ink-light">
+        Pénalité : {sips} gorgées
+      </span>
       {hasTimer ? (
         <>
           <div className="flex items-baseline justify-between gap-2">
@@ -294,10 +278,7 @@ export function DiceTableView({
   }, [slug, state, initialState]);
 
   const restart = () => {
-    setState({
-      ...createDiceTableState(slug, state.difficulty, state.scores.length),
-      baseSips: state.baseSips,
-    });
+    setState(createDiceTableState(slug, state.difficulty, state.scores.length));
     onRestart?.();
   };
 

@@ -152,7 +152,6 @@ export function isValidDiceTableState(
   if (!isPlayer(value.turn) || !isCount(value.rollCount)) return false;
   if (!Array.isArray(dice) || !dice.every(isValidDieValue)) return false;
   if (value.verdict !== null && typeof value.verdict !== 'string') return false;
-  if (value.baseSips !== 2 && value.baseSips !== 3) return false;
   if (value.startedAtMs !== null && !isCount(value.startedAtMs)) return false;
   if (value.elapsedMs !== undefined && !isCount(value.elapsedMs)) return false;
   if (typeof value.awaitingLastHand !== 'boolean') return false;

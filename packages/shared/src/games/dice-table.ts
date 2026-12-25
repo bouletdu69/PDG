@@ -52,8 +52,6 @@ export interface DiceTableState {
   /** 421 : lancers de la manche ou du duel qui vient de se terminer. */
   readonly lastThrows?: readonly DiceThrow[];
   readonly losses: readonly number[];
-  /** Jeu du dé : gorgées de base, choisies par la table. */
-  readonly baseSips: 2 | 3;
   /** Jeu du dé : heure du dernier départ du chrono, `null` à l'arrêt ou en pause. */
   readonly startedAtMs: number | null;
   /** Jeu du dé : temps déjà écoulé avant ce départ. */
@@ -92,7 +90,6 @@ export function createDiceTableState(
     verdict: null,
     round421: createRound421(players),
     losses: players.map(() => 0),
-    baseSips: 2,
     startedAtMs: null,
     elapsedMs: 0,
     awaitingLastHand: false,
@@ -351,13 +348,12 @@ export function getDiceTier(state: DiceTableState, nowMs: number): number {
   return Math.floor(getDiceTimerMs(state, nowMs) / DICE_TIER_MS);
 }
 
+/** Gorgées de départ du Jeu du dé (le 4 en distribue 5). */
+export const JEU_DU_DE_SIPS = 2;
+
 export function getJeuDuDeSips(state: DiceTableState, base: number, nowMs: number): number {
   const tier = getDiceTier(state, nowMs);
   return state.difficulty === 'nico' ? base * 2 ** tier : base + tier;
-}
-
-export function setDiceTableBaseSips(state: DiceTableState, baseSips: 2 | 3): DiceTableState {
-  return { ...state, baseSips };
 }
 
 function rollSingle(state: DiceTableState, rng: Rng, nowMs: number): DiceTableState {
@@ -365,7 +361,7 @@ function rollSingle(state: DiceTableState, rng: Rng, nowMs: number): DiceTableSt
   const value = rollDie(rng);
   const count = state.scores.length;
   const player = state.turn;
-  const sips = getJeuDuDeSips(state, state.baseSips, nowMs);
+  const sips = getJeuDuDeSips(state, JEU_DU_DE_SIPS, nowMs);
   // Les noms suivent le sens des aiguilles d'une montre : le suivant est à gauche.
   const left = (player + 1) % count;
   const right = (player - 1 + count) % count;
@@ -420,7 +416,7 @@ export function pickLastHand(
   nowMs: number = Date.now(),
 ): DiceTableState {
   if (!state.awaitingLastHand || !state.scores[player]) return state;
-  const sips = getJeuDuDeSips(state, state.baseSips, nowMs);
+  const sips = getJeuDuDeSips(state, JEU_DU_DE_SIPS, nowMs);
   return {
     ...state,
     awaitingLastHand: false,

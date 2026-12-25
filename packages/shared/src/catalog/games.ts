@@ -919,18 +919,18 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
     variants: [
       {
         level: 'souka',
-        summary: '2 ou 3 gorgées fixes selon l’accord de la table.',
+        summary: '2 gorgées fixes à chaque pénalité.',
         rules: [
           'Chacun son tour lance 1 dé :',
           '1 = voisin de droite boit · 2 = voisin de gauche boit · 3 = tu bois · 4 = tu distribues 5 gorgées · 5 = dernier à lever la main boit · 6 = tout le monde boit.',
-          'En Souka, les pénalités valent 2 ou 3 gorgées (au choix de la table).',
+          'En Souka, les pénalités valent toujours 2 gorgées.',
         ],
       },
       {
         level: 'india',
         summary: '+1 gorgée toutes les 5 minutes.',
         rules: [
-          'Mêmes 6 faces de dé que Souka.',
+          'Mêmes 6 faces de dé que Souka, 2 gorgées au départ.',
           'Démarrez le chrono : toutes les 5 minutes, on ajoute +1 gorgée à chaque pénalité. Il se met en pause et se remet à zéro quand vous voulez.',
         ],
       },
@@ -938,7 +938,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         level: 'nico',
         summary: 'Les gorgées doublent toutes les 5 minutes.',
         rules: [
-          'Mêmes 6 faces de dé que Souka.',
+          'Mêmes 6 faces de dé que Souka, 2 gorgées au départ.',
           'Démarrez le chrono : toutes les 5 minutes, le nombre de gorgées double. Il se met en pause et se remet à zéro quand vous voulez.',
         ],
       },
