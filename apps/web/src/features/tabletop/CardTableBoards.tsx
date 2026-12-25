@@ -1,11 +1,14 @@
 import {
+  HORSE_BACK_SIPS,
   HORSE_MAX_BET,
   HORSE_MAX_PLAYERS,
   HORSE_MIN_PLAYERS,
-  HORSE_TRACK_LENGTH,
+  HORSE_FINISH_STEP,
   STANDARD_SUITS,
   STANDARD_SUIT_LABELS,
+  answerHorseBack,
   climbDesert,
+  dealNewHorseCards,
   drawHorseCard,
   formatTabletopCardLabel,
   getDesertChoices,
@@ -13,6 +16,7 @@ import {
   getHorseResults,
   getPileEnds,
   getPileStreakGoal,
+  needsNewHorseCards,
   passPileTurn,
   playDoubleFace,
   playThreePilesCall,
@@ -21,7 +25,6 @@ import {
   setHorseBet,
   setHorsePlayerCount,
   startHorseRace,
-  stepBackHorse,
   type StandardSuit,
   type TabletopCard,
 } from '@cdi/shared/games';
@@ -298,25 +301,44 @@ function HorseBetsPanel({ state, update }: BoardProps) {
 
 export function HorsesBoard({ state, update }: BoardProps) {
   const names = usePlayerNames();
+  const guard = useTapGuard(state.actionCount);
   const horses = state.horses;
   if (!horses) return null;
   const { bets, locked } = getHorseBets(state);
   if (!locked) return <HorseBetsPanel state={state} update={update} />;
 
   const results = getHorseResults(state);
-  const canStepBack = state.difficulty === 'nico' && !horses.winnerSuit;
+  const adjacent = horses.adjacent ?? [];
+  const hasAdjacent = adjacent.length > 0;
+  const backChoice = horses.pendingBacks?.[0];
+  const needsCards = needsNewHorseCards(state);
+  const labelSpan = hasAdjacent ? 'col-span-2' : '';
   const backers = (suit: StandardSuit) =>
     bets.flatMap((bet, index) => (bet.suit === suit ? [`${names[index] ?? `J${index + 1}`}:${bet.sips}`] : []));
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-5 gap-1.5">
-        {Array.from({ length: HORSE_TRACK_LENGTH + 1 }, (_, i) => HORSE_TRACK_LENGTH - i).map(
+      <div className={`grid gap-1.5 ${hasAdjacent ? 'grid-cols-6' : 'grid-cols-5'}`}>
+        {Array.from({ length: HORSE_FINISH_STEP + 1 }, (_, i) => HORSE_FINISH_STEP - i).map(
           (step) => {
             const milestone = horses.milestones.find((entry) => entry.step === step);
+            const between = adjacent.find((entry) => entry.step === step - 1);
             return (
               <div key={step} className="contents">
-                <div className="flex items-center justify-center">
+                {hasAdjacent && milestone ? (
+                  // Entre deux paliers : décalée d'une demi-ligne vers le bas.
+                  <div className="flex translate-y-[25px] items-center justify-center">
+                    {between ? (
+                      <MiniCard
+                        card={between.revealed ? between.card : null}
+                        label={`Carte adjacente ${between.step} : ${
+                          between.revealed ? formatTabletopCardLabel(between.card) : 'cachée'
+                        }`}
+                      />
+                    ) : null}
+                  </div>
+                ) : null}
+                <div className={`flex items-center justify-center ${milestone ? '' : labelSpan}`}>
                   {milestone ? (
                     <MiniCard
                       card={milestone.revealed ? milestone.card : null}
@@ -327,18 +349,28 @@ export function HorsesBoard({ state, update }: BoardProps) {
                       }
                     />
                   ) : (
-                    <span className="font-mono text-[12px] font-bold text-ink-light">Départ</span>
+                    <span
+                      className={`font-mono text-[12px] font-bold ${
+                        step === 0 ? 'text-ink-light' : 'text-primary-amber'
+                      }`}
+                    >
+                      {step === 0 ? 'Départ' : 'Arrivée'}
+                    </span>
                   )}
                 </div>
                 {STANDARD_SUITS.map((suit) => (
                   <div
                     key={suit}
-                    className="flex h-11 items-center justify-center rounded-[8px] bg-surface-night/45"
+                    className={`flex h-11 items-center justify-center rounded-[8px] ${
+                      step === HORSE_FINISH_STEP
+                        ? 'border-2 border-dashed border-primary-amber bg-surface-night/70'
+                        : 'bg-surface-night/45'
+                    }`}
                   >
                     {horses.positions[suit] === step ? (
                       <span
                         role="img"
-                        aria-label={`Valet de ${STANDARD_SUIT_LABELS[suit]}, palier ${step}`}
+                        aria-label={`Valet de ${STANDARD_SUIT_LABELS[suit]}, ${step === 0 ? 'départ' : step === HORSE_FINISH_STEP ? 'arrivée' : `palier ${step}`}`}
                         className={`flex h-10 w-11 items-center justify-center gap-0.5 rounded-[8px] border-[3px] bg-surface-paper font-display text-[16px] font-black ${suitInk(suit)} ${
                           horses.winnerSuit === suit ? 'border-primary-amber' : 'border-ink-outline'
                         }`}
@@ -353,7 +385,9 @@ export function HorsesBoard({ state, update }: BoardProps) {
             );
           },
         )}
-        <span className="self-center text-center font-mono text-[12px] font-bold text-ink-light">
+        <span
+          className={`self-center text-center font-mono text-[12px] font-bold text-ink-light ${labelSpan}`}
+        >
           Mises
         </span>
         {STANDARD_SUITS.map((suit) => (
@@ -368,25 +402,6 @@ export function HorsesBoard({ state, update }: BoardProps) {
             ))}
           </span>
         ))}
-        {canStepBack ? (
-          <>
-            <span className="self-center text-center font-mono text-[12px] font-bold text-ink-light">
-              Reculer
-            </span>
-            {STANDARD_SUITS.map((suit) => (
-              <button
-                key={suit}
-                type="button"
-                aria-label={`Reculer Valet de ${STANDARD_SUIT_LABELS[suit]}`}
-                disabled={horses.positions[suit] <= 0}
-                onClick={() => update((prev) => stepBackHorse(prev, suit))}
-                className={`${STEP_BTN} justify-self-center`}
-              >
-                <MinusIcon size={16} />
-              </button>
-            ))}
-          </>
-        ) : null}
       </div>
 
       {results.length > 0 ? (
@@ -403,16 +418,65 @@ export function HorsesBoard({ state, update }: BoardProps) {
         </ul>
       ) : null}
 
-      <button
-        type="button"
-        onClick={() =>
-          update((prev) => (prev.horses?.winnerSuit ? resetHorsesRace(prev) : drawHorseCard(prev)))
-        }
-        className={PRIMARY_BTN}
-      >
-        {horses.winnerSuit ? <RefreshIcon size={18} /> : <CardsIcon size={18} />}
-        <span>{horses.winnerSuit ? 'Nouvelle course' : 'Tirer une carte'}</span>
-      </button>
+      {backChoice ? (
+        <div
+          role="group"
+          aria-label="Faire reculer un valet"
+          className="flex flex-col gap-2 rounded-[12px] bg-surface-night/60 p-3"
+        >
+          <p className="text-center text-[15px] font-bold text-ink-light">
+            {getPlayerLabel(names, backChoice.player)}, bois {HORSE_BACK_SIPS} gorgées pour faire
+            reculer un valet ?
+          </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {STANDARD_SUITS.filter((suit) => suit !== backChoice.suit).map((suit) => (
+              <button
+                key={suit}
+                type="button"
+                aria-label={`Reculer Valet de ${STANDARD_SUIT_LABELS[suit]}`}
+                disabled={horses.positions[suit] <= 0}
+                onClick={() => guard(() => update((prev) => answerHorseBack(prev, suit)))}
+                className={`cel-press flex min-h-[48px] cursor-pointer items-center justify-center gap-1 rounded-[10px] border-[3px] border-ink-outline bg-surface-paper font-display text-[16px] font-black disabled:cursor-not-allowed disabled:opacity-40 ${suitInk(suit)}`}
+              >
+                V
+                <TabletopSuitGlyph suit={suit} size={18} />
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => guard(() => update((prev) => answerHorseBack(prev, null)))}
+            className={SECONDARY_BTN}
+          >
+            Non, personne
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() =>
+            guard(() =>
+              update((prev) =>
+                prev.horses?.winnerSuit
+                  ? resetHorsesRace(prev)
+                  : needsNewHorseCards(prev)
+                    ? dealNewHorseCards(prev)
+                    : drawHorseCard(prev),
+              ),
+            )
+          }
+          className={PRIMARY_BTN}
+        >
+          {horses.winnerSuit ? <RefreshIcon size={18} /> : <CardsIcon size={18} />}
+          <span>
+            {horses.winnerSuit
+              ? 'Nouvelle course'
+              : needsCards
+                ? 'Nouveau tirage'
+                : 'Tirer une carte'}
+          </span>
+        </button>
+      )}
     </div>
   );
 }

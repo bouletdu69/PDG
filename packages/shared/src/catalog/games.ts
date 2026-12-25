@@ -506,7 +506,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
     zone: 'table_de_jeu',
     mode: 'jouable_local',
     playable: true,
-    shortDescription: 'Course de 4 valets sur 5 paliers : parie tes gorgées sur la bonne couleur.',
+    shortDescription: 'Course de 4 valets, 5 paliers puis l’arrivée : parie tes gorgées sur la bonne couleur.',
     material: 'Jeu de 52 cartes (4 valets + pioche)',
     minPlayers: 2,
     maxPlayers: 12,
@@ -516,11 +516,12 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
         level: 'souka',
         summary: 'Les perdants boivent leurs gorgées pariées, le gagnant distribue.',
         rules: [
-          'Aligne les 4 valets au départ et place 5 cartes cachées sur le côté pour marquer les paliers.',
+          'Aligne les 4 valets au départ et place 5 cartes cachées sur le côté pour marquer les paliers. L’arrivée est une case de plus, après le dernier palier.',
           'Chaque joueur parie un nombre de gorgées sur le valet de son choix.',
           'Retourne la pioche carte par carte : le valet de la même couleur avance d’un palier.',
           'Dès qu’un valet atteint une carte palier cachée, retourne-la : son signe fait avancer d’une case le valet correspondant.',
-          'À l’arrivée, les perdants boivent leurs gorgées pariées et le gagnant distribue les siennes.',
+          'Quand les 5 cartes sont retournées, on en pose 5 nouvelles : à chaque tour, on tire une carte de la pioche puis on retourne la suivante, du palier 1 au 5.',
+          'Le premier valet sur la case d’arrivée gagne : les perdants boivent leurs gorgées pariées et le gagnant distribue les siennes.',
         ],
       },
       {
@@ -533,10 +534,12 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
       },
       {
         level: 'nico',
-        summary: 'Comme India + les cartes paliers font reculer un valet au choix.',
+        summary: 'Comme India + 4 cartes adjacentes pour faire reculer un valet au choix.',
         rules: [
           'Mêmes règles que India.',
-          'Lorsque la carte intermédiaire cachée est retournée, son signe permet de faire reculer n’importe quel valet contre 2 gorgées (au choix).',
+          '4 cartes adjacentes cachées sont placées à gauche des cartes paliers, chacune entre deux paliers.',
+          'Une carte adjacente se retourne dès que ses 2 cartes paliers de droite sont retournées.',
+          'Ceux qui ont parié sur son signe peuvent chacun boire 2 gorgées pour faire reculer d’un palier n’importe quel valet, sauf le leur.',
         ],
       },
     ],

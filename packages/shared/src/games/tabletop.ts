@@ -455,6 +455,19 @@ export interface HorsesRaceState {
   readonly milestones: readonly HorsesMilestone[];
   readonly lastDrawnCard: TabletopCard | null;
   readonly winnerSuit: StandardSuit | null;
+  /** 1 pour les cartes du départ, puis +1 à chaque nouvelle série de 5 cartes. */
+  readonly lot?: number;
+  /** Nico : 4 cartes entre deux paliers (`step` et `step + 1`), à gauche des cartes paliers. */
+  readonly adjacent?: readonly HorsesMilestone[];
+  /** Nico : parieurs qui doivent dire s'ils font reculer un valet, dans l'ordre. */
+  readonly pendingBacks?: readonly HorseBackChoice[];
+}
+
+export interface HorseBackChoice {
+  /** Indice du joueur dans les mises. */
+  readonly player: number;
+  /** Signe de la carte retournée, donc du valet de ce joueur : il ne peut pas le reculer. */
+  readonly suit: StandardSuit;
 }
 
 export interface CardDuelState {
@@ -667,7 +680,7 @@ function buildInitialLayout(
       const nonJacks = fullDeck.filter((card) => card.rank !== 'V');
       drawPile = shuffleTabletopCards(nonJacks, rng);
       const milestones: HorsesMilestone[] = [];
-      for (let step = 1; step <= 5; step += 1) {
+      for (let step = 1; step <= HORSE_TRACK_LENGTH; step += 1) {
         milestones.push({
           step,
           card: drawPile.shift()!,
@@ -1104,60 +1117,79 @@ export function getRemainingRankCounts(
   return counts;
 }
 
+function isStandardSuit(suit: TabletopCard['suit']): suit is StandardSuit {
+  return suit !== 'trump' && suit !== 'excuse';
+}
+
+/** Toutes les cartes du côté sont retournées : il faut en poser 5 nouvelles pour continuer. */
+export function needsNewHorseCards(state: CardTabletopState): boolean {
+  const horses = state.horses;
+  return Boolean(horses && !horses.winnerSuit && horses.milestones.every((entry) => entry.revealed));
+}
+
 export function drawHorseCard(
   state: CardTabletopState,
   rng: Rng = createDefaultRng(),
 ): CardTabletopState {
-  if (state.phase === 'finished' || !state.horses || state.horses.winnerSuit) {
-    return state;
-  }
+  const horses = state.horses;
+  if (state.phase === 'finished' || !horses || horses.winnerSuit) return state;
+  if (needsNewHorseCards(state) || (horses.pendingBacks ?? []).length > 0) return state;
   const res = drawWithReshuffle(state.drawPile, state.discardPile, 1, rng);
   const card = res.drawn[0];
-  if (!card || card.suit === 'trump' || card.suit === 'excuse') {
+  if (!card || !isStandardSuit(card.suit)) {
     return { ...state, lastMessage: 'Plus aucune carte à tirer.' };
   }
-  const positions: Record<StandardSuit, number> = { ...state.horses.positions };
-  let milestones = state.horses.milestones;
+  const isFirstLot = (horses.lot ?? 1) === 1;
+  const positions: Record<StandardSuit, number> = { ...horses.positions };
+  let milestones = horses.milestones;
+  let adjacent = horses.adjacent ?? [];
   let winnerSuit: StandardSuit | null = null;
   const bets = state.horseBets?.locked ? state.horseBets.bets : [];
   const drinks = bets.map(() => 0);
+  const opened: StandardSuit[] = [];
   const parts: string[] = [];
 
-  // Un valet qui atteint un palier caché le retourne, ce qui peut en faire avancer un autre.
   let mover: StandardSuit | null = card.suit;
+  let hasTurnedNext = false;
   while (mover) {
     const suit: StandardSuit = mover;
     const step: number = positions[suit] + 1;
     positions[suit] = step;
     mover = null;
+    if (step >= HORSE_FINISH_STEP) {
+      parts.push(`Valet de ${STANDARD_SUIT_LABELS[suit]} à l’arrivée`);
+      winnerSuit = suit;
+      break;
+    }
     parts.push(`Valet de ${STANDARD_SUIT_LABELS[suit]} au palier ${step}`);
     if (state.difficulty !== 'souka') {
       bets.forEach((bet, index) => {
         if (bet.suit && bet.suit !== suit) drinks[index] = (drinks[index] ?? 0) + step;
       });
     }
-    if (step >= HORSE_TRACK_LENGTH) {
-      winnerSuit = suit;
-      // La carte de l'arrivée se dévoile, sans effet sur la course.
-      milestones = milestones.map((entry) =>
-        entry.step === step ? { ...entry, revealed: true } : entry,
-      );
-      break;
-    }
-    const milestone: HorsesMilestone | undefined = milestones.find(
-      (entry) => !entry.revealed && entry.step === step,
-    );
+    // Premières cartes : un valet retourne celle qu'il atteint, ce qui peut en faire avancer un autre.
+    // Séries suivantes : une carte par tour, du palier 1 au 5.
+    const milestone: HorsesMilestone | undefined = isFirstLot
+      ? milestones.find((entry) => !entry.revealed && entry.step === step)
+      : hasTurnedNext
+        ? undefined
+        : milestones.find((entry) => !entry.revealed);
     if (!milestone) break;
+    hasTurnedNext = true;
     milestones = milestones.map((entry) =>
-      entry.step === step ? { ...entry, revealed: true } : entry,
+      entry.step === milestone.step ? { ...entry, revealed: true } : entry,
     );
-    const label = formatTabletopCardLabel(milestone.card);
+    parts.push(`Carte palier ${milestone.step} : ${formatTabletopCardLabel(milestone.card)}`);
     if (state.difficulty === 'nico') {
-      parts.push(`Carte palier ${label} : 2 gorgées pour reculer un valet`);
-    } else if (milestone.card.suit !== 'trump' && milestone.card.suit !== 'excuse') {
-      parts.push(`Carte palier ${label}`);
-      mover = milestone.card.suit;
+      const isOpen = (at: number) => milestones.some((entry) => entry.step === at && entry.revealed);
+      adjacent = adjacent.map((entry) => {
+        if (entry.revealed || !isOpen(entry.step) || !isOpen(entry.step + 1)) return entry;
+        parts.push(`Carte adjacente : ${formatTabletopCardLabel(entry.card)}`);
+        if (isStandardSuit(entry.card.suit)) opened.push(entry.card.suit);
+        return { ...entry, revealed: true };
+      });
     }
+    if (isStandardSuit(milestone.card.suit)) mover = milestone.card.suit;
   }
 
   const drinkers = drinks.flatMap((sips, index) =>
@@ -1165,18 +1197,116 @@ export function drawHorseCard(
   );
   if (drinkers.length > 0) parts.push(drinkers.join(', '));
   if (winnerSuit) parts.push('Victoire !');
+  const pendingBacks = winnerSuit
+    ? []
+    : opened.flatMap((suit) =>
+        STANDARD_SUITS.some((other) => other !== suit && positions[other] > 0)
+          ? bets.flatMap((bet, player) => (bet.suit === suit ? [{ player, suit }] : []))
+          : [],
+      );
 
   return {
     ...state,
     drawPile: res.drawPile,
     discardPile: [card, ...res.discardPile],
-    horses: { positions, milestones, lastDrawnCard: card, winnerSuit },
+    horses: {
+      ...horses,
+      positions,
+      milestones,
+      lastDrawnCard: card,
+      winnerSuit,
+      adjacent,
+      pendingBacks,
+    },
     actionCount: state.actionCount + 1,
     lastMessage: parts.join(' · '),
   };
 }
 
+/** Nico : pose les 4 cartes adjacentes. Celles entre deux paliers déjà retournés ne servent plus. */
+function withAdjacentHorseCards(state: CardTabletopState, rng: Rng): CardTabletopState {
+  const horses = state.horses;
+  if (!horses || state.difficulty !== 'nico' || (horses.adjacent ?? []).length > 0) return state;
+  const res = drawWithReshuffle(state.drawPile, state.discardPile, HORSE_TRACK_LENGTH - 1, rng);
+  const isOpen = (at: number) => horses.milestones.some((entry) => entry.step === at && entry.revealed);
+  return {
+    ...state,
+    drawPile: res.drawPile,
+    discardPile: res.discardPile,
+    horses: {
+      ...horses,
+      adjacent: res.drawn.map((card, index) => ({
+        step: index + 1,
+        card,
+        revealed: isOpen(index + 1) && isOpen(index + 2),
+      })),
+    },
+  };
+}
+
+/** Remplace les 5 cartes retournées (et les 4 adjacentes en Nico) par des nouvelles, cachées. */
+export function dealNewHorseCards(
+  state: CardTabletopState,
+  rng: Rng = createDefaultRng(),
+): CardTabletopState {
+  const horses = state.horses;
+  if (state.phase === 'finished' || !horses || !needsNewHorseCards(state)) return state;
+  if ((horses.pendingBacks ?? []).length > 0) return state;
+  const used = [...horses.milestones, ...(horses.adjacent ?? [])].map((entry) => entry.card);
+  const res = drawWithReshuffle(
+    state.drawPile,
+    [...state.discardPile, ...used],
+    HORSE_TRACK_LENGTH,
+    rng,
+  );
+  return withAdjacentHorseCards(
+    {
+      ...state,
+      drawPile: res.drawPile,
+      discardPile: res.discardPile,
+      horses: {
+        ...horses,
+        milestones: res.drawn.map((card, index) => ({ step: index + 1, card, revealed: false })),
+        adjacent: [],
+        lot: (horses.lot ?? 1) + 1,
+      },
+      actionCount: state.actionCount + 1,
+      lastMessage: '5 nouvelles cartes : une se retourne à chaque tour, du palier 1 au 5.',
+    },
+    rng,
+  );
+}
+
+export const HORSE_BACK_SIPS = 2;
+
+/** Nico : le parieur boit 2 gorgées pour reculer un autre valet que le sien, ou refuse (`null`). */
+export function answerHorseBack(
+  state: CardTabletopState,
+  target: StandardSuit | null,
+): CardTabletopState {
+  const horses = state.horses;
+  const [choice, ...pendingBacks] = horses?.pendingBacks ?? [];
+  if (state.phase === 'finished' || !horses || !choice) return state;
+  if (target && (target === choice.suit || horses.positions[target] <= 0)) return state;
+  return {
+    ...state,
+    horses: {
+      ...horses,
+      pendingBacks,
+      positions: target
+        ? { ...horses.positions, [target]: horses.positions[target] - 1 }
+        : horses.positions,
+    },
+    actionCount: state.actionCount + 1,
+    lastMessage: target
+      ? `J${choice.player + 1} boit ${HORSE_BACK_SIPS} · Valet de ${STANDARD_SUIT_LABELS[target]} recule d’un palier.`
+      : `J${choice.player + 1} ne fait reculer personne.`,
+  };
+}
+
 export const HORSE_TRACK_LENGTH = 5;
+/** Case d'arrivée, après le dernier palier de carte : seul un valet qui l'atteint gagne. */
+export const HORSE_FINISH_STEP = HORSE_TRACK_LENGTH + 1;
 export const HORSE_MAX_BET = 10;
 export const HORSE_MIN_PLAYERS = 2;
 export const HORSE_MAX_PLAYERS = 12;
@@ -1217,14 +1347,20 @@ export function setHorseBet(
 }
 
 /** Le départ n'est donné que si chaque joueur a choisi un valet. */
-export function startHorseRace(state: CardTabletopState): CardTabletopState {
+export function startHorseRace(
+  state: CardTabletopState,
+  rng: Rng = createDefaultRng(),
+): CardTabletopState {
   const current = getHorseBets(state);
   if (!state.horses || current.locked || current.bets.some((bet) => !bet.suit)) return state;
-  return {
-    ...state,
-    horseBets: { ...current, locked: true },
-    lastMessage: 'Les mises sont enregistrées : tirez la première carte.',
-  };
+  return withAdjacentHorseCards(
+    {
+      ...state,
+      horseBets: { ...current, locked: true },
+      lastMessage: 'Les mises sont enregistrées : tirez la première carte.',
+    },
+    rng,
+  );
 }
 
 export interface HorseResult {
@@ -1242,32 +1378,6 @@ export function getHorseResults(state: CardTabletopState): readonly HorseResult[
     sips: bet.sips,
     won: bet.suit === winner,
   }));
-}
-
-export function stepBackHorse(
-  state: CardTabletopState,
-  suit: StandardSuit,
-): CardTabletopState {
-  if (state.phase === 'finished' || !state.horses) {
-    return state;
-  }
-  const current = state.horses.positions[suit];
-  if (current <= 0) {
-    return state;
-  }
-  return {
-    ...state,
-    horses: {
-      ...state.horses,
-      positions: {
-        ...state.horses.positions,
-        [suit]: current - 1,
-      },
-      winnerSuit: null,
-    },
-    actionCount: state.actionCount + 1,
-    lastMessage: `Valet de ${STANDARD_SUIT_LABELS[suit]} recule d’une case.`,
-  };
 }
 
 export function revealHorseMilestone(
@@ -1331,7 +1441,20 @@ export function setCardTabletopDifficulty(
     return state;
   }
   // Un cul sec en jeu ne suit pas dans une variante qui ne le connaît pas.
-  return { ...state, difficulty, duelSeries: null };
+  const next = { ...state, difficulty, duelSeries: null };
+  if (!state.horses || !state.horseBets?.locked) return next;
+  // En pleine course, les cartes adjacentes n'existent qu'en Nico.
+  return withAdjacentHorseCards(
+    {
+      ...next,
+      discardPile: [
+        ...state.discardPile,
+        ...(state.horses.adjacent ?? []).map((entry) => entry.card),
+      ],
+      horses: { ...state.horses, adjacent: [], pendingBacks: [] },
+    },
+    createDefaultRng(),
+  );
 }
 
 export function finishCardTabletop(state: CardTabletopState): CardTabletopState {

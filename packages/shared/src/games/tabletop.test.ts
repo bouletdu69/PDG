@@ -23,7 +23,6 @@ import {
   revealHorseMilestone,
   revealSecretDealerCard,
   shuffleTabletopCards,
-  stepBackHorse,
 } from './tabletop.js';
 
 function createSeqRng(values: readonly number[]): () => number {
@@ -155,15 +154,6 @@ describe('tabletop card & tarot engine', () => {
 
     state = revealHorseMilestone(state, 5);
     expect(state.horses?.milestones.find((m) => m.step === 5)?.revealed).toBe(true);
-
-    const suitWithPos = (['hearts', 'diamonds', 'spades', 'clubs'] as const).find(
-      (s) => (state.horses?.positions[s] ?? 0) > 0,
-    );
-    if (suitWithPos) {
-      const before = state.horses!.positions[suitWithPos];
-      state = stepBackHorse(state, suitWithPos);
-      expect(state.horses!.positions[suitWithPos]).toBe(before - 1);
-    }
 
     state = resetHorsesRace(state, createSeqRng([0.3]));
     expect(state.drawPile).toHaveLength(43);
