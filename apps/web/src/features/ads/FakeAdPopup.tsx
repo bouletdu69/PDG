@@ -51,7 +51,9 @@ export function FakeAdPopup({ dialogRef, closeRef, onClose }: FakeAdPopupProps) 
           <h2 className="font-display text-[30px] font-black leading-[1.1] text-primary-amber uppercase">
             {ad.name}
           </h2>
-          <p className="mt-1.5 text-[18px] font-bold text-ink-light">{ad.ingredients.join(', ')}</p>
+          <p className="mt-1.5 text-[18px] font-bold text-ink-light">
+            {ad.ingredients.map((ingredient) => ingredient.name).join(', ')}
+          </p>
         </div>
       </div>
       <p className="text-[14px] font-medium leading-[1.42] text-ink-muted">

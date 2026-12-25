@@ -19,6 +19,7 @@ describe('catalog integrity (E01-REQ-07)', () => {
     expect(new Set(CATALOG_RECIPES.map((recipe) => recipe.id)).size).toBe(12);
     for (const recipe of CATALOG_RECIPES) {
       expect(recipe.ingredients.length).toBeGreaterThanOrEqual(2);
+      expect(recipe.ingredients.some((ingredient) => ingredient.doseCl !== undefined)).toBe(true);
       expect(recipe.poster).toBe(`/images/cocktails/${recipe.slug}.webp`);
     }
 

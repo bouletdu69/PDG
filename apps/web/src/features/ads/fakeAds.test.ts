@@ -31,6 +31,7 @@ describe('fausses pubs de cocktails', () => {
       }),
     );
     expect(html).toContain('Fausse pub');
+    expect(html).not.toMatch(/\d+ cl\b/);
     expect(html).toContain('Fermer la pub');
     expect(html).toContain('Ne plus voir de fausses pubs');
   });
@@ -57,6 +58,10 @@ describe('fausses pubs de cocktails', () => {
       expect(existsSync(path.join(process.cwd(), 'public', recipe.poster!))).toBe(true);
       expect(html).toContain(recipe.poster!);
       expect(html).toContain(recipe.name.replaceAll("'", '&#x27;'));
+      for (const { name, doseCl } of recipe.ingredients) {
+        expect(html).toContain(name);
+        if (doseCl !== undefined) expect(html).toContain(` ${doseCl} cl`);
+      }
     }
   });
 });

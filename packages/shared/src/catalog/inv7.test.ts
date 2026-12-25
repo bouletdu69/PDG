@@ -58,7 +58,7 @@ function createCleanRecipe(overrides: Partial<RecipeEntry> = {}): RecipeEntry {
     slug: 'clean-recipe',
     name: 'Cocktail neutre',
     intensity: 'india',
-    ingredients: ['Eau pétillante'],
+    ingredients: [{ name: 'Eau pétillante' }],
     instructions: 'Servir frais.',
     publicSafe: true,
     ...overrides,
