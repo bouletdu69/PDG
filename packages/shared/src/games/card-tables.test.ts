@@ -277,6 +277,28 @@ describe('Jeu des chevaux : mises', () => {
     expect(total(dealNewHorseCards({ ...state, horses: { ...horses, milestones } }))).toBe(48);
   });
 
+  it('offers one step back per player, wherever the horses are, even when nico starts mid-race', () => {
+    const start = race('india', draws('hearts'), clubs);
+    const horses = {
+      ...start.horses,
+      positions: { hearts: 4, diamonds: 0, spades: 5, clubs: 3 },
+      milestones: start.horses.milestones.map((entry) => ({ ...entry, revealed: entry.step <= 4 })),
+    };
+    const drawPile = ['2', '3', '4', '5', '6'].map((rank) => c(rank, 'spades'));
+    const state = setCardTabletopDifficulty({ ...start, drawPile, horses }, 'nico');
+    expect(state.horses?.adjacent?.map((entry) => entry.revealed)).toEqual([true, true, true, false]);
+    // Trois piques d'un coup : un seul recul, même si le valet de pique est déjà loin devant.
+    expect(state.horses?.pendingBacks).toEqual([{ player: 1, suit: 'spades' }]);
+    const refused = answerHorseBack(state, null);
+    expect(refused.horses?.pendingBacks).toEqual([]);
+    expect(refused.horses?.positions).toEqual(horses.positions);
+    // Changer de niveau puis revenir ne redonne pas le choix refusé.
+    const again = setCardTabletopDifficulty(setCardTabletopDifficulty(refused, 'india'), 'nico');
+    expect(again.horses?.adjacent).toHaveLength(4);
+    expect(again.horses?.pendingBacks).toEqual([]);
+    expect(answerHorseBack(state, 'clubs').horses?.positions.clubs).toBe(2);
+  });
+
   it('turns an adjacent card in nico once both milestones on its right are open', () => {
     const start = race('nico', draws('hearts'), [c('7', 'diamonds'), c('8', 'diamonds'), ...clubs]);
     expect(start.horses.adjacent).toHaveLength(4);

@@ -459,6 +459,8 @@ export interface HorsesRaceState {
   readonly lot?: number;
   /** Nico : 4 cartes entre deux paliers (`step` et `step + 1`), à gauche des cartes paliers. */
   readonly adjacent?: readonly HorsesMilestone[];
+  /** Série dont les cartes adjacentes ont déjà été posées : quitter puis reprendre Nico ne redonne aucun choix. */
+  readonly adjacentLot?: number;
   /** Nico : parieurs qui doivent dire s'ils font reculer un valet, dans l'ordre. */
   readonly pendingBacks?: readonly HorseBackChoice[];
 }
@@ -1197,13 +1199,7 @@ export function drawHorseCard(
   );
   if (drinkers.length > 0) parts.push(drinkers.join(', '));
   if (winnerSuit) parts.push('Victoire !');
-  const pendingBacks = winnerSuit
-    ? []
-    : opened.flatMap((suit) =>
-        STANDARD_SUITS.some((other) => other !== suit && positions[other] > 0)
-          ? bets.flatMap((bet, player) => (bet.suit === suit ? [{ player, suit }] : []))
-          : [],
-      );
+  const pendingBacks = winnerSuit ? [] : getHorseBackChoices(bets, positions, opened);
 
   return {
     ...state,
@@ -1223,23 +1219,50 @@ export function drawHorseCard(
   };
 }
 
-/** Nico : pose les 4 cartes adjacentes. Celles entre deux paliers déjà retournés ne servent plus. */
+/**
+ * Nico : chaque parieur du signe retourné choisit tout de suite, où que soit son valet.
+ * Un seul recul par joueur, même si deux cartes de son signe se retournent ensemble.
+ */
+function getHorseBackChoices(
+  bets: readonly HorseBet[],
+  positions: Readonly<Record<StandardSuit, number>>,
+  opened: readonly StandardSuit[],
+): HorseBackChoice[] {
+  return [...new Set(opened)].flatMap((suit) =>
+    STANDARD_SUITS.some((other) => other !== suit && positions[other] > 0)
+      ? bets.flatMap((bet, player) => (bet.suit === suit ? [{ player, suit }] : []))
+      : [],
+  );
+}
+
+/** Nico : pose les 4 cartes adjacentes. Celles entre deux paliers déjà retournés s'ouvrent aussitôt. */
 function withAdjacentHorseCards(state: CardTabletopState, rng: Rng): CardTabletopState {
   const horses = state.horses;
   if (!horses || state.difficulty !== 'nico' || (horses.adjacent ?? []).length > 0) return state;
   const res = drawWithReshuffle(state.drawPile, state.discardPile, HORSE_TRACK_LENGTH - 1, rng);
   const isOpen = (at: number) => horses.milestones.some((entry) => entry.step === at && entry.revealed);
+  const lot = horses.lot ?? 1;
+  const adjacent = res.drawn.map((card, index) => ({
+    step: index + 1,
+    card,
+    revealed: isOpen(index + 1) && isOpen(index + 2),
+  }));
+  const opened = adjacent.flatMap(({ card, revealed }) =>
+    revealed && isStandardSuit(card.suit) ? [card.suit] : [],
+  );
+  const bets = state.horseBets?.locked ? state.horseBets.bets : [];
   return {
     ...state,
     drawPile: res.drawPile,
     discardPile: res.discardPile,
     horses: {
       ...horses,
-      adjacent: res.drawn.map((card, index) => ({
-        step: index + 1,
-        card,
-        revealed: isOpen(index + 1) && isOpen(index + 2),
-      })),
+      adjacent,
+      adjacentLot: lot,
+      pendingBacks:
+        horses.winnerSuit || horses.adjacentLot === lot
+          ? []
+          : getHorseBackChoices(bets, horses.positions, opened),
     },
   };
 }
