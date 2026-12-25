@@ -457,6 +457,7 @@ describe('rooms / roomManager unit guarantees (AD-5, E04-REQ-02, E04-REQ-03, E04
         status: 'terminee',
         outcome: 'finish',
         playerCount: 1,
+        result: 'won',
       }),
     );
   });

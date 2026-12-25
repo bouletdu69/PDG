@@ -23,6 +23,7 @@ import { FakeAdsToggle } from '../ads/FakeAdsToggle.js';
 import { FeedbackBoxView } from '../feedback/FeedbackBoxView.js';
 import { AvatarArtwork } from './AvatarArtwork.js';
 import { LegalPrivacyView } from './LegalPrivacyView.js';
+import { ProfileStats } from './ProfileStats.js';
 
 const GAME_NAME_BY_SLUG = new Map([
   // Jeux retirés du catalogue, encore présents dans l'historique des joueurs.
@@ -420,6 +421,12 @@ export function ProfileDrawer({
         </button>
       </form>
 
+      <ProfileStats
+        gameNames={GAME_NAME_BY_SLUG}
+        isOnline={isOnline && !dbUnavailable}
+        refreshKey={sessions[0]?.id ?? ''}
+      />
+
       <section
         aria-labelledby="profile-history-title"
         className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-night p-3.5"
@@ -463,6 +470,7 @@ export function ProfileDrawer({
                     {formatSessionDate(session.playedAt)
                       ? ` · ${formatSessionDate(session.playedAt)}`
                       : ''}
+                    {session.result ? (session.result === 'won' ? ' · Gagné' : ' · Perdu') : ''}
                     {session.duration_s !== null
                       ? ` · ${Math.max(1, Math.round(session.duration_s / 60))} min`
                       : ''}

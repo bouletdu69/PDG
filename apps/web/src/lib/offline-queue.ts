@@ -1,4 +1,5 @@
 import {
+  isGameResult,
   isGameSessionMode,
   isValidClientSessionId,
   type ArchivedGameSession,
@@ -108,7 +109,8 @@ function isValidSessionPayload(value: unknown): value is GameSessionInput {
       (typeof s.playerCount === 'number' &&
         Number.isInteger(s.playerCount) &&
         s.playerCount >= 1 &&
-        s.playerCount <= 20))
+        s.playerCount <= 20)) &&
+    (s.result === undefined || isGameResult(s.result))
   );
 }
 

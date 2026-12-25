@@ -45,7 +45,8 @@ export function LegalPrivacyView({ onBack }: LegalPrivacyViewProps) {
             Aucun compte n&apos;est obligatoire pour jouer. En cas de connexion volontaire avec
             Google, seules les données nécessaires au fonctionnement sont conservées : identifiant
             technique, adresse e-mail, pseudo choisi, avatar statique sélectionné, favoris,
-            historique de parties terminées et retours envoyés dans la boîte à idées &amp; bugs
+            historique de parties terminées (jeu, durée, nombre de joueurs et ton résultat, jamais
+            celui des autres) et retours envoyés dans la boîte à idées &amp; bugs
             (visibles par les autres joueurs connectés sans ton adresse e-mail).
           </p>
         </section>

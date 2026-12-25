@@ -1,4 +1,7 @@
-import { usePlayerNames } from './playerNames.js';
+import { useEffect } from 'react';
+import { DEFAULT_GUEST_PSEUDO } from '@cdi/shared/profile-client';
+import { readCachedProfile } from '../profile/profileCache.js';
+import { includeMyName, usePlayerNames } from './playerNames.js';
 import { PlayersEditor } from './PlayersEditor.js';
 
 interface PlayersStartProps {
@@ -8,6 +11,10 @@ interface PlayersStartProps {
 /** « Qui joue ce soir ? », à l'ouverture de l'appli ou avant le premier jeu. */
 export function PlayersStart({ onDone }: PlayersStartProps) {
   const hasNames = usePlayerNames().length > 0;
+  useEffect(() => {
+    const pseudo = readCachedProfile()?.pseudo;
+    if (pseudo && pseudo !== DEFAULT_GUEST_PSEUDO) includeMyName(pseudo);
+  }, []);
   return (
     <div className="flex flex-col gap-3">
       <PlayersEditor />

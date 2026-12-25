@@ -5,7 +5,9 @@ import {
   type RatoRoomView,
   type RatoSession,
 } from '@cdi/shared/games';
+import type { GameSessionInput } from '@cdi/shared/session-client';
 import { io, type Socket } from 'socket.io-client';
+import { buildRatoSession, updateRatoTally, type RatoTally } from './ratoTally.js';
 import { ArrowLeftIcon, QrCodeIcon } from '../../components/Icons.js';
 import { flushTelemetryBuffer, recordGameLaunch } from '../../lib/telemetry.js';
 import {
@@ -23,6 +25,8 @@ export interface RatoRoomHostProps {
   /** `null` pour créer un salon, sinon le code de `/room/:code`. */
   roomCode: string | null;
   authenticatedPseudo?: string | null;
+  /** Sans compte, l'archivage est ignoré par le profil. */
+  onArchiveSession?: (session: GameSessionInput) => Promise<unknown> | unknown;
   onRoomCreated: (roomCode: string) => void;
   onExitHome: () => void;
 }
@@ -32,6 +36,7 @@ const NO_NETWORK = 'Connexion impossible pour le moment. Réessaie.';
 export function RatoRoomHost({
   roomCode,
   authenticatedPseudo = null,
+  onArchiveSession,
   onRoomCreated,
   onExitHome,
 }: RatoRoomHostProps) {
@@ -43,6 +48,9 @@ export function RatoRoomHost({
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
+  const tallyRef = useRef<RatoTally | null>(null);
+  const onArchiveRef = useRef(onArchiveSession);
+  onArchiveRef.current = onArchiveSession;
   const sessionRef = useRef<{ roomCode: string; token: string } | null>(null);
 
   const send = useCallback(
@@ -60,12 +68,20 @@ export function RatoRoomHost({
     [],
   );
 
+  /** Le rato n'a pas de fin : la partie s'archive quand la table se vide ou qu'on la quitte. */
+  const archiveTable = useCallback(() => {
+    const session = tallyRef.current && buildRatoSession(tallyRef.current, Date.now());
+    tallyRef.current = null;
+    if (session) void onArchiveRef.current?.(session);
+  }, []);
+
   const forgetSession = useCallback((message: string | null) => {
+    archiveTable();
     if (sessionRef.current) clearRoomToken(sessionRef.current.roomCode);
     sessionRef.current = null;
     setView(null);
     setError(message);
-  }, []);
+  }, [archiveTable]);
 
   /** Reprend sa place après une coupure, un écran verrouillé ou un rechargement. */
   const resume = useCallback(async () => {
@@ -103,10 +119,16 @@ export function RatoRoomHost({
     socket.on('connect_error', () => setIsOnline(false));
     socket.on('state', (next: RatoRoomView) => {
       if (sessionRef.current && sessionRef.current.roomCode !== next.roomCode) return;
+      if (next.phase === 'playing') {
+        tallyRef.current = updateRatoTally(tallyRef.current, next, Date.now());
+      } else {
+        archiveTable();
+      }
       setView(next);
     });
     socket.on('evicted', () => {
       // L'autre onglet garde le jeton : on ne l'efface pas.
+      tallyRef.current = null;
       sessionRef.current = null;
       setView(null);
       setError('Ta partie continue dans un autre onglet.');
@@ -117,10 +139,11 @@ export function RatoRoomHost({
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [resume, forgetSession]);
+  }, [resume, forgetSession, archiveTable]);
 
   useEffect(() => {
     if (!roomCode || sessionRef.current?.roomCode === roomCode) return;
+    archiveTable();
     const hadSeat = sessionRef.current !== null;
     const stored = readRoomToken(roomCode);
     sessionRef.current = stored ? { roomCode, token: stored.token } : null;
@@ -128,7 +151,7 @@ export function RatoRoomHost({
     // En changeant de salon, on coupe la place de l'ancien ; `connect` relance `resume`.
     if (hadSeat) socketRef.current?.disconnect().connect();
     else if (socketRef.current?.connected) void resume();
-  }, [roomCode, resume]);
+  }, [roomCode, resume, archiveTable]);
 
   const isSeated = view !== null;
   const isPlaying = view?.phase === 'playing';

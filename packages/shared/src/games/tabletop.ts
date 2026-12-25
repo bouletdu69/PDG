@@ -544,6 +544,8 @@ export interface CardTabletopState {
   readonly dealerHint?: DealerHint | null;
   readonly duelSeries?: DuelSeries | null;
   readonly horseBets?: HorseBetsState | null;
+  /** Courses gagnées par joueur depuis le début de la partie. */
+  readonly horseWins?: readonly number[];
   readonly players?: CardPlayersState | null;
   /** Le dealeur : As fort (14) ou faible (1), choisi pour toute la partie. */
   readonly dealerAce?: 'high' | 'low';
@@ -1182,6 +1184,13 @@ export function drawHorseCard(state: CardTabletopState): CardTabletopState {
       adjacent,
       pendingBacks: winnerSuit ? [] : getHorseBackChoices(bets, positions, opened),
     },
+    ...(winnerSuit
+      ? {
+          horseWins: bets.map(
+            (bet, index) => (state.horseWins?.[index] ?? 0) + (bet.suit === winnerSuit ? 1 : 0),
+          ),
+        }
+      : {}),
     actionCount: state.actionCount + 1,
     lastMessage: parts.join(' · '),
   };

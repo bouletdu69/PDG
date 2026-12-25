@@ -5,6 +5,7 @@ import {
   type ProfileData,
 } from '@cdi/shared/profile-client';
 import { safeStorage, type KeyValueStorage } from '../../lib/storage.js';
+import { setMyName } from '../players/playerNames.js';
 
 export const PROFILE_CACHE_KEY = 'cdi_profile_cache_v1';
 export const FAVORITES_CACHE_KEY = 'cdi_favorites_cache_v1';
@@ -104,6 +105,8 @@ export function purgeAccountLocalCache(storage: KeyValueStorage = safeStorage): 
   storage.removeItem(FAVORITES_CACHE_KEY);
   storage.removeItem(SYNC_QUEUE_CACHE_KEY);
   storage.removeItem(AUTH_RETURN_TO_KEY);
+  // Le prochain compte connecté ne doit pas hériter du joueur du précédent.
+  setMyName(null, storage);
 }
 
 export function savePendingReturnTo(

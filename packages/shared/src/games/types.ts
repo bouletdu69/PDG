@@ -20,6 +20,8 @@ export interface LocalGameFinishSummary {
   readonly status: Exclude<LocalGameStatus, 'en_cours'>;
   readonly outcome: string;
   readonly playerCount: number;
+  /** Indices des gagnants, absents quand rien ne départage les joueurs. */
+  readonly winners?: readonly number[] | undefined;
   readonly duration_s: number;
 }
 

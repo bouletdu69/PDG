@@ -41,6 +41,8 @@ import {
   markWelcomeGuideSeen,
   shouldAutoOpenWelcomeGuide,
 } from '../features/onboarding/welcomeGuideState.js';
+import { InstallGuide } from '../features/install/InstallGuide.js';
+import { promptInstall, useInstallMode } from '../features/install/installPrompt.js';
 import { usePlayerNames } from '../features/players/playerNames.js';
 import { PlayersStart } from '../features/players/PlayersStart.js';
 import { markPlayersAsked, shouldAskPlayers } from '../features/players/playersPrompt.js';
@@ -72,6 +74,7 @@ import {
 import {
   BeerIcon,
   CloseIcon,
+  DownloadIcon,
   GridIcon,
   HelpCircleIcon,
   HomeIcon,
@@ -80,7 +83,7 @@ import {
   UsersIcon,
 } from './Icons.js';
 
-export type ActiveDrawer = null | 'bar' | 'games' | 'profile' | 'guide' | 'players';
+export type ActiveDrawer = null | 'bar' | 'games' | 'profile' | 'guide' | 'players' | 'install';
 
 interface AppShellProps {
   route: AppRoute;
@@ -185,6 +188,7 @@ export function AppShell({
   const { totalCount, playableCount } = getCatalogCounts(CATALOG_GAMES);
   const selectedGame = findGameById(selectedGameId);
   const playerCount = usePlayerNames().length;
+  const installMode = useInstallMode();
   const isGameActive = useIsGameActive();
   const syncQueueRef = useRef<
     ((
@@ -211,7 +215,11 @@ export function AppShell({
   });
   syncQueueRef.current = profileAuth.syncOfflineQueue;
 
-  const { profile, oauthError, clearOAuthError } = profileAuth;
+  const { profile, oauthError, clearOAuthError, reloadCollections } = profileAuth;
+  const hasProfile = profile !== null;
+  useEffect(() => {
+    if (activeDrawer === 'profile' && hasProfile && isOnline) void reloadCollections();
+  }, [activeDrawer, hasProfile, isOnline, reloadCollections]);
   const closeDrawer = useCallback(
     (dismissContext?: 'profile_drawer' | 'oauth_error' | 'guest_continue') => {
       if (activeDrawer === 'guide') {
@@ -363,6 +371,9 @@ export function AppShell({
     }
     if (activeDrawer === 'players') {
       return { title: 'Qui joue ce soir ?', subtitle: 'Les noms servent dans tous les jeux' };
+    }
+    if (activeDrawer === 'install') {
+      return { title: 'Installer l’appli', subtitle: 'Sur ton iPhone ou ton iPad' };
     }
     if (activeDrawer === 'bar') {
       return { title: 'Le Bar', subtitle: 'Ardoise maison' };
@@ -659,6 +670,7 @@ export function AppShell({
                   key="rato-host"
                   roomCode={route.kind === 'room' ? route.roomCode : null}
                   authenticatedPseudo={profileAuth.profile?.pseudo ?? null}
+                  onArchiveSession={profileAuth.recordGameSession}
                   onRoomCreated={(newCode) => {
                     cancelRoomCreation();
                     onNavigateRoom(newCode);
@@ -708,6 +720,24 @@ export function AppShell({
           >
             <UsersIcon size={18} className="text-primary-amber" />
             <span>{playerCount > 0 ? `Joueurs (${playerCount})` : 'Joueurs'}</span>
+          </button>
+        ) : null}
+
+        {!isLe99SurfaceOpen && !isGameActive && !qgJoinOpen && installMode ? (
+          <button
+            type="button"
+            inert={Boolean(activeDrawer)}
+            aria-hidden={activeDrawer ? true : undefined}
+            aria-label="Installer l’appli"
+            onClick={() => {
+              if (installMode === 'ios') setActiveDrawer('install');
+              else void promptInstall();
+            }}
+            className="cel-outline-sm cel-press absolute left-3.5 z-[19] inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[14px] bg-primary-amber px-3 font-display text-[14px] font-extrabold tracking-[0.02em] text-ink-on-amber uppercase"
+            style={{ top: 'calc(max(12px, env(safe-area-inset-top)) + 58px)' }}
+          >
+            <DownloadIcon size={18} />
+            <span>Installer</span>
           </button>
         ) : null}
 
@@ -989,6 +1019,8 @@ export function AppShell({
                   />
                 ) : activeDrawer === 'players' ? (
                   <PlayersStart onDone={() => closeDrawer()} />
+                ) : activeDrawer === 'install' ? (
+                  <InstallGuide onDone={() => closeDrawer()} />
                 ) : activeDrawer === 'bar' ? (
                   <BarDrawer
                     recipes={CATALOG_RECIPES}

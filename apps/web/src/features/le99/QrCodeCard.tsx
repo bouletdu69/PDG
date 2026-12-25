@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckIcon, CopyIcon } from '../../components/Icons.js';
+import { CheckIcon, CopyIcon, ShareIcon } from '../../components/Icons.js';
 import { buildQrSvgData } from './qrCodeSvg.js';
 
 interface QrCodeCardProps {
@@ -48,6 +48,20 @@ export function QrCodeCard({ roomCode, shareUrl }: QrCodeCardProps) {
     }
   };
 
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const handleShare = async () => {
+    try {
+      await navigator.share({
+        title: 'La Taverne',
+        text: `Rejoins ma partie à La Taverne, salon ${roomCode} :`,
+        url: shareUrl,
+      });
+    } catch (error) {
+      // Fermer le menu de partage n'est pas une erreur.
+      if ((error as { name?: string } | null)?.name !== 'AbortError') await handleCopy();
+    }
+  };
+
   return (
     <div className="cel-outline-md flex flex-col items-center gap-3 rounded-[18px] bg-surface-paper p-4 text-ink-paper">
       <div className="rounded-[12px] border-[2.5px] border-ink-outline bg-white p-2">
@@ -86,6 +100,19 @@ export function QrCodeCard({ roomCode, shareUrl }: QrCodeCardProps) {
           <span>{copied ? 'Copié' : 'Copier'}</span>
         </button>
       </div>
+
+      {canShare ? (
+        <button
+          type="button"
+          onClick={() => {
+            void handleShare();
+          }}
+          className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black text-ink-on-amber uppercase"
+        >
+          <ShareIcon size={18} />
+          <span>Inviter</span>
+        </button>
+      ) : null}
     </div>
   );
 }

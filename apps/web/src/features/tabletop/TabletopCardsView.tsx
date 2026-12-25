@@ -15,6 +15,7 @@ import {
   type CardTabletopState,
   type LocalGameFinishSummary,
   type TabletopGameSlug,
+  getCardTabletopWinners,
 } from '@cdi/shared/games';
 import {
   CardsIcon,
@@ -117,7 +118,9 @@ export function TabletopCardsView({
       difficulty: state.difficulty,
       status: 'terminee',
       outcome: `${state.actionCount} action${state.actionCount > 1 ? 's' : ''}`,
-      playerCount: state.players?.scores.length ?? game.minPlayers,
+      playerCount:
+        state.players?.scores.length ?? state.horseBets?.bets.length ?? game.minPlayers,
+      winners: getCardTabletopWinners(state),
     });
   };
 

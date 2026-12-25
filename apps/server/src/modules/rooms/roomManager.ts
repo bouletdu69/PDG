@@ -557,6 +557,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
     }
     const order = room.engine?.playerOrder ?? [];
     const orderSet = new Set(order);
+    const winnerId = room.engine?.winnerPlayerId;
     const duration_s =
       room.startedAtMs !== null
         ? Math.max(0, Math.min(86_400, Math.round((finishedAtMs - room.startedAtMs) / 1000)))
@@ -579,6 +580,7 @@ export function createRoomManager(options: RoomManagerOptions = {}) {
           outcome,
           duration_s,
           playerCount,
+          result: winnerId ? (player.playerId === winnerId ? 'won' : 'lost') : undefined,
           playedAt,
         })
         .catch((err) => {

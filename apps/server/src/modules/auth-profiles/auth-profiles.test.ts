@@ -18,6 +18,7 @@ function createMockProfileService(overrides: Partial<ProfileService> = {}): Prof
     addFavorite: async () => [],
     removeFavorite: async () => [],
     listFinishedSessions: async () => [],
+    getStats: async () => ({ games: 0, wins: 0, losses: 0, durationS: 0, byGame: [] }),
     archiveFinishedSession: async (_userId, input) =>
       input.status === 'terminee'
         ? {
@@ -529,6 +530,7 @@ describe('favorites, sessions & internal service (E02-REQ-07, E02-REQ-08, E02-RE
         { method: 'GET' as const, url: '/api/profile/favorites' },
         { method: 'PUT' as const, url: '/api/profile/favorites/le-99' },
         { method: 'DELETE' as const, url: '/api/profile/favorites/le-99' },
+        { method: 'GET' as const, url: '/api/profile/stats' },
         { method: 'GET' as const, url: '/api/profile/sessions' },
         { method: 'POST' as const, url: '/api/profile/sessions', payload: {} },
       ]) {
@@ -538,6 +540,27 @@ describe('favorites, sessions & internal service (E02-REQ-07, E02-REQ-08, E02-RE
       }
 
       authedUser = { id: 'u-1' };
+
+      const stats = await app.inject({ method: 'GET', url: '/api/profile/stats' });
+      expect(stats.statusCode).toBe(200);
+      expect(stats.json()).toEqual({ games: 0, wins: 0, losses: 0, durationS: 0, byGame: [] });
+
+      // Only the account owner's own result is accepted
+      const badResult = await app.inject({
+        method: 'POST',
+        url: '/api/profile/sessions',
+        payload: {
+          clientSessionId: 's-result',
+          gameSlug: 'kinito',
+          mode: 'jouable_local',
+          difficulty: 'souka',
+          status: 'terminee',
+          outcome: 'terminee',
+          result: 'draw',
+          playedAt: '2026-12-22T01:00:00.000Z',
+        },
+      });
+      expect(badResult.statusCode).toBe(400);
 
       // Invalid favorite slug -> 400
       const badFav = await app.inject({

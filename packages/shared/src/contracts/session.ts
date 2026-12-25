@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATALOG_GAMES } from '../catalog/games.js';
 import {
+  GAME_RESULT_VALUES,
   GAME_SESSION_MODES,
   RECORDABLE_SESSION_STATUS_VALUES,
   SESSION_CLIENT_ID_MAX_LENGTH,
@@ -14,9 +15,13 @@ import {
   isValidClientSessionId,
   mapDbToMode,
   mapModeToDb,
+  sumGameStats,
   type ArchivedGameSession,
   type DbSessionMode,
+  type GameResult,
   type GameSessionInput,
+  type GameStats,
+  type ProfileStats,
   type GameSessionMode,
   type GameSessionStatus,
   type RecordableSessionStatus,
@@ -25,6 +30,7 @@ import {
 } from './session-client.js';
 
 export {
+  GAME_RESULT_VALUES,
   GAME_SESSION_MODES,
   RECORDABLE_SESSION_STATUS_VALUES,
   SESSION_CLIENT_ID_MAX_LENGTH,
@@ -38,9 +44,13 @@ export {
   isValidClientSessionId,
   mapDbToMode,
   mapModeToDb,
+  sumGameStats,
   type ArchivedGameSession,
   type DbSessionMode,
+  type GameResult,
   type GameSessionInput,
+  type GameStats,
+  type ProfileStats,
   type GameSessionMode,
   type GameSessionStatus,
   type RecordableSessionStatus,
@@ -87,6 +97,7 @@ export const gameSessionInputSchema = z
       .max(SESSION_OUTCOME_MAX_LENGTH, 'Résultat trop long.'),
     duration_s: z.number().int().min(0).max(SESSION_MAX_DURATION_S).optional(),
     playerCount: z.number().int().min(1).max(SESSION_MAX_PLAYER_COUNT).optional(),
+    result: z.enum(GAME_RESULT_VALUES).optional(),
     playedAt: z.iso.datetime({ offset: true }),
   })
   .strict()
@@ -108,6 +119,7 @@ export const archivedGameSessionSchema = z
     outcome: z.string().min(1).max(SESSION_OUTCOME_MAX_LENGTH),
     duration_s: z.number().int().min(0).max(SESSION_MAX_DURATION_S).nullable(),
     playerCount: z.number().int().min(1).max(SESSION_MAX_PLAYER_COUNT).nullable(),
+    result: z.enum(GAME_RESULT_VALUES).nullish(),
     playedAt: z.iso.datetime({ offset: true }),
   })
   .strict();

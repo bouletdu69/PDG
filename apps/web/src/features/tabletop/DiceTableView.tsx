@@ -20,6 +20,7 @@ import {
   type DiceTableState,
   type DieValue,
   type LocalGameFinishSummary,
+  getLeastDrinkers,
 } from '@cdi/shared/games';
 import { DiceIcon, PauseIcon, PlayIcon, RefreshIcon, TrophyIcon } from '../../components/Icons.js';
 import { DiceFace } from '../local-games/DiceFace.js';
@@ -308,6 +309,7 @@ export function DiceTableView({
       status: 'terminee',
       outcome: `${state.rollCount} lancer${state.rollCount > 1 ? 's' : ''}`,
       playerCount: state.scores.length,
+      winners: getLeastDrinkers(state.scores),
     });
   };
 

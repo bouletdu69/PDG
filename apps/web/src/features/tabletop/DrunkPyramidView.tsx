@@ -20,6 +20,7 @@ import {
   type DrunkPyramidState,
   type LocalGameFinishSummary,
   type TabletopCard,
+  getLeastDrinkers,
 } from '@cdi/shared/games';
 import { CardsIcon, CheckIcon, EyeIcon } from '../../components/Icons.js';
 import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
@@ -245,6 +246,7 @@ export function DrunkPyramidView({
           status: 'terminee',
           outcome: `${state.scores.reduce((sum, score) => sum + score.drunk, 0)} gorgées bues`,
           playerCount: count,
+          winners: getLeastDrinkers(state.scores),
         });
       }}
       onRequestExit={onRequestExit}

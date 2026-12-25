@@ -1,6 +1,6 @@
 # La Taverne — PWA de jeux de soirée (`cdi`)
 
-Monolithe modulaire TypeScript de la PWA mobile gratuite **La Taverne** (Cats Drink Industries) : décor 2.5D cel-shading nocturne, catalogue des **25 jeux maison** (`Souka / India / Nico`), **Le Bar** (12 cocktails), **20 jeux** sur 1 téléphone hors-ligne, comptes optionnels Google OAuth + Invité, et **Le 99** et **Le rato** en multijoueur synchronisé par QR code avec mains cachées (`INV-4`), score masqué (`OQ-3`) et reconnexion automatique (`INV-5`).
+Monolithe modulaire TypeScript de la PWA mobile gratuite **La Taverne** (Cats Drink Industries) : décor 2.5D cel-shading nocturne, catalogue des **25 jeux maison** (`Souka / India / Nico`), **Le Bar** (12 cocktails), **20 jeux** sur 1 téléphone hors-ligne, comptes optionnels Google OAuth + Invité (historique et « Mes stats »), et **Le 99** et **Le rato** en multijoueur synchronisé par QR code avec mains cachées (`INV-4`), score masqué (`OQ-3`) et reconnexion automatique (`INV-5`).
 
 ## Architecture monorepo
 

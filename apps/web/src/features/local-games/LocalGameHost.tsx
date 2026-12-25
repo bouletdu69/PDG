@@ -24,6 +24,7 @@ import {
   saveActiveLocalGame,
 } from './localGamePersistence.js';
 import { PrechoView } from './PrechoView.js';
+import { getMyResult } from '../players/myResult.js';
 import { useWakeLock } from './useWakeLock.js';
 import { WizzWazzWouzzView } from './WizzWazzWouzzView.js';
 
@@ -100,6 +101,7 @@ export function processLocalGameFinish(options: HandleLocalGameFinishOptions): {
       outcome: options.summary.outcome.slice(0, 40) || 'terminee',
       duration_s: Math.max(0, Math.min(86400, Math.round(options.summary.duration_s))),
       playerCount: Math.max(1, Math.min(20, Math.round(options.summary.playerCount))),
+        result: getMyResult(options.summary.winners, options.summary.playerCount),
       playedAt: now.toISOString(),
     };
     archivedAttempted = true;

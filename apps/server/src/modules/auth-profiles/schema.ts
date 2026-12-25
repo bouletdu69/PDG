@@ -123,6 +123,7 @@ export const gameSessions = pgTable(
     outcome: text('outcome').notNull(),
     durationS: integer('duration_s'),
     playerCount: integer('player_count'),
+    result: text('result', { enum: ['won', 'lost'] }),
     clientSessionId: text('client_session_id'),
     playedAt: timestamp('played_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

@@ -58,6 +58,8 @@ export interface ProfileAuthState {
   readonly signOut: () => Promise<void>;
   readonly deleteAccount: () => Promise<{ ok: true } | { ok: false; message: string }>;
   readonly refresh: () => Promise<void>;
+  /** Relit favoris et parties : le serveur archive lui-même les manches du 99. */
+  readonly reloadCollections: () => Promise<void>;
 }
 
 function readErrorMessage(payload: unknown, fallback: string): string {
@@ -768,5 +770,6 @@ export function useProfileAuth(options: UseProfileAuthOptions): ProfileAuthState
     signOut,
     deleteAccount,
     refresh,
+    reloadCollections: loadAccountCollections,
   };
 }

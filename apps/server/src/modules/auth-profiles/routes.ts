@@ -519,6 +519,34 @@ export async function registerAuthProfilesRoutes(
     },
   );
 
+  app.get(
+    '/api/profile/stats',
+    {
+      config: { rateLimit: authRateLimit },
+    },
+    async (request, reply) => {
+      try {
+        const ready = await controller.ensureReady();
+        if (!ready) {
+          return sendDbUnavailable(reply);
+        }
+        const user = await controller.getSessionUser(request);
+        if (!user) {
+          return reply.code(401).send(createApiError('UNAUTHENTICATED', UNAUTHENTICATED_MESSAGE));
+        }
+        return reply.code(200).send(await controller.profileService.getStats(user.id));
+      } catch (error) {
+        if (isDbUnavailableError(error) || !(await controller.isDbReachable())) {
+          return sendDbUnavailable(reply);
+        }
+        request.log.error(error);
+        return reply
+          .code(500)
+          .send(createApiError('PROFILE_ERROR', 'Impossible de charger les stats.'));
+      }
+    },
+  );
+
   app.post(
     '/api/profile/sessions',
     {

@@ -66,6 +66,11 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
     - Pas encore arbitrés de bout en bout : *Wizz Wazz Wouzz* et *Chiffou-doigts* (oraux). *Dutch* a été supprimé.
     - Dés animés dans tous les jeux de dés (`local-games/diceRoll.ts`, `DiceTray.tsx`) : le résultat reste caché 850 ms, rien ne bouge si le téléphone réduit les animations.
     - Salle d'attente du *99* débloquée : ne pas rendre `<main>` `inert` avec `isGameActive`, qui est déjà vrai dans la salle d'attente.
+- **Branche `feat-invite-stats`** (part de `main`) :
+    - « Inviter » (`navigator.share`) dans la carte QR du *99* et du *rato* ; « Installer » sur l'accueil (`features/install/` : invite du navigateur sur Android, guide sur iPhone, masqué une fois installée).
+    - « Moi » dans les joueurs (`players/playerNames.ts`) : seul le résultat du propriétaire du compte est envoyé (`result` = `won` / `lost`), jamais les noms ni les résultats des autres. Gagnants calculés dans `games/winners.ts` (le moins de gorgées bues, un shot = 5, un cul sec = 10 ; courses gagnées aux *Chevaux* ; gorgées distribuées au *rato*).
+    - *Le 99* est archivé par le serveur à chaque manche (`roomManager.ts`), avec le résultat ; *Le rato* par le téléphone quand on quitte la table ou qu'elle se vide (`rato/ratoTally.ts`). « Mes stats » du profil : `GET /api/profile/stats`.
+    - Migration `apps/server/drizzle/0002_add_session_result.sql` (colonne `result`, nullable), appliquée au démarrage du serveur : sauvegarder la base avant de déployer.
 - **Catalogue actuel** : **25 jeux** (**22 jouables** sur téléphone : 6 `E03` + 14 `tabletop` + 2 Multi QR, *Le 99* et *Le rato* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 12 cocktails avec leurs doses ; un ingrédient sans dose complète le verre, la préparation manque encore (`OQ-1`).
 - **Suite** : repartir de `main` pour toute nouvelle branche (ne jamais pousser directement sur `main` sans accord explicite).
 - **Revue en attente** : les derniers commits de PR #6 (tabletop, Kinito, feedback catalog) ont été mergés sans revue par un second agent (quota 429 lors du lancement).
@@ -80,7 +85,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 
 ### Commandes vérifiées
 
-- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `298/298` tests — `@cdi/shared` 145, `@cdi/server` 42, `@cdi/web` 111).
+- Build / types / tests : `pnpm build && pnpm typecheck && pnpm test` (dernière vérif : `317/317` tests — `@cdi/shared` 155, `@cdi/server` 48, `@cdi/web` 114).
 - Valider Compose sans jamais fuiter `.env` : `docker compose config --quiet` (ne jamais lancer `docker compose config` sans `--quiet`).
 - Avant tout redéploiement prod : vérifier qu'aucun salon Socket.IO n'est actif via `docker logs --since 10m cdi-app`, puis `docker compose up -d --build cdi-app` et contrôler `docker ps` + `https://cdi.bouletech.com/`.
 - Note Docker : `node:26-alpine` n'embarque pas Corepack ; `docker/Dockerfile` installe `pnpm@12.30.1` via `npm install -g`.

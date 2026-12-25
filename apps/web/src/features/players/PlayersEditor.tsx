@@ -1,14 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { CloseIcon, UsersIcon } from '../../components/Icons.js';
+import { CheckIcon, CloseIcon, UsersIcon } from '../../components/Icons.js';
 import {
   addPlayerName,
   PLAYER_NAME_MAX_LENGTH,
+  leaveMyName,
+  setMyName,
   setPlayerNames,
+  useMyName,
   usePlayerNames,
 } from './playerNames.js';
+import { readCachedProfile } from '../profile/profileCache.js';
 
 export function PlayersEditor() {
   const names = usePlayerNames();
+  const myName = useMyName();
+  const [hasAccount] = useState(() => readCachedProfile() !== null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -70,11 +76,32 @@ export function PlayersEditor() {
               key={name}
               className="flex min-w-0 items-center justify-between rounded-[12px] border-2 border-ink-outline bg-surface-slate pl-3"
             >
-              <span className="truncate text-[15px] font-bold text-ink-light">{name}</span>
+              {hasAccount ? (
+                <button
+                  type="button"
+                  aria-pressed={name === myName}
+                  aria-label={`${name}, c’est moi`}
+                  onClick={() => (name === myName ? leaveMyName() : setMyName(name))}
+                  className="flex min-h-[48px] min-w-0 flex-1 cursor-pointer flex-col items-start justify-center gap-0.5 text-left"
+                >
+                  <span className="max-w-full truncate text-[15px] font-bold text-ink-light">{name}</span>
+                  {name === myName ? (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[8px] bg-primary-amber px-1.5 py-0.5 text-[12px] font-black text-ink-on-amber">
+                      <CheckIcon size={11} />
+                      moi
+                    </span>
+                  ) : null}
+                </button>
+              ) : (
+                <span className="truncate text-[15px] font-bold text-ink-light">{name}</span>
+              )}
               <button
                 type="button"
                 aria-label={`Retirer ${name}`}
-                onClick={() => setPlayerNames(names.filter((_, i) => i !== index))}
+                onClick={() => {
+                  setPlayerNames(names.filter((_, i) => i !== index));
+                  if (name === myName) leaveMyName();
+                }}
                 className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center text-ink-muted"
               >
                 <CloseIcon size={16} />
@@ -85,6 +112,7 @@ export function PlayersEditor() {
       ) : null}
       <p className="text-[14px] font-medium leading-[1.42] text-ink-muted">
         Mets-les dans l&apos;ordre de la table. Les noms restent sur ce téléphone.
+        {hasAccount ? ' Touche ton nom pour que la partie compte dans tes stats.' : ''}
       </p>
     </section>
   );

@@ -16,11 +16,13 @@ import {
   SESSION_HISTORY_LIMIT,
   mapDbToMode,
   mapModeToDb,
+  sumGameStats,
   type ArchivedGameSession,
   type GameSessionInput,
+  type ProfileStats,
   type SessionRecordResponse,
 } from '@cdi/shared/session';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { AuthDb } from './db.js';
 import {
   accounts,
@@ -40,6 +42,7 @@ export interface ProfileService {
   addFavorite(userId: string, gameSlug: string): Promise<string[]>;
   removeFavorite(userId: string, gameSlug: string): Promise<string[]>;
   listFinishedSessions(userId: string, limit?: number): Promise<ArchivedGameSession[]>;
+  getStats(userId: string): Promise<ProfileStats>;
   archiveFinishedSession(
     userId: string,
     input: GameSessionInput,
@@ -59,6 +62,7 @@ function toArchivedGameSession(row: typeof gameSessions.$inferSelect): ArchivedG
     outcome: row.outcome,
     duration_s: row.durationS,
     playerCount: row.playerCount,
+    result: row.result,
     playedAt: row.playedAt.toISOString(),
   };
 }
@@ -216,6 +220,23 @@ export function createProfileService(db: AuthDb): ProfileService {
     return rows.map(toArchivedGameSession);
   }
 
+  async function getStats(userId: string): Promise<ProfileStats> {
+    const games = sql<number>`count(*)::int`;
+    const rows = await db
+      .select({
+        gameSlug: gameSessions.gameSlug,
+        games,
+        wins: sql<number>`(count(*) filter (where ${gameSessions.result} = 'won'))::int`,
+        losses: sql<number>`(count(*) filter (where ${gameSessions.result} = 'lost'))::int`,
+        durationS: sql<number>`coalesce(sum(${gameSessions.durationS}), 0)::int`,
+      })
+      .from(gameSessions)
+      .where(eq(gameSessions.userId, userId))
+      .groupBy(gameSessions.gameSlug)
+      .orderBy(desc(games), gameSessions.gameSlug);
+    return sumGameStats(rows);
+  }
+
   async function archiveFinishedSession(
     userId: string,
     input: GameSessionInput,
@@ -237,6 +258,7 @@ export function createProfileService(db: AuthDb): ProfileService {
         outcome: input.outcome,
         durationS: input.duration_s ?? null,
         playerCount: input.playerCount ?? null,
+        result: input.result ?? null,
         playedAt: playedAtDate,
       })
       .onConflictDoNothing({
@@ -352,6 +374,7 @@ export function createProfileService(db: AuthDb): ProfileService {
     addFavorite,
     removeFavorite,
     listFinishedSessions,
+    getStats,
     archiveFinishedSession,
     listFeedbackItems,
     createFeedbackItem,

@@ -14,6 +14,7 @@ import {
   type GreenLineAnswer,
   type GreenLineState,
   type LocalGameFinishSummary,
+  getLeastDrinkers,
 } from '@cdi/shared/games';
 import { CardsIcon } from '../../components/Icons.js';
 import { getDefaultPlayerCount, usePlayerLabel } from '../players/playerNames.js';
@@ -115,6 +116,7 @@ export function GreenLineView({
           status: 'terminee',
           outcome: `${state.scores.reduce((sum, score) => sum + score.drunk + score.given, 0)} gorgées`,
           playerCount: state.scores.length,
+          winners: getLeastDrinkers(state.scores),
         });
       }}
       onRequestExit={onRequestExit}

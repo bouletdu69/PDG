@@ -377,6 +377,23 @@ export function MessageSquareIcon(props: IconProps) {
   );
 }
 
+export function ShareIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M12 15V3M8 7l4-4 4 4" />
+      <path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2" />
+    </SvgBase>
+  );
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+    </SvgBase>
+  );
+}
+
 /** Panneau sens interdit. */
 export function NoEntryIcon({ size = 20 }: { size?: number }) {
   return (

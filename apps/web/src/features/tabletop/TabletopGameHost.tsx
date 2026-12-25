@@ -8,6 +8,7 @@ import {
 import type { GameSessionInput } from '@cdi/shared/session-client';
 import { GameShell } from '../../components/GameShell.js';
 import { flushTelemetryBuffer, recordGameLaunch, recordLocalGameFinish } from '../../lib/telemetry.js';
+import { getMyResult } from '../players/myResult.js';
 import { useWakeLock } from '../local-games/useWakeLock.js';
 import { DiceTableView } from './DiceTableView.js';
 import { DrunkPyramidView } from './DrunkPyramidView.js';
@@ -117,6 +118,7 @@ export function TabletopGameHost({
         outcome: partial.outcome.slice(0, 40) || 'terminee',
         duration_s: Math.max(0, Math.min(86400, duration_s)),
         playerCount: Math.max(1, Math.min(20, Math.round(partial.playerCount))),
+        result: getMyResult(partial.winners, partial.playerCount),
         playedAt: now.toISOString(),
       };
       void onArchiveSession(sessionInput);

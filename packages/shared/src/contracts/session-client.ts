@@ -15,10 +15,14 @@ export const SESSION_STATUS_VALUES = [
 
 export const RECORDABLE_SESSION_STATUS_VALUES = ['terminee', 'abandonnee'] as const;
 
+/** Résultat du seul propriétaire du compte. */
+export const GAME_RESULT_VALUES = ['won', 'lost'] as const;
+
 export const GAME_SESSION_MODES = ['jouable_local', 'jouable_multi'] as const;
 
 export type GameSessionStatus = (typeof SESSION_STATUS_VALUES)[number];
 export type RecordableSessionStatus = (typeof RECORDABLE_SESSION_STATUS_VALUES)[number];
+export type GameResult = (typeof GAME_RESULT_VALUES)[number];
 export type GameSessionMode = (typeof GAME_SESSION_MODES)[number];
 export type DbSessionMode = 'local' | 'multi';
 
@@ -31,6 +35,7 @@ export interface GameSessionInput {
   readonly outcome: string;
   readonly duration_s?: number | undefined;
   readonly playerCount?: number | undefined;
+  readonly result?: GameResult | undefined;
   readonly playedAt: string;
 }
 
@@ -43,6 +48,7 @@ export interface ArchivedGameSession {
   readonly outcome: string;
   readonly duration_s: number | null;
   readonly playerCount: number | null;
+  readonly result?: GameResult | null | undefined;
   readonly playedAt: string;
 }
 
@@ -58,6 +64,35 @@ export type SessionRecordResponse =
 
 export interface SessionHistoryResponse {
   readonly sessions: readonly ArchivedGameSession[];
+}
+
+export interface GameStats {
+  readonly gameSlug: string;
+  readonly games: number;
+  readonly wins: number;
+  readonly losses: number;
+  readonly durationS: number;
+}
+
+export interface ProfileStats extends Omit<GameStats, 'gameSlug'> {
+  /** Du jeu le plus joué au moins joué. */
+  readonly byGame: readonly GameStats[];
+}
+
+export function sumGameStats(byGame: readonly GameStats[]): ProfileStats {
+  const total = (key: 'games' | 'wins' | 'losses' | 'durationS') =>
+    byGame.reduce((sum, game) => sum + game[key], 0);
+  return {
+    games: total('games'),
+    wins: total('wins'),
+    losses: total('losses'),
+    durationS: total('durationS'),
+    byGame,
+  };
+}
+
+export function isGameResult(value: unknown): value is GameResult {
+  return value === 'won' || value === 'lost';
 }
 
 export function mapModeToDb(mode: GameSessionMode): DbSessionMode {
