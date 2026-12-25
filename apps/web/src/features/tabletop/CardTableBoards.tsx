@@ -12,6 +12,7 @@ import {
   drawHorseCard,
   formatTabletopCardLabel,
   getDesertChoices,
+  getHorseBackers,
   getHorseBets,
   getHorseResults,
   getPileEnds,
@@ -311,6 +312,9 @@ export function HorsesBoard({ state, update }: BoardProps) {
   const adjacent = horses.adjacent ?? [];
   const hasAdjacent = adjacent.length > 0;
   const backChoice = horses.pendingBacks?.[0];
+  const choosers = backChoice
+    ? getHorseBackers(state, backChoice.suit).map((player) => getPlayerLabel(names, player))
+    : [];
   const needsCards = needsNewHorseCards(state);
   const labelSpan = hasAdjacent ? 'col-span-2' : '';
   const backers = (suit: StandardSuit) =>
@@ -425,8 +429,10 @@ export function HorsesBoard({ state, update }: BoardProps) {
           className="flex flex-col gap-2 rounded-[12px] bg-surface-night/60 p-3"
         >
           <p className="text-center text-[15px] font-bold text-ink-light">
-            {getPlayerLabel(names, backChoice.player)}, bois {HORSE_BACK_SIPS} gorgées pour faire
-            reculer un valet ?
+            {choosers.join(', ')} :{' '}
+            {choosers.length > 1
+              ? `buvez ${HORSE_BACK_SIPS} gorgées chacun pour faire reculer un valet ?`
+              : `bois ${HORSE_BACK_SIPS} gorgées pour faire reculer un valet ?`}
           </p>
           <div className="grid grid-cols-3 gap-1.5">
             {STANDARD_SUITS.filter((suit) => suit !== backChoice.suit).map((suit) => (

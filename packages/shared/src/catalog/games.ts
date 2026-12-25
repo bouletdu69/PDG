@@ -539,7 +539,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
           'Mêmes règles que India.',
           '4 cartes adjacentes cachées sont placées à gauche des cartes paliers, chacune entre deux paliers.',
           'Une carte adjacente se retourne dès que ses 2 cartes paliers de droite sont retournées.',
-          'Ceux qui ont parié sur son signe choisissent tout de suite : boire 2 gorgées pour faire reculer d’un palier n’importe quel valet (sauf le leur et ceux au départ), ou refuser. Un refus ne se rattrape pas.',
+          'Ceux qui ont parié sur son signe font tout de suite un seul choix ensemble : boire 2 gorgées chacun pour faire reculer d’un palier un valet (sauf le leur et ceux au départ), ou refuser. Un refus ne se rattrape pas.',
         ],
       },
     ],

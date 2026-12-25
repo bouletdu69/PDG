@@ -288,7 +288,7 @@ describe('Jeu des chevaux : mises', () => {
     const state = setCardTabletopDifficulty({ ...start, drawPile, horses }, 'nico');
     expect(state.horses?.adjacent?.map((entry) => entry.revealed)).toEqual([true, true, true, false]);
     // Trois piques d'un coup : un seul recul, même si le valet de pique est déjà loin devant.
-    expect(state.horses?.pendingBacks).toEqual([{ player: 1, suit: 'spades' }]);
+    expect(state.horses?.pendingBacks).toEqual([{ suit: 'spades' }]);
     const refused = answerHorseBack(state, null);
     expect(refused.horses?.pendingBacks).toEqual([]);
     expect(refused.horses?.positions).toEqual(horses.positions);
@@ -297,6 +297,34 @@ describe('Jeu des chevaux : mises', () => {
     expect(again.horses?.adjacent).toHaveLength(4);
     expect(again.horses?.pendingBacks).toEqual([]);
     expect(answerHorseBack(state, 'clubs').horses?.positions.clubs).toBe(2);
+  });
+
+  it('asks all the backers of a suit once: one step back, 2 sips each', () => {
+    let state = setHorsePlayerCount(createCardTabletopState('jeu-des-chevaux', 'nico'), 3);
+    (['hearts', 'spades', 'hearts'] as const).forEach((suit, player) => {
+      state = setHorseBet(state, player, { suit, sips: 2 });
+    });
+    state = startHorseRace(state);
+    const horses = state.horses!;
+    // Le valet de cœur est encore au départ : ses parieurs choisissent quand même.
+    state = drawHorseCard({
+      ...state,
+      drawPile: [c('2', 'spades')],
+      horses: {
+        ...horses,
+        positions: { hearts: 0, diamonds: 1, spades: 1, clubs: 0 },
+        milestones: horses.milestones.map((entry, i) => ({
+          ...entry,
+          card: c('9', 'diamonds'),
+          revealed: i === 0,
+        })),
+        adjacent: horses.adjacent!.map((entry) => ({ ...entry, card: c('R', 'hearts') })),
+      },
+    });
+    expect(state.horses?.pendingBacks).toEqual([{ suit: 'hearts' }]);
+    const back = answerHorseBack(state, 'spades');
+    expect(back.horses).toMatchObject({ pendingBacks: [], positions: { spades: 1 } });
+    expect(back.lastMessage).toContain('J1, J3 boivent 2 chacun');
   });
 
   it('turns an adjacent card in nico once both milestones on its right are open', () => {
@@ -320,7 +348,7 @@ describe('Jeu des chevaux : mises', () => {
     expect(state.horses?.pendingBacks).toEqual([]);
     state = drawHorseCard(state);
     expect(state.horses?.adjacent?.map((entry) => entry.revealed)).toEqual([true, false, false, false]);
-    expect(state.horses?.pendingBacks).toEqual([{ player: 1, suit: 'spades' }]);
+    expect(state.horses?.pendingBacks).toEqual([{ suit: 'spades' }]);
     expect(drawHorseCard(state)).toBe(state);
     expect(answerHorseBack(state, 'spades')).toBe(state);
     expect(answerHorseBack(state, 'clubs')).toBe(state);

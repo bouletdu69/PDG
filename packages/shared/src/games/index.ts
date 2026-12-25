@@ -186,6 +186,7 @@ export {
   setCardTabletopDifficulty,
   shuffleTabletopCards,
   answerHorseBack,
+  getHorseBackers,
   dealNewHorseCards,
   needsNewHorseCards,
   HORSE_MAX_BET,

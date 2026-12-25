@@ -461,14 +461,13 @@ export interface HorsesRaceState {
   readonly adjacent?: readonly HorsesMilestone[];
   /** Série dont les cartes adjacentes ont déjà été posées : quitter puis reprendre Nico ne redonne aucun choix. */
   readonly adjacentLot?: number;
-  /** Nico : parieurs qui doivent dire s'ils font reculer un valet, dans l'ordre. */
+  /** Nico : choix en attente, un par signe retourné, dans l'ordre. */
   readonly pendingBacks?: readonly HorseBackChoice[];
 }
 
+/** Un seul choix pour tous ceux qui ont misé sur le signe retourné, un seul recul. */
 export interface HorseBackChoice {
-  /** Indice du joueur dans les mises. */
-  readonly player: number;
-  /** Signe de la carte retournée, donc du valet de ce joueur : il ne peut pas le reculer. */
+  /** Signe de la carte retournée : leur propre valet, qu'ils ne peuvent pas reculer. */
   readonly suit: StandardSuit;
 }
 
@@ -1219,20 +1218,24 @@ export function drawHorseCard(
   };
 }
 
-/**
- * Nico : chaque parieur du signe retourné choisit tout de suite, où que soit son valet.
- * Un seul recul par joueur, même si deux cartes de son signe se retournent ensemble.
- */
+/** Nico : un choix par signe retourné sur lequel quelqu'un a misé, où que soit son valet. */
 function getHorseBackChoices(
   bets: readonly HorseBet[],
   positions: Readonly<Record<StandardSuit, number>>,
   opened: readonly StandardSuit[],
 ): HorseBackChoice[] {
-  return [...new Set(opened)].flatMap((suit) =>
-    STANDARD_SUITS.some((other) => other !== suit && positions[other] > 0)
-      ? bets.flatMap((bet, player) => (bet.suit === suit ? [{ player, suit }] : []))
-      : [],
-  );
+  return [...new Set(opened)]
+    .filter(
+      (suit) =>
+        bets.some((bet) => bet.suit === suit) &&
+        STANDARD_SUITS.some((other) => other !== suit && positions[other] > 0),
+    )
+    .map((suit) => ({ suit }));
+}
+
+/** Indices des joueurs qui ont misé sur ce valet. */
+export function getHorseBackers(state: CardTabletopState, suit: StandardSuit): number[] {
+  return getHorseBets(state).bets.flatMap((bet, index) => (bet.suit === suit ? [index] : []));
 }
 
 /** Nico : pose les 4 cartes adjacentes. Celles entre deux paliers déjà retournés s'ouvrent aussitôt. */
@@ -1302,7 +1305,10 @@ export function dealNewHorseCards(
 
 export const HORSE_BACK_SIPS = 2;
 
-/** Nico : le parieur boit 2 gorgées pour reculer un autre valet que le sien, ou refuse (`null`). */
+/**
+ * Nico : tous ceux qui ont misé sur le signe boivent 2 gorgées chacun et un autre valet recule
+ * d'un seul palier, ou ils refusent (`null`).
+ */
 export function answerHorseBack(
   state: CardTabletopState,
   target: StandardSuit | null,
@@ -1311,6 +1317,8 @@ export function answerHorseBack(
   const [choice, ...pendingBacks] = horses?.pendingBacks ?? [];
   if (state.phase === 'finished' || !horses || !choice) return state;
   if (target && (target === choice.suit || horses.positions[target] <= 0)) return state;
+  const backers = getHorseBackers(state, choice.suit).map((player) => `J${player + 1}`);
+  const drink = backers.length > 1 ? `boivent ${HORSE_BACK_SIPS} chacun` : `boit ${HORSE_BACK_SIPS}`;
   return {
     ...state,
     horses: {
@@ -1322,8 +1330,8 @@ export function answerHorseBack(
     },
     actionCount: state.actionCount + 1,
     lastMessage: target
-      ? `J${choice.player + 1} boit ${HORSE_BACK_SIPS} · Valet de ${STANDARD_SUIT_LABELS[target]} recule d’un palier.`
-      : `J${choice.player + 1} ne fait reculer personne.`,
+      ? `${backers.join(', ')} ${drink} · Valet de ${STANDARD_SUIT_LABELS[target]} recule d’un palier.`
+      : 'Personne ne recule.',
   };
 }
 
