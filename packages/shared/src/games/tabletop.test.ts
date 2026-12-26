@@ -45,7 +45,6 @@ describe('tabletop registry & catalog alignment', () => {
       'wizz-wazz-wouzz',
     ]);
     const oralSlugs = new Set([
-      'qui-veut-des-gros-nichons',
       'jeu-du-regard',
       'jeu-de-la-culture-g',
     ]);

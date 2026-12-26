@@ -1,5 +1,14 @@
 import type { RecipeEntry, RecipeIngredient } from './types.js';
 
+type IngredientInput = readonly [name: string, dose?: number | string];
+
+const MOJITO_BASE: readonly IngredientInput[] = [
+  ['Rhum blanc', 5],
+  ['Menthe', '4 à 6 feuilles'],
+  ['Citron vert', '½ pressé'],
+  ['Sucre de canne', '1 c. à soupe'],
+];
+
 /**
  * Cocktails maison du Bar (`OQ-1`), repris des affiches de la bande.
  * Doses en cl données par la bande, affichées au Bar mais pas dans les fausses pubs.
@@ -23,20 +32,25 @@ export const CATALOG_RECIPES: readonly RecipeEntry[] = [
   createRecipe('le-colins', "Le Colin's", [['Yeager', 5], ['Cassis', 2], ['Eau']]),
   createRecipe('tropicocerf', 'Tropicocerf', [['Yeager', 5], ['Oasis']]),
   createRecipe('le-harvest', 'Le Harvest', [['Rhum', 5], ['Grenadine', 2], ['Citron', 2], ['Coca']]),
+  createRecipe('le-mojito-royal', 'Le Mojito Royal', [...MOJITO_BASE, ['Champagne']]),
+  createRecipe('le-mojito-clochard', 'Le Mojito Clochard', [...MOJITO_BASE, ['Bière']]),
 ];
 
 function createRecipe(
   slug: string,
   name: string,
-  ingredients: readonly (readonly [name: string, doseCl?: number])[],
+  ingredients: readonly IngredientInput[],
 ): RecipeEntry {
   return {
     id: slug,
     slug,
     name,
-    ingredients: ingredients.map(([ingredient, doseCl]): RecipeIngredient =>
-      doseCl === undefined ? { name: ingredient } : { name: ingredient, doseCl },
-    ),
+    ingredients: ingredients.map(([ingredient, dose]): RecipeIngredient => {
+      if (dose === undefined) return { name: ingredient };
+      return typeof dose === 'number'
+        ? { name: ingredient, doseCl: dose }
+        : { name: ingredient, dose };
+    }),
     poster: `/images/cocktails/${slug}.webp`,
     publicSafe: true,
   };

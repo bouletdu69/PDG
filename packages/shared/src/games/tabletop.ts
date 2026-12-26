@@ -1420,25 +1420,31 @@ export function resetHorsesRace(
   return redealBoard(state, rng);
 }
 
-export function reshuffleFullDeck(
+const RESHUFFLED_NOTE = 'Pioche remélangée.';
+
+/** Au Dealeur, remélanger pendant qu'une carte est cachée fausserait la fermeture ×2. */
+export function canReshuffleDrawPile(state: CardTabletopState): boolean {
+  return (
+    state.phase !== 'finished' &&
+    !(state.layout === 'secret_draw' && state.secretCard && !state.secretCard.revealed)
+  );
+}
+
+/** Remélange la pioche et la défausse ; les cartes posées, les scores et le tour ne bougent pas. */
+export function reshuffleDrawPile(
   state: CardTabletopState,
   rng: Rng = createDefaultRng(),
 ): CardTabletopState {
-  if (state.phase === 'finished') {
+  if (!canReshuffleDrawPile(state)) {
     return state;
   }
-  const next = buildInitialLayout(state.slug, state.layout, state.deckType, rng);
+  // Le verdict du tour (« X boit… ») reste lisible, la note s'ajoute une seule fois à la suite.
+  const previous = (state.lastMessage ?? '').replace(RESHUFFLED_NOTE, '').trim();
   return {
     ...state,
-    ...next,
-    ...passFinishedTurn(state),
-    guessOutcome: null,
-    dealerHint: null,
-    duelSeries: null,
-    horseBets: state.horseBets ? { ...state.horseBets, locked: false } : null,
-    streak: 0,
-    actionCount: state.actionCount + 1,
-    lastMessage: 'Paquet complet remélangé.',
+    drawPile: shuffleTabletopCards([...state.drawPile, ...state.discardPile], rng),
+    discardPile: [],
+    lastMessage: `${previous} ${RESHUFFLED_NOTE}`.trim(),
   };
 }
 
@@ -1517,7 +1523,7 @@ export function playThreePilesCall(
 
   const res = drawWithReshuffle(state.drawPile, state.discardPile, 1, rng);
   const card = res.drawn[0];
-  if (!card) return { ...state, lastMessage: 'Plus de cartes : appuie sur Mélanger.' };
+  if (!card) return { ...state, lastMessage: 'Plus de cartes : appuie sur Tout recommencer.' };
   const label = formatTabletopCardLabel(card);
   const nextPile = [...pile, { ...card, side }];
   const replacePile = (value: readonly TabletopCard[]) =>
@@ -1568,7 +1574,7 @@ export function playDoubleFace(
   if (state.phase === 'finished' || state.slug !== 'double-face') return state;
   const res = drawWithReshuffle(state.drawPile, state.discardPile, 1, rng);
   const card = res.drawn[0];
-  if (!card) return { ...state, lastMessage: 'Plus de cartes : appuie sur Mélanger.' };
+  if (!card) return { ...state, lastMessage: 'Plus de cartes : appuie sur Tout recommencer.' };
   const previous = state.piles[0]?.[state.piles[0].length - 1];
   const player = getCurrentCardPlayer(state);
   const isCorrect = isPileCallCorrect(call, card, card);

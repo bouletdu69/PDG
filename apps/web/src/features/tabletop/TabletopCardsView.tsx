@@ -8,7 +8,8 @@ import {
   getTabletopPreset,
   hasCardPlayers,
   playDuelRound,
-  reshuffleFullDeck,
+  canReshuffleDrawPile,
+  reshuffleDrawPile,
   setCardTabletopDifficulty,
   setCardPlayerCount,
   setHorsePlayerCount,
@@ -257,8 +258,9 @@ export function TabletopCardsView({
           </div>
           <button
             type="button"
-            onClick={() => setState((prev) => reshuffleFullDeck(prev))}
-            className="cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-surface-slate-hi px-3 font-display text-[12px] font-extrabold text-ink-light uppercase"
+            disabled={!canReshuffleDrawPile(state)}
+            onClick={() => setState((prev) => reshuffleDrawPile(prev))}
+            className="disabled:cursor-not-allowed disabled:opacity-45 cel-outline-sm cel-press inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-surface-slate-hi px-3 font-display text-[12px] font-extrabold text-ink-light uppercase"
           >
             <RefreshIcon size={14} />
             <span>Mélanger</span>

@@ -58,9 +58,10 @@ describe('fausses pubs de cocktails', () => {
       expect(existsSync(path.join(process.cwd(), 'public', recipe.poster!))).toBe(true);
       expect(html).toContain(recipe.poster!);
       expect(html).toContain(recipe.name.replaceAll("'", '&#x27;'));
-      for (const { name, doseCl } of recipe.ingredients) {
+      for (const { name, doseCl, dose } of recipe.ingredients) {
         expect(html).toContain(name);
         if (doseCl !== undefined) expect(html).toContain(` ${doseCl} cl`);
+        if (dose !== undefined) expect(html).toContain(` ${dose}`);
       }
     }
   });

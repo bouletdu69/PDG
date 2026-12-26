@@ -268,7 +268,7 @@ function isValidDifficultyForSlug(slug: SupportedLocalGameSlug, value: unknown):
 }
 
 const ALLOWED_PHASES: Readonly<Record<SupportedLocalGameSlug, ReadonlySet<string>>> = {
-  kinito: new Set(['ready', 'secret_roll', 'announced', 'revealed', 'finished']),
+  kinito: new Set(['ready', 'secret_roll', 'announced', 'revealed', 'reversal', 'finished']),
   precho: new Set(['playing', 'finished']),
   finito: new Set(['rolling', 'kinito_distribution', 'duel', 'round_over', 'finished']),
   'jeu-des-duels': new Set(['rolling', 'choosing_target', 'challenging', 'round_over', 'finished']),
@@ -331,6 +331,17 @@ export function isValidLocalGameStateShape(
   switch (slug) {
     case 'kinito': {
       if (playerCount < 2 || playerCount > 12) return false;
+      if (value.direction !== undefined && value.direction !== 1 && value.direction !== -1) {
+        return false;
+      }
+      if (
+        value.isolatedDie !== null &&
+        value.isolatedDie !== undefined &&
+        !isValidDieValue(value.isolatedDie, 6)
+      ) {
+        return false;
+      }
+      if (value.phase === 'reversal' && !isValidTwoDiceRecord(value.currentRoll)) return false;
       if (
         value.previousAnnouncement !== null &&
         value.previousAnnouncement !== undefined &&

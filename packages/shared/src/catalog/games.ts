@@ -294,47 +294,6 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
     ],
   },
   {
-    id: 'qui-veut-des-gros-nichons',
-    slug: 'qui-veut-des-gros-nichons',
-    name: 'Qui veut des gros nichons',
-    zone: 'scene_canape',
-    mode: 'regles',
-    playable: false,
-    shortDescription: 'Compte jusqu’à 21 aux pouces : superpose les mains à 7 et 14 et piège les suivants.',
-    material: 'Aucun (mains et oral)',
-    minPlayers: 3,
-    maxPlayers: 16,
-    publicSafe: true,
-    variants: [
-      {
-        level: 'souka',
-        summary: '3 gorgées pour le perdant ou l’erreur.',
-        rules: [
-          'Tous posent les poings fermés, pouce relevé, sur la table.',
-          'Comptez à tour de rôle jusqu’à 21 en désignant le joueur suivant avec le pouce (gauche ou droite).',
-          'À 7, superposez les mains (« = ») : la main du dessous désigne le suivant. À 14, la main du dessus désigne le suivant.',
-          'Celui qui tombe sur 21 boit 3 gorgées et remplace un chiffre par un mot ou une expression. Toute erreur (faux tour, oubli du mot) = 3 gorgées.',
-        ],
-      },
-      {
-        level: 'india',
-        summary: '6 gorgées pour le perdant ou l’erreur.',
-        rules: [
-          'Mêmes règles de comptage jusqu’à 21, mains croisées à 7 et 14 et remplacement de chiffre.',
-          'Le perdant (21 ou erreur) boit 6 gorgées.',
-        ],
-      },
-      {
-        level: 'nico',
-        summary: '9 gorgées pour le perdant ou l’erreur.',
-        rules: [
-          'Mêmes règles de comptage jusqu’à 21, mains croisées à 7 et 14 et remplacement de chiffre.',
-          'Le perdant (21 ou erreur) boit 9 gorgées.',
-        ],
-      },
-    ],
-  },
-  {
     id: 'traversee-du-desert',
     slug: 'traversee-du-desert',
     name: 'Traversée du désert',
@@ -674,6 +633,8 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
           'Si l’annonce est vraie, celui qui a douté boit. Si elle est fausse, l’annonceur boit.',
           'Gorgées : 1 gorgée en général, ou la valeur de la paire pour une paire.',
           'Le score le plus fort est le Kinito : 21 ou 65. Défaite sur un Kinito ou faute de jeu = cul sec.',
+          'Le 51 se montre toujours : on dévoile les dés, le sens de jeu change et le joueur d’avant repart de zéro.',
+          'Tenter le Kinito : après avoir regardé, isole un dé 1, 2, 5 ou 6 devant tout le monde et remélange l’autre sans le regarder. Tu annonces alors 21 (avec 1 ou 2) ou 65 (avec 5 ou 6), et le joueur suivant croit ou soulève.',
         ],
       },
     ],

@@ -53,8 +53,10 @@ export function BarDrawer({ recipes, onReturnHome }: BarDrawerProps) {
                 {recipe.ingredients.map((ingredient) => (
                   <li key={ingredient.name}>
                     {ingredient.name}
-                    {ingredient.doseCl === undefined ? null : (
-                      <strong className="font-extrabold text-primary-amber">{` ${ingredient.doseCl} cl`}</strong>
+                    {ingredient.doseCl === undefined && !ingredient.dose ? null : (
+                      <strong className="font-extrabold text-primary-amber">
+                        {ingredient.dose ? ` ${ingredient.dose}` : ` ${ingredient.doseCl} cl`}
+                      </strong>
                     )}
                   </li>
                 ))}

@@ -21,7 +21,7 @@ import {
   setDealerAce,
   climbDesert,
   playThreePilesCall,
-  reshuffleFullDeck,
+  reshuffleDrawPile,
   type CardTabletopState,
   type FlowerAnswer,
   type TabletopCard,
@@ -272,7 +272,13 @@ describe('Tours et gorgées par joueur', () => {
     expect(at(redealBoard(missed))).toMatchObject({ turn: 0, scores: [{ drunk: 2 }, {}, {}] });
     const won = (['red', 'higher', 'between', 'clubs'] as const).reduce(answerAutobus, bus);
     expect(at(redealBoard(won)).turn).toBe(1);
-    expect(at(reshuffleFullDeck(won)).turn).toBe(1);
+    // Mélanger ne touche ni à la table, ni au tour, ni aux scores : seules pioche et défausse bougent.
+    const used = { ...missed, discardPile: missed.drawPile.slice(0, 5), drawPile: missed.drawPile.slice(5) };
+    const mixed = reshuffleDrawPile(used);
+    expect(mixed).toMatchObject({ slots: used.slots, piles: used.piles, players: used.players, guessOutcome: used.guessOutcome });
+    expect(reshuffleDrawPile(mixed).lastMessage).toBe(`${missed.lastMessage} Pioche remélangée.`);
+    expect(mixed.discardPile).toHaveLength(0);
+    expect(mixed.drawPile.map((card) => card.id).sort()).toEqual(missed.drawPile.map((card) => card.id).sort());
   });
 
   it('purple: the drinker replays, passing hands the pile over', () => {
@@ -302,6 +308,9 @@ describe('Tours et gorgées par joueur', () => {
     expect(at(next).turn).toBe(1);
     expect(at(drawSecretDealerCard(next)).turn).toBe(1);
     expect(guessDealerCard(start, '3').dealerHint?.direction).toBe('plus');
+    // Carte cachée : pas de mélange, sinon la fermeture ×2 changerait en plein tour.
+    expect(reshuffleDrawPile(start)).toBe(start);
+    expect(reshuffleDrawPile(missed)).not.toBe(missed);
   });
 
   it('désert: one pyramid each', () => {

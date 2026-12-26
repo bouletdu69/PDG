@@ -6,13 +6,24 @@ import {
   getKinitoSipPenalty,
   isKinitoScore,
   isValidKinitoScore,
+  normalizeKinitoScore,
+  rollDie,
   rollTwoDice,
   type KinitoSipPenalty,
   type TwoDiceRoll,
 } from './dice.js';
-import { clampLocalPlayerCount, type Rng } from './types.js';
+import { clampLocalPlayerCount, type DieValue, type Rng } from './types.js';
 
-export type KinitoPhase = 'ready' | 'secret_roll' | 'announced' | 'revealed' | 'finished';
+export type KinitoPhase =
+  | 'ready'
+  | 'secret_roll'
+  | 'announced'
+  | 'revealed'
+  | 'reversal'
+  | 'finished';
+
+/** Le 51 se montre toujours : il change le sens et ne s'annonce donc jamais. */
+export const KINITO_REVERSAL_SCORE = 51;
 
 export interface KinitoPlayerStats {
   readonly sips: number;
@@ -42,6 +53,10 @@ export interface KinitoState {
   readonly announcedScore: number | null;
   readonly lastResolution: KinitoResolution | null;
   readonly playerStats: readonly KinitoPlayerStats[];
+  /** Sens de jeu ; absent des parties sauvegardées avant la règle du 51. */
+  readonly direction?: 1 | -1;
+  /** Dé posé à la vue de tous pour tenter un Kinito ; l'autre a été relancé à l'aveugle. */
+  readonly isolatedDie?: DieValue | null;
 }
 
 export interface CreateKinitoOptions {
@@ -69,8 +84,8 @@ function applyPenalty(
   });
 }
 
-function getNextSeat(index: number, playerCount: number): number {
-  return (index + 1) % playerCount;
+function getNextSeat(index: number, playerCount: number, direction: 1 | -1 = 1): number {
+  return (index + direction + playerCount) % playerCount;
 }
 
 export function createKinitoState(options: CreateKinitoOptions = {}): KinitoState {
@@ -107,7 +122,7 @@ export function setKinitoPlayerCount(state: KinitoState, nextCount: number): Kin
     ...state,
     playerCount,
     announcerIndex,
-    receiverIndex: getNextSeat(announcerIndex, playerCount),
+    receiverIndex: getNextSeat(announcerIndex, playerCount, state.direction),
     playerStats: stats,
   };
 }
@@ -118,10 +133,11 @@ export function setKinitoPlayerCount(state: KinitoState, nextCount: number): Kin
  */
 export function getLegalKinitoAnnouncements(previousAnnouncement: number | null): readonly number[] {
   if (previousAnnouncement === null || !isValidKinitoScore(previousAnnouncement)) {
-    return ALL_KINITO_SCORES_ORDERED;
+    return ALL_KINITO_SCORES_ORDERED.filter((score) => score !== KINITO_REVERSAL_SCORE);
   }
   return ALL_KINITO_SCORES_ORDERED.filter(
-    (score) => compareKinitoScores(score, previousAnnouncement) >= 0,
+    (score) =>
+      score !== KINITO_REVERSAL_SCORE && compareKinitoScores(score, previousAnnouncement) >= 0,
   );
 }
 
@@ -136,11 +152,89 @@ export function rollKinitoCup(state: KinitoState, rng: Rng = createDefaultRng())
     currentRoll: roll,
     announcedScore: null,
     lastResolution: null,
+    isolatedDie: null,
+  };
+}
+
+export function mustShowKinitoRoll(state: KinitoState): boolean {
+  return state.phase === 'secret_roll' && state.currentRoll?.score === KINITO_REVERSAL_SCORE;
+}
+
+/** 51 : dés montrés à tous, le sens change et le joueur d'avant repartira de zéro. */
+export function showKinitoReversal(state: KinitoState): KinitoState {
+  if (!mustShowKinitoRoll(state)) {
+    return state;
+  }
+  const direction = state.direction === -1 ? 1 : -1;
+  return {
+    ...state,
+    phase: 'reversal',
+    direction,
+    receiverIndex: getNextSeat(state.announcerIndex, state.playerCount, direction),
+    previousAnnouncement: null,
+    announcedScore: null,
+  };
+}
+
+export function continueAfterKinitoReversal(state: KinitoState): KinitoState {
+  if (state.phase !== 'reversal') {
+    return state;
+  }
+  return {
+    ...state,
+    phase: 'ready',
+    announcerIndex: state.receiverIndex,
+    receiverIndex: getNextSeat(state.receiverIndex, state.playerCount, state.direction),
+    currentRoll: null,
+  };
+}
+
+/** Kinito visé en gardant ce dé : 21 avec un 1 ou un 2, 65 avec un 5 ou un 6. */
+export function getKinitoTargetForDie(die: DieValue): 21 | 65 | null {
+  if (die === 1 || die === 2) return 21;
+  if (die === 5 || die === 6) return 65;
+  return null;
+}
+
+/** Isole un dé, relance l'autre sans le regarder et annonce le Kinito correspondant. */
+export function attemptKinito(
+  state: KinitoState,
+  keptDie: DieValue,
+  rng: Rng = createDefaultRng(),
+): KinitoState {
+  const roll = state.currentRoll;
+  const target = getKinitoTargetForDie(keptDie);
+  if (
+    state.phase !== 'secret_roll' ||
+    !roll ||
+    target === null ||
+    mustShowKinitoRoll(state) ||
+    (roll.die1 !== keptDie && roll.die2 !== keptDie)
+  ) {
+    return state;
+  }
+  const blindDie = rollDie(rng);
+  return {
+    ...state,
+    phase: 'announced',
+    currentRoll: {
+      die1: keptDie,
+      die2: blindDie,
+      score: normalizeKinitoScore(keptDie, blindDie),
+    },
+    announcedScore: target,
+    isolatedDie: keptDie,
   };
 }
 
 export function announceKinito(state: KinitoState, announcedScore: number): KinitoState {
-  if (state.phase !== 'secret_roll' || !state.currentRoll || !isValidKinitoScore(announcedScore)) {
+  if (
+    state.phase !== 'secret_roll' ||
+    !state.currentRoll ||
+    !isValidKinitoScore(announcedScore) ||
+    announcedScore === KINITO_REVERSAL_SCORE ||
+    mustShowKinitoRoll(state)
+  ) {
     return state;
   }
 
@@ -183,7 +277,7 @@ export function believeKinito(state: KinitoState, rng: Rng = createDefaultRng())
     return state;
   }
   const nextAnnouncer = state.receiverIndex;
-  const nextReceiver = getNextSeat(nextAnnouncer, state.playerCount);
+  const nextReceiver = getNextSeat(nextAnnouncer, state.playerCount, state.direction);
   const roll = rollTwoDice(rng);
   return {
     ...state,
@@ -193,6 +287,7 @@ export function believeKinito(state: KinitoState, rng: Rng = createDefaultRng())
     previousAnnouncement: state.announcedScore,
     currentRoll: roll,
     announcedScore: null,
+    isolatedDie: null,
   };
 }
 
@@ -263,11 +358,12 @@ export function nextKinitoRound(state: KinitoState): KinitoState {
     roundNumber: state.roundNumber + 1,
     phase: 'ready',
     announcerIndex: nextStarter,
-    receiverIndex: getNextSeat(nextStarter, state.playerCount),
+    receiverIndex: getNextSeat(nextStarter, state.playerCount, state.direction),
     previousAnnouncement: null,
     currentRoll: null,
     announcedScore: null,
     lastResolution: null,
+    isolatedDie: null,
   };
 }
 

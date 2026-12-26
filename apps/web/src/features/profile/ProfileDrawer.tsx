@@ -28,6 +28,7 @@ import { ProfileStats } from './ProfileStats.js';
 const GAME_NAME_BY_SLUG = new Map([
   // Jeux retirés du catalogue, encore présents dans l'historique des joueurs.
   ['le-quintuplo', 'Le quintuplo'],
+  ['qui-veut-des-gros-nichons', 'Qui veut des gros nichons'],
   ['chifoudoigt-v2', 'Chifoudoigt v2'],
   ['dutch', 'Dutch'],
   ['plus-ou-moins-version-des', 'Plus ou moins version dés'],

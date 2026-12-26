@@ -31,6 +31,8 @@ export interface RecipeIngredient {
   readonly name: string;
   /** Dose en centilitres ; absente quand on complète le verre (eau, bière, soda…). */
   readonly doseCl?: number;
+  /** Dose qui ne se mesure pas en cl (feuilles, cuillère, demi-citron). */
+  readonly dose?: string;
 }
 
 export interface RecipeEntry {

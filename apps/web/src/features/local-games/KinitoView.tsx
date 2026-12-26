@@ -3,19 +3,24 @@ import type { DifficultyLevel } from '@cdi/shared/catalog';
 import {
   ALL_KINITO_SCORES_ORDERED,
   announceKinito,
+  attemptKinito,
   believeKinito,
   challengeKinito,
   compareKinitoScores,
+  continueAfterKinitoReversal,
   createKinitoState,
   finishKinitoGame,
   formatKinitoScoreLabel,
   formatPenaltyLabel,
   getE03Text,
+  getKinitoTargetForDie,
   getLegalKinitoAnnouncements,
   isKinitoScore,
+  mustShowKinitoRoll,
   nextKinitoRound,
   rollKinitoCup,
   setKinitoPlayerCount,
+  showKinitoReversal,
   type KinitoState,
   type LocalGameFinishSummary,
 } from '@cdi/shared/games';
@@ -52,6 +57,7 @@ export function KinitoView({
   const isRolling = useDiceRoll(state.currentRoll);
   const [selectedBluffScore, setSelectedBluffScore] = useState<number | null>(null);
   const [hasPeekedCurrentRoll, setHasPeekedCurrentRoll] = useState(false);
+  const [isAttemptOpen, setIsAttemptOpen] = useState(false);
 
   const announcerLabel = playerLabel(state.announcerIndex);
   const receiverLabel = playerLabel(state.receiverIndex);
@@ -68,6 +74,7 @@ export function KinitoView({
       : null;
 
   const canBeLegalSelection =
+    hasPeekedCurrentRoll &&
     effectiveAnnounceScore !== null &&
     (state.previousAnnouncement === null ||
       compareKinitoScores(effectiveAnnounceScore, state.previousAnnouncement) >= 0);
@@ -75,6 +82,7 @@ export function KinitoView({
   const handleRoll = () => {
     setSelectedBluffScore(null);
     setHasPeekedCurrentRoll(false);
+    setIsAttemptOpen(false);
     setState((prev) => rollKinitoCup(prev));
   };
 
@@ -82,20 +90,37 @@ export function KinitoView({
     if (effectiveAnnounceScore === null) return;
     setSelectedBluffScore(null);
     setHasPeekedCurrentRoll(false);
+    setIsAttemptOpen(false);
     setState((prev) => announceKinito(prev, effectiveAnnounceScore));
   };
 
-  const handleAnnounceTrueRoll = () => {
-    if (!state.currentRoll || !hasPeekedCurrentRoll) return;
-    const score = state.currentRoll.score;
+  const mustShow = hasPeekedCurrentRoll && mustShowKinitoRoll(state);
+  // Ces choix trahissent les dés : ils restent repliés derrière un bouton identique pour tous.
+  const isolatableDice =
+    hasPeekedCurrentRoll && state.currentRoll && !mustShow
+      ? [...new Set([state.currentRoll.die1, state.currentRoll.die2])].filter(
+          (die) => getKinitoTargetForDie(die) !== null,
+        )
+      : [];
+
+  const handleAttempt = (die: (typeof isolatableDice)[number]) => {
     setSelectedBluffScore(null);
     setHasPeekedCurrentRoll(false);
-    setState((prev) => announceKinito(prev, score));
+    setIsAttemptOpen(false);
+    setState((prev) => attemptKinito(prev, die));
+  };
+
+  const handleShowReversal = () => {
+    setSelectedBluffScore(null);
+    setHasPeekedCurrentRoll(false);
+    setIsAttemptOpen(false);
+    setState((prev) => showKinitoReversal(prev));
   };
 
   const handleBelieve = () => {
     setSelectedBluffScore(null);
     setHasPeekedCurrentRoll(false);
+    setIsAttemptOpen(false);
     setState((prev) => believeKinito(prev));
   };
 
@@ -106,6 +131,7 @@ export function KinitoView({
   const handleNextRound = () => {
     setSelectedBluffScore(null);
     setHasPeekedCurrentRoll(false);
+    setIsAttemptOpen(false);
     setState((prev) => nextKinitoRound(prev));
   };
 
@@ -124,6 +150,7 @@ export function KinitoView({
     if (state.phase !== 'finished') return;
     setSelectedBluffScore(null);
     setHasPeekedCurrentRoll(false);
+    setIsAttemptOpen(false);
     onRestart?.();
     setState(createKinitoState({ playerCount: state.playerCount, difficulty: state.difficulty }));
   };
@@ -195,6 +222,9 @@ export function KinitoView({
           <p className="font-display text-[16px] font-black text-ink-light">
             {state.phase === 'announced' ? `Tour de ${receiverLabel}` : `Tour de ${announcerLabel}`}
           </p>
+          {state.direction === -1 ? (
+            <p className="text-[13px] font-semibold text-ink-muted">Sens inversé</p>
+          ) : null}
         </div>
         {state.previousAnnouncement !== null && state.phase === 'secret_roll' ? (
           <div className="rounded-[10px] border-2 border-ink-outline bg-surface-night px-2.5 py-1 text-right">
@@ -286,24 +316,31 @@ export function KinitoView({
             )}
           </HoldToReveal>
 
-          <button
-            type="button"
-            disabled={!hasPeekedCurrentRoll}
-            onClick={handleAnnounceTrueRoll}
-            className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary-amber px-4 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <span>Annoncer mon vrai lancer</span>
-          </button>
           {!hasPeekedCurrentRoll ? (
             <p className="text-center text-[14px] font-medium text-ink-muted">
-              Maintiens le gobelet pour voir tes dés avant d’annoncer ton vrai lancer.
+              Maintiens le gobelet pour voir tes dés avant d’annoncer.
             </p>
           ) : null}
 
+          {mustShow ? (
+            <div className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5 text-center">
+              <p className="text-[15px] font-semibold text-ink-light">
+                Tu as fait 51 : obligé de montrer les dés. Le sens change et le joueur d’avant repart
+                de zéro.
+              </p>
+              <button
+                type="button"
+                onClick={handleShowReversal}
+                className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-4 font-display text-[15px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
+              >
+                Montrer le 51
+              </button>
+            </div>
+          ) : (
           <div className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5">
             <div className="flex items-center justify-between gap-2">
               <p className="font-display text-[14px] font-extrabold text-ink-light uppercase">
-                Ou annoncer un score précis
+                Annonce un score, vrai ou faux
               </p>
               <span className="font-mono text-[12px] font-bold text-ink-muted tabular-nums">
                 {legalAnnouncements.length} valides
@@ -345,6 +382,65 @@ export function KinitoView({
                 : 'Choisis un score ci-dessus'}
             </button>
           </div>
+          )}
+
+          {hasPeekedCurrentRoll && !mustShow ? (
+            <div className="cel-outline-sm flex flex-col gap-2.5 rounded-[14px] bg-surface-slate p-3.5">
+              <p className="font-display text-[14px] font-extrabold text-ink-light uppercase">
+                Ou tenter le Kinito
+              </p>
+              <p className="text-[14px] font-medium text-ink-muted">
+                Garde un dé devant tout le monde, l’autre est remélangé et tu ne le regardes pas.
+              </p>
+              <button
+                type="button"
+                aria-expanded={isAttemptOpen}
+                onClick={() => setIsAttemptOpen((open) => !open)}
+                className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-surface-slate-hi px-4 font-display text-[14px] font-black tracking-[0.02em] text-ink-light uppercase"
+              >
+                {isAttemptOpen ? 'Cacher mes dés' : 'Choisir le dé à garder'}
+              </button>
+              {isAttemptOpen && isolatableDice.length === 0 ? (
+                <p className="text-[14px] font-semibold text-ink-light">
+                  Impossible : il te faut un 1, un 2, un 5 ou un 6.
+                </p>
+              ) : null}
+              {(isAttemptOpen ? isolatableDice : []).map((die) => (
+                <button
+                  key={die}
+                  type="button"
+                  onClick={() => handleAttempt(die)}
+                  className="cel-outline-sm cel-press inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] bg-diff-nico px-4 font-display text-[14px] font-black tracking-[0.02em] text-white uppercase"
+                >
+                  Garder le {die} · Viser {getKinitoTargetForDie(die)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {state.phase === 'reversal' && state.currentRoll ? (
+        <>
+          <div className="cel-outline-md flex flex-col items-center gap-3 rounded-[14px] bg-surface-felt p-5 text-center text-ink-light">
+            <div className="flex items-center gap-4">
+              <DiceFace value={state.currentRoll.die1} />
+              <DiceFace value={state.currentRoll.die2} />
+            </div>
+            <p className="font-display text-[20px] font-black text-primary-amber uppercase">
+              51 : on change de sens
+            </p>
+            <p className="text-[15px] font-semibold text-ink-light">
+              Personne ne boit. <strong>{receiverLabel}</strong> repart de zéro.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setState((prev) => continueAfterKinitoReversal(prev))}
+            className="cel-outline-md cel-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] bg-primary-amber px-4 font-display text-[16px] font-black tracking-[0.02em] text-ink-on-amber uppercase"
+          >
+            Passer à {receiverLabel}
+          </button>
         </>
       ) : null}
 
@@ -352,11 +448,22 @@ export function KinitoView({
         <>
           <div className="cel-outline-md flex flex-col items-center gap-3 rounded-[14px] bg-surface-felt p-5 text-center text-ink-light">
             <p className="font-mono text-[12px] font-bold tracking-[0.3px] text-ink-light uppercase">
-              {announcerLabel} annonce
+              {announcerLabel} {state.isolatedDie ? 'tente le Kinito' : 'annonce'}
             </p>
             <p className="rounded-[14px] border-[3px] border-ink-outline bg-surface-paper px-6 py-2 font-mono text-[32px] font-bold text-ink-paper tabular-nums shadow-[0_4px_0_#0e0b14]">
               {state.announcedScore}
             </p>
+            {state.isolatedDie ? (
+              <>
+                <div className="flex items-center gap-4">
+                  <DiceFace value={state.isolatedDie} />
+                  <DiceFace value={1} hidden label="Dé remélangé, caché" />
+                </div>
+                <p className="text-[14px] font-semibold text-ink-light">
+                  L’autre dé a été remélangé : personne ne l’a vu.
+                </p>
+              </>
+            ) : null}
             {isKinitoScore(state.announcedScore) ? (
               <span className="inline-flex items-center gap-1.5 rounded-[10px] border-2 border-ink-outline bg-diff-nico px-3 py-1 font-mono text-[12px] font-bold text-white uppercase">
                 <AlertIcon size={15} />
@@ -399,9 +506,9 @@ export function KinitoView({
               }`}
             >
               {state.lastResolution.kind === 'honest'
-                ? 'Annonce vraie !'
+                ? state.isolatedDie ? 'Kinito réussi !' : 'Annonce vraie !'
                 : state.lastResolution.kind === 'bluff'
-                  ? 'Bluff démasqué !'
+                  ? state.isolatedDie ? 'Kinito raté !' : 'Bluff démasqué !'
                   : state.lastResolution.kind === 'faute'
                     ? 'Faute de jeu !'
                     : 'Kinito accepté'}

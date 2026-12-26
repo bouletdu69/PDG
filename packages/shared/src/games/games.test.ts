@@ -3,12 +3,14 @@ import {
   ALL_KINITO_SCORES_ORDERED,
   E03_TEXTS,
   announceKinito,
+  attemptKinito,
   believeKinito,
   challengeDuelsTarget,
   challengeKinito,
   clearWizzAnimals,
   compareKinitoScores,
   concedeKinito,
+  continueAfterKinitoReversal,
   createChiffouState,
   createDuelsState,
   createFinitoState,
@@ -59,6 +61,7 @@ import {
   setFinitoDifficulty,
   setFinitoPlayerCount,
   setKinitoPlayerCount,
+  showKinitoReversal,
   setPrechoDifficulty,
   setPrechoPlayerCount,
   setWizzDifficulty,
@@ -133,6 +136,53 @@ describe('dice & Kinito hierarchy (shared E03)', () => {
 });
 
 describe('Kinito engine (E03-REQ-02)', () => {
+  const dice = (a: 1 | 2 | 3 | 4 | 5 | 6, b: 1 | 2 | 3 | 4 | 5 | 6) =>
+    createSequenceRng([dieSample(a), dieSample(b)]);
+
+  it('51 must be shown: direction flips and the previous player restarts from zero', () => {
+    let state = createKinitoState({ playerCount: 4 });
+    state = announceKinito(rollKinitoCup(state, dice(4, 3)), 43);
+    state = believeKinito(state, dice(5, 1)); // Joueur 2 fait 51
+    expect(announceKinito(state, 54)).toBe(state);
+    expect(attemptKinito(state, 5)).toBe(state);
+    state = showKinitoReversal(state);
+    expect(state).toMatchObject({ phase: 'reversal', direction: -1, announcerIndex: 1, receiverIndex: 0 });
+    state = continueAfterKinitoReversal(state);
+    expect(state).toMatchObject({
+      phase: 'ready', announcerIndex: 0, receiverIndex: 3, previousAnnouncement: null, currentRoll: null,
+    });
+    expect(state.playerStats.every((entry) => entry.sips === 0 && entry.culSec === 0)).toBe(true);
+    // Un second 51 remet le sens de départ.
+    state = continueAfterKinitoReversal(showKinitoReversal(rollKinitoCup(state, dice(1, 5))));
+    expect(state).toMatchObject({ direction: 1, announcerIndex: 1, receiverIndex: 2 });
+  });
+
+  it('51 can be neither announced nor shown when it was not rolled', () => {
+    const state = rollKinitoCup(createKinitoState({ playerCount: 3 }), dice(3, 1));
+    expect(getLegalKinitoAnnouncements(null)).not.toContain(51);
+    expect(getLegalKinitoAnnouncements(43)).not.toContain(51);
+    expect(announceKinito(state, 51)).toBe(state);
+    expect(showKinitoReversal(state)).toBe(state);
+  });
+
+  it('isolates a Kinito die, rerolls the other blind and lets the next player decide', () => {
+    const rolled = rollKinitoCup(createKinitoState({ playerCount: 3 }), dice(4, 2));
+    expect(attemptKinito(rolled, 4)).toBe(rolled); // 4 ne compose pas un Kinito
+    expect(attemptKinito(rolled, 1)).toBe(rolled); // pas dans le gobelet
+
+    const hit = attemptKinito(rolled, 2, createSequenceRng([dieSample(1)]));
+    expect(hit).toMatchObject({ phase: 'announced', announcedScore: 21, isolatedDie: 2 });
+    expect(challengeKinito(hit).lastResolution).toMatchObject({ kind: 'honest', loserIndex: 1 });
+
+    const miss = challengeKinito(attemptKinito(rolled, 2, createSequenceRng([dieSample(6)])));
+    expect(miss.lastResolution).toMatchObject({ kind: 'bluff', loserIndex: 0 });
+    expect(miss.playerStats[0]).toEqual({ sips: 0, culSec: 1 });
+
+    const believed = believeKinito(hit, dice(3, 3));
+    expect(believed).toMatchObject({ isolatedDie: null, previousAnnouncement: 21 });
+    expect(getLegalKinitoAnnouncements(21)).toEqual([21, 65]);
+  });
+
   it('handles honest announcement challenge (doubter drinks)', () => {
     let state = createKinitoState({ playerCount: 3 });
     expect(state.difficulty).toBe('unique');

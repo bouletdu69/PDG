@@ -52,7 +52,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
   - `feat-retours-maxime` (mergée sans PR) → retours de Maxime :
     - Jeux de cartes arbitrés par le téléphone (*Purple*, ex-*Plu ou moin*, slug `plu-ou-moin` gardé pour les favoris, *Autobus*, *Dealeur*, *Gay-guerre*, *Chevaux* avec mises, *Traversée du désert*, *Plus ou moins* cartes).
     - *Chiffou-doigts* fusionné en un seul jeu, *Plus ou moins* version dés supprimé, *Double face* arbitré (boutons Rouge et Noir sous la carte).
-    - Le Bar : 12 cocktails avec affiche, ingrédients et doses en cl (`doseCl`) ; les fausses pubs n'affichent jamais les doses.
+    - Le Bar : 14 cocktails avec affiche, ingrédients et doses (`doseCl` en cl, `dose` en texte libre) ; les fausses pubs n'affichent jamais les doses.
     - Fausses pubs plein écran (`features/ads/`) : toutes les 5 min de jeu, après 4 s sans toucher l'écran, désactivables, jamais dans *Le 99*.
     - Noms des joueurs (`features/players/`) : demandés à chaque ouverture de l'appli, bouton `Joueurs` sur l'accueil et en partie, stockés uniquement sur le téléphone. Le moteur écrit toujours « Joueur N », remplacé à l'affichage.
     - Décor : `taverne-scene.webp` montre la bande en caricatures et ses trois animaux. Le dépôt est public : ne jamais y écrire qui est qui. Les repères des boutons (`sceneProjection.ts`) évitent les visages.
@@ -71,7 +71,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
     - « Moi » dans les joueurs (`players/playerNames.ts`) : seul le résultat du propriétaire du compte est envoyé (`result` = `won` / `lost`), jamais les noms ni les résultats des autres. Gagnants calculés dans `games/winners.ts` (le moins de gorgées bues, un shot = 5, un cul sec = 10 ; courses gagnées aux *Chevaux* ; gorgées distribuées au *rato*).
     - *Le 99* est archivé par le serveur à chaque manche (`roomManager.ts`), avec le résultat ; *Le rato* par le téléphone quand on quitte la table ou qu'elle se vide (`rato/ratoTally.ts`). « Mes stats » du profil : `GET /api/profile/stats`.
     - Migration `apps/server/drizzle/0002_add_session_result.sql` (colonne `result`, nullable), appliquée au démarrage du serveur : sauvegarder la base avant de déployer.
-- **Catalogue actuel** : **25 jeux** (**22 jouables** sur téléphone : 6 `E03` + 14 `tabletop` + 2 Multi QR, *Le 99* et *Le rato* ; **3 fiches règles** orales : *Qui veut des gros nichons*, *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 12 cocktails avec leurs doses ; un ingrédient sans dose complète le verre, la préparation manque encore (`OQ-1`).
+- **Catalogue actuel** : **24 jeux** (**22 jouables** sur téléphone : 6 `E03` + 14 `tabletop` + 2 Multi QR, *Le 99* et *Le rato* ; **2 fiches règles** orales : *Jeu du regard*, *Jeu de la culture G*). Le Bar (`CATALOG_RECIPES`) contient 14 cocktails avec leurs doses ; un ingrédient sans dose complète le verre, la préparation manque encore (`OQ-1`).
 - **Suite** : repartir de `main` pour toute nouvelle branche (ne jamais pousser directement sur `main` sans accord explicite).
 - **Revue en attente** : les derniers commits de PR #6 (tabletop, Kinito, feedback catalog) ont été mergés sans revue par un second agent (quota 429 lors du lancement).
 
@@ -97,7 +97,8 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 - Conserver le fix viewport Android (`fixed inset-0` / `h-full` dans `AppShell.tsx` et `GameShell.tsx`).
 - Le Bar ne contient que les cocktails : ne pas y mettre les noms des joueurs ni d'autres réglages.
 - Ouvrir directement les fiches de jeux sur la variante `souka` quand elle existe.
-- Kinito : uniquement 2 options après une annonce (*Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*).
+- Kinito : uniquement 2 options après une annonce (*Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*). Pas de bouton « annoncer mon vrai lancer » : le joueur choisit toujours un score. Un 51 se montre obligatoirement (sens inversé, le joueur d’avant repart de zéro, personne ne boit) et ne s’annonce jamais. Tenter le Kinito : isoler un 1, 2, 5 ou 6 et relancer l’autre dé sans que personne ne le voie.
+- Tables de cartes : « Mélanger » ne remélange que la pioche et la défausse ; seul « Tout recommencer » reprend le paquet entier.
 - Zéro URL CDN, zéro emoji système (icônes SVG `24×24`, `strokeWidth={2.4}`), zéro `zod`/`node:fs` dans `apps/web`.
 - Ne jamais commiter `.env`, `_bmad-output/backup-discord-jeux.md` ni la liste noire `INV-7`.
 
