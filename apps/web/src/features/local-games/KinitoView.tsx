@@ -428,10 +428,10 @@ export function KinitoView({
               <DiceFace value={state.currentRoll.die2} />
             </div>
             <p className="font-display text-[20px] font-black text-primary-amber uppercase">
-              51 : on change de sens
+              {state.isolatedDie ? '51 : Kinito annulé, on change de sens' : '51 : on change de sens'}
             </p>
             <p className="text-[15px] font-semibold text-ink-light">
-              Personne ne boit. <strong>{receiverLabel}</strong> repart de zéro.
+              {state.isolatedDie ? 'Tout le monde boit 1 gorgée.' : 'Personne ne boit.'} <strong>{receiverLabel}</strong> repart de zéro.
             </p>
           </div>
           <button

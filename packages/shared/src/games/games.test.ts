@@ -178,6 +178,19 @@ describe('Kinito engine (E03-REQ-02)', () => {
     expect(miss.lastResolution).toMatchObject({ kind: 'bluff', loserIndex: 0 });
     expect(miss.playerStats[0]).toEqual({ sips: 0, culSec: 1 });
 
+    // 1 gardé, 5 à l'aveugle : le Kinito s'annule, chacun boit 1 et le sens change.
+    const oneKept = attemptKinito(
+      rollKinitoCup(createKinitoState({ playerCount: 3 }), dice(4, 1)),
+      1,
+      createSequenceRng([dieSample(5)]),
+    );
+    const cancelled = challengeKinito(oneKept);
+    expect(cancelled).toMatchObject({ phase: 'reversal', direction: -1, receiverIndex: 2, lastResolution: null });
+    expect(cancelled.playerStats).toEqual(Array.from({ length: 3 }, () => ({ sips: 1, culSec: 0 })));
+    expect(continueAfterKinitoReversal(cancelled)).toMatchObject({
+      phase: 'ready', announcerIndex: 2, receiverIndex: 1, isolatedDie: null, previousAnnouncement: null,
+    });
+
     const believed = believeKinito(hit, dice(3, 3));
     expect(believed).toMatchObject({ isolatedDie: null, previousAnnouncement: 21 });
     expect(getLegalKinitoAnnouncements(21)).toEqual([21, 65]);

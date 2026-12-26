@@ -162,9 +162,10 @@ export function mustShowKinitoRoll(state: KinitoState): boolean {
 
 /** 51 : dés montrés à tous, le sens change et le joueur d'avant repartira de zéro. */
 export function showKinitoReversal(state: KinitoState): KinitoState {
-  if (!mustShowKinitoRoll(state)) {
-    return state;
-  }
+  return mustShowKinitoRoll(state) ? reverseKinito(state) : state;
+}
+
+function reverseKinito(state: KinitoState): KinitoState {
   const direction = state.direction === -1 ? 1 : -1;
   return {
     ...state,
@@ -186,6 +187,7 @@ export function continueAfterKinitoReversal(state: KinitoState): KinitoState {
     announcerIndex: state.receiverIndex,
     receiverIndex: getNextSeat(state.receiverIndex, state.playerCount, state.direction),
     currentRoll: null,
+    isolatedDie: null,
   };
 }
 
@@ -297,6 +299,13 @@ export function believeKinito(state: KinitoState, rng: Rng = createDefaultRng())
 export function challengeKinito(state: KinitoState): KinitoState {
   if (state.phase !== 'announced' || !state.currentRoll || state.announcedScore === null) {
     return state;
+  }
+  // Kinito tenté qui tombe sur 51 : il s'annule, tout le monde boit 1 gorgée et le sens change.
+  if (state.isolatedDie && state.currentRoll.score === KINITO_REVERSAL_SCORE) {
+    return {
+      ...reverseKinito(state),
+      playerStats: state.playerStats.map((entry) => ({ ...entry, sips: entry.sips + 1 })),
+    };
   }
   const isTrue = compareKinitoScores(state.currentRoll.score, state.announcedScore) >= 0;
   const loserIndex = isTrue ? state.receiverIndex : state.announcerIndex;

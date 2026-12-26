@@ -97,7 +97,7 @@ Cette section vit hors des balises `bmad:context` pour être conservée au refre
 - Conserver le fix viewport Android (`fixed inset-0` / `h-full` dans `AppShell.tsx` et `GameShell.tsx`).
 - Le Bar ne contient que les cocktails : ne pas y mettre les noms des joueurs ni d'autres réglages.
 - Ouvrir directement les fiches de jeux sur la variante `souka` quand elle existe.
-- Kinito : uniquement 2 options après une annonce (*Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*). Pas de bouton « annoncer mon vrai lancer » : le joueur choisit toujours un score. Un 51 se montre obligatoirement (sens inversé, le joueur d’avant repart de zéro, personne ne boit) et ne s’annonce jamais. Tenter le Kinito : isoler un 1, 2, 5 ou 6 et relancer l’autre dé sans que personne ne le voie.
+- Kinito : uniquement 2 options après une annonce (*Je crois · Faire mieux ou égal* / *Je ne crois pas · Soulever*). Pas de bouton « annoncer mon vrai lancer » : le joueur choisit toujours un score. Un 51 se montre obligatoirement (sens inversé, le joueur d’avant repart de zéro, personne ne boit) et ne s’annonce jamais. Tenter le Kinito : isoler un 1, 2, 5 ou 6 et relancer l’autre dé sans que personne ne le voie ; si le suivant soulève un 51, le Kinito est annulé, tout le monde boit 1 gorgée et le sens change.
 - Tables de cartes : « Mélanger » ne remélange que la pioche et la défausse ; seul « Tout recommencer » reprend le paquet entier.
 - Zéro URL CDN, zéro emoji système (icônes SVG `24×24`, `strokeWidth={2.4}`), zéro `zod`/`node:fs` dans `apps/web`.
 - Ne jamais commiter `.env`, `_bmad-output/backup-discord-jeux.md` ni la liste noire `INV-7`.
