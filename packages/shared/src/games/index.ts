@@ -35,7 +35,10 @@ export {
 export {
   KINITO_REVERSAL_SCORE,
   announceKinito,
+  attemptBlindKinito,
   attemptKinito,
+  isKinitoAttempt,
+  peekKinitoRoll,
   believeKinito,
   challengeKinito,
   concedeKinito,

@@ -341,6 +341,8 @@ export function isValidLocalGameStateShape(
       ) {
         return false;
       }
+      if (value.hasPeeked !== undefined && typeof value.hasPeeked !== 'boolean') return false;
+      if (value.blindKinito !== undefined && typeof value.blindKinito !== 'boolean') return false;
       if (value.phase === 'reversal' && !isValidTwoDiceRecord(value.currentRoll)) return false;
       if (
         value.previousAnnouncement !== null &&

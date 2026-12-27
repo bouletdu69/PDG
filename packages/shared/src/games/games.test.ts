@@ -3,6 +3,8 @@ import {
   ALL_KINITO_SCORES_ORDERED,
   E03_TEXTS,
   announceKinito,
+  attemptBlindKinito,
+  peekKinitoRoll,
   attemptKinito,
   believeKinito,
   challengeDuelsTarget,
@@ -194,6 +196,41 @@ describe('Kinito engine (E03-REQ-02)', () => {
     const believed = believeKinito(hit, dice(3, 3));
     expect(believed).toMatchObject({ isolatedDie: null, previousAnnouncement: 21 });
     expect(getLegalKinitoAnnouncements(21)).toEqual([21, 65]);
+  });
+
+  it('rerolls both dice blind at any moment and always announces a Kinito', () => {
+    const ready = createKinitoState({ playerCount: 3 });
+    const hit = attemptBlindKinito(ready, dice(5, 6));
+    expect(hit).toMatchObject({ phase: 'announced', announcedScore: 21, blindKinito: true });
+    expect(attemptBlindKinito(hit)).toBe(hit);
+    // 65 vaut 21 : le Kinito est réussi.
+    expect(challengeKinito(hit).lastResolution).toMatchObject({ kind: 'honest', loserIndex: 1 });
+
+    const miss = challengeKinito(attemptBlindKinito(ready, dice(6, 6)));
+    expect(miss.lastResolution).toMatchObject({ kind: 'bluff', loserIndex: 0 });
+    expect(miss.playerStats[0]).toEqual({ sips: 0, culSec: 1 });
+    expect(nextKinitoRound(miss).blindKinito).toBe(false);
+
+    // Le suivant croit, puis continue lui aussi sur un Kinito à l'aveugle.
+    const believed = believeKinito(hit, dice(3, 3));
+    expect(believed).toMatchObject({ blindKinito: false, previousAnnouncement: 21, announcerIndex: 1 });
+    const again = attemptBlindKinito(believed, dice(1, 5));
+    expect(again).toMatchObject({ phase: 'announced', receiverIndex: 2, blindKinito: true });
+
+    // 51 soulevé : Kinito annulé, chacun boit 1 et le sens change.
+    const cancelled = challengeKinito(again);
+    expect(cancelled).toMatchObject({ phase: 'reversal', direction: -1, receiverIndex: 0 });
+    expect(cancelled.playerStats.every((entry) => entry.sips === 1 && entry.culSec === 0)).toBe(true);
+    expect(continueAfterKinitoReversal(cancelled).blindKinito).toBe(false);
+  });
+
+  it('a 51 already seen cannot be rerolled blind, an unseen one can', () => {
+    const unseen = rollKinitoCup(createKinitoState({ playerCount: 3 }), dice(5, 1));
+    expect(attemptBlindKinito(unseen, dice(2, 1)).phase).toBe('announced');
+    const seen = peekKinitoRoll(unseen);
+    expect(attemptBlindKinito(seen, dice(2, 1))).toBe(seen);
+    const believed = believeKinito(attemptBlindKinito(unseen, dice(2, 1)), dice(3, 3));
+    expect(believed.hasPeeked).toBe(false);
   });
 
   it('handles honest announcement challenge (doubter drinks)', () => {

@@ -635,6 +635,7 @@ export const CATALOG_GAMES: readonly GameEntry[] = [
           'Le score le plus fort est le Kinito : 21 ou 65. Défaite sur un Kinito ou faute de jeu = cul sec.',
           'Le 51 se montre toujours : on dévoile les dés, le sens de jeu change et le joueur d’avant repart de zéro.',
           'Tenter le Kinito : après avoir regardé, isole un dé 1, 2, 5 ou 6 devant tout le monde et remélange l’autre sans le regarder. Tu annonces alors 21 (avec 1 ou 2) ou 65 (avec 5 ou 6), et le joueur suivant croit ou soulève. S’il soulève un 51, le Kinito est annulé : tout le monde boit 1 gorgée et le sens change.',
+          'Kinito à l’aveugle : à tout moment de ton tour, relance les 2 dés sans les regarder et annonce obligatoirement un Kinito (21 ou 65). Le joueur suivant te croit, et doit alors annoncer un Kinito à son tour, ou soulève. Un 51 soulevé annule aussi le Kinito.',
         ],
       },
     ],

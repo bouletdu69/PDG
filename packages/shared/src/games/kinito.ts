@@ -57,6 +57,10 @@ export interface KinitoState {
   readonly direction?: 1 | -1;
   /** Dé posé à la vue de tous pour tenter un Kinito ; l'autre a été relancé à l'aveugle. */
   readonly isolatedDie?: DieValue | null;
+  /** Kinito tenté à l'aveugle : les deux dés relancés sans que personne ne les voie. */
+  readonly blindKinito?: boolean;
+  /** Le joueur a regardé ses dés ; gardé dans l'état pour qu'un 51 vu reste dû après un rechargement. */
+  readonly hasPeeked?: boolean;
 }
 
 export interface CreateKinitoOptions {
@@ -153,7 +157,13 @@ export function rollKinitoCup(state: KinitoState, rng: Rng = createDefaultRng())
     announcedScore: null,
     lastResolution: null,
     isolatedDie: null,
+    hasPeeked: false,
+    blindKinito: false,
   };
+}
+
+export function peekKinitoRoll(state: KinitoState): KinitoState {
+  return state.phase === 'secret_roll' && !state.hasPeeked ? { ...state, hasPeeked: true } : state;
 }
 
 export function mustShowKinitoRoll(state: KinitoState): boolean {
@@ -188,6 +198,7 @@ export function continueAfterKinitoReversal(state: KinitoState): KinitoState {
     receiverIndex: getNextSeat(state.receiverIndex, state.playerCount, state.direction),
     currentRoll: null,
     isolatedDie: null,
+    blindKinito: false,
   };
 }
 
@@ -226,7 +237,36 @@ export function attemptKinito(
     },
     announcedScore: target,
     isolatedDie: keptDie,
+    blindKinito: false,
   };
+}
+
+/** Relance les deux dés sans les regarder : l'annonce est obligatoirement un Kinito (21 ou 65). */
+export function attemptBlindKinito(
+  state: KinitoState,
+  rng: Rng = createDefaultRng(),
+): KinitoState {
+  // Un 51 pas encore regardé ne bloque pas : le refuser ici trahirait les dés.
+  if (
+    (state.phase !== 'ready' && state.phase !== 'secret_roll') ||
+    (state.hasPeeked && mustShowKinitoRoll(state))
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    phase: 'announced',
+    currentRoll: rollTwoDice(rng),
+    announcedScore: 21,
+    lastResolution: null,
+    isolatedDie: null,
+    blindKinito: true,
+  };
+}
+
+/** Kinito tenté sans connaître le résultat, avec un dé gardé ou à l'aveugle. */
+export function isKinitoAttempt(state: KinitoState): boolean {
+  return Boolean(state.isolatedDie) || state.blindKinito === true;
 }
 
 export function announceKinito(state: KinitoState, announcedScore: number): KinitoState {
@@ -290,6 +330,8 @@ export function believeKinito(state: KinitoState, rng: Rng = createDefaultRng())
     currentRoll: roll,
     announcedScore: null,
     isolatedDie: null,
+    hasPeeked: false,
+    blindKinito: false,
   };
 }
 
@@ -301,7 +343,7 @@ export function challengeKinito(state: KinitoState): KinitoState {
     return state;
   }
   // Kinito tenté qui tombe sur 51 : il s'annule, tout le monde boit 1 gorgée et le sens change.
-  if (state.isolatedDie && state.currentRoll.score === KINITO_REVERSAL_SCORE) {
+  if (isKinitoAttempt(state) && state.currentRoll.score === KINITO_REVERSAL_SCORE) {
     return {
       ...reverseKinito(state),
       playerStats: state.playerStats.map((entry) => ({ ...entry, sips: entry.sips + 1 })),
@@ -373,6 +415,7 @@ export function nextKinitoRound(state: KinitoState): KinitoState {
     announcedScore: null,
     lastResolution: null,
     isolatedDie: null,
+    blindKinito: false,
   };
 }
 
